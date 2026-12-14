@@ -147,13 +147,13 @@ final class SettingsScreenSteps {
         return false;
     }
 
-    /** The loader's list of mods: NeoForge's (Forge's on 1.20.1), or Mod Menu's on Fabric. */
+    /** The loader's list of mods: NeoForge's, Forge's, or Mod Menu's on Fabric. */
     private static Screen modList() {
         //? if neoforge && >=26.1 {
         /*return net.neoforged.neoforge.client.gui.modlist.ModListScreen.create(null);
-        *///?} else if neoforge && >=1.21 {
+        *///?} else if neoforge {
         return new net.neoforged.neoforge.client.gui.ModListScreen(null);
-        //?} else if neoforge {
+        //?} else if forge {
         /*return new net.minecraftforge.client.gui.ModListScreen(null);
         *///?} else {
         /*return com.terraformersmc.modmenu.api.ModMenuApi.createModsScreen(null);
@@ -162,11 +162,11 @@ final class SettingsScreenSteps {
 
     /** Whether the loader will open the settings screen from its mod list (Mod Menu's entry point on Fabric). */
     private static boolean screenRegistered() {
-        //? if neoforge && >=1.21 {
+        //? if neoforge {
         return net.neoforged.fml.ModList.get().getModContainerById(LimbByLimb.MOD_ID)
                 .flatMap(mod -> net.neoforged.neoforge.client.gui.IConfigScreenFactory.getForMod(mod.getModInfo()))
                 .map(factory -> factory.createScreen(null, null) instanceof SettingsScreen).orElse(false);
-        //?} else if neoforge {
+        //?} else if forge {
         /*return net.minecraftforge.fml.ModList.get().getModContainerById(LimbByLimb.MOD_ID)
                 .flatMap(mod -> mod.getCustomExtension(net.minecraftforge.client.ConfigScreenHandler.ConfigScreenFactory.class))
                 .map(factory -> factory.screenFunction().apply(null, null) instanceof SettingsScreen).orElse(false);

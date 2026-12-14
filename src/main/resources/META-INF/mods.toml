@@ -1,6 +1,6 @@
-# 1.20.1 (NeoForge 47.1, which still uses Forge's metadata: the jar also loads on Forge 1.20.1).
+# Forge's metadata: Forge 1.21.1, and NeoForge 1.20.1 (47.1, which still uses it: that jar also loads on Forge 1.20.1).
 modLoader="javafml"
-loaderVersion="[47,)"
+loaderVersion="${loader_compat}"
 license="${license}"
 
 [[mods]]
@@ -14,7 +14,7 @@ Limb by Limb: realistic dismemberment. Grab a player, tear off the limb you pick
 # The mod works on a server that doesn't have it (networking is optional).
 displayTest="IGNORE_ALL_VERSION"
 
-# NeoForge 47.1 presents itself as "forge": one dependency for both loaders.
+# NeoForge 47.1 presents itself as "forge": one dependency for both loaders on 1.20.1.
 [[dependencies.${id}]]
     modId="forge"
     mandatory=true

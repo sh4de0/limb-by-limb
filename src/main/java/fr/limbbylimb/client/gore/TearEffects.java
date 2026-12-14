@@ -1,6 +1,7 @@
 package fr.limbbylimb.client.gore;
 
 import fr.limbbylimb.client.ClientConfig;
+import fr.limbbylimb.client.limb.LimbPresence;
 import fr.limbbylimb.limb.BodyKind;
 import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.limb.LimbBodies;
@@ -45,7 +46,8 @@ public final class TearEffects {
     /** The server tore {@code limbs} off {@code owner}: shown if this client sees that body. */
     public static void onTorn(UUID owner, Set<Limb> limbs) {
         ClientLevel level = Minecraft.getInstance().level;
-        if (level != null && level.getEntity(owner) instanceof LivingEntity entity && !limbs.isEmpty()) tear(entity, limbs);
+        LivingEntity entity = level == null ? null : LimbPresence.body(level, owner);
+        if (entity != null && !limbs.isEmpty()) tear(entity, limbs);
     }
 
     /** Shows {@code limbs} torn off {@code entity}, now. */

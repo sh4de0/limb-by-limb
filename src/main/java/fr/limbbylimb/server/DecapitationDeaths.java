@@ -74,7 +74,7 @@ final class DecapitationDeaths {
 
     private static void hurt(ServerPlayer player, DamageSource source) {
         //? if >=26.1 {
-        /*player.hurtServer(player.serverLevel(), source, Float.MAX_VALUE);
+        /*player.hurtServer(player.level(), source, Float.MAX_VALUE);
         *///?} else {
         player.hurt(source, Float.MAX_VALUE);
         //?}
