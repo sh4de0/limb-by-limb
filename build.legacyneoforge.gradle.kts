@@ -30,6 +30,12 @@ legacyForge {
             gameDirectory = rootProject.file("run-${project.name}")
             programArguments.addAll("--username", "Sh4de")
         }
+        // Second client to test multiplayer sync (open the world to LAN from "client").
+        register("client2") {
+            client()
+            gameDirectory = rootProject.file("run-client2-${project.name}")
+            programArguments.addAll("--username", "Temoin")
+        }
         // Automatic visual test (same as on NeoForge 1.21), screenshots in run-<node>/screenshots.
         register("autotest") {
             client()

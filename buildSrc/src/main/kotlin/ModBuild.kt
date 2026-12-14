@@ -65,6 +65,8 @@ fun Project.modCommon(platform: String, property: (String) -> String?) {
         "fabric_loader" to prop("deps.fabric_loader"),
         "java" to javaVersion.toString(),
         "generation" to generation,
+        // Before 1.20.5 a mob's jump has no attribute to modify: the mixin config adds a mixin of its own.
+        "jump_attribute" to !isBefore(name.substringBefore('-'), "1.20.5"),
     )
     tasks.named("processResources", ProcessResources::class.java) {
         inputs.properties(placeholders)
@@ -74,4 +76,16 @@ fun Project.modCommon(platform: String, property: (String) -> String?) {
         // The license travels with every jar, at its root.
         from(rootProject.layout.projectDirectory.file("LICENSE"))
     }
+}
+
+/** Whether Minecraft version `mc` comes before `other` (numbers compared one by one). */
+private fun isBefore(mc: String, other: String): Boolean {
+    val a = mc.split('.').map { it.toInt() }
+    val b = other.split('.').map { it.toInt() }
+    for (i in 0 until maxOf(a.size, b.size)) {
+        val x = a.getOrElse(i) { 0 }
+        val y = b.getOrElse(i) { 0 }
+        if (x != y) return x < y
+    }
+    return false
 }

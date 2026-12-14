@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_${java}",
   "mixins": [
     "EntityMixin",
+    ${jump_attribute ? '' : '"LivingEntityJumpMixin",'}
     "MobMixin",
     "MinecraftServerMixin",
     "PlayerMixin"
