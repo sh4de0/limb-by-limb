@@ -1,7 +1,10 @@
 package fr.limbbylimb.client.limb;
 
 import fr.limbbylimb.limb.Limb;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -35,6 +38,19 @@ public final class LimbPresence {
         if (missing.isEmpty()) MISSING.remove(player);
         else MISSING.put(player, EnumSet.copyOf(missing));
         return lost;
+    }
+
+    /** The living body named {@code id} in this client's world, null if this client does not see it. */
+    @Nullable
+    public static LivingEntity body(ClientLevel level, UUID id) {
+        //? if >=26.1 {
+        /*return level.getEntity(id) instanceof LivingEntity living ? living : null;
+        *///?} else {
+        for (Entity entity : level.entitiesForRendering()) {
+            if (entity instanceof LivingEntity living && id.equals(entity.getUUID())) return living;
+        }
+        return null;
+        //?}
     }
 
     /** Leaving the server: what it said no longer holds. */

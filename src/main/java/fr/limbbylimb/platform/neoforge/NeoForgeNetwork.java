@@ -57,4 +57,5 @@ final class NeoForgeNetwork {
         public void send(ServerPlayer player, ModPayload payload) {
             PacketDistributor.sendToPlayer(player, (CustomPacketPayload) payload);
         }
+    }
 }

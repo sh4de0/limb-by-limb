@@ -4,6 +4,7 @@ pluginManagement {
         gradlePluginPortal()
         maven("https://maven.fabricmc.net/") { name = "FabricMC" }
         maven("https://maven.neoforged.net/releases/") { name = "NeoForged" }
+        maven("https://maven.minecraftforge.net/") { name = "MinecraftForge" }
         maven("https://maven.kikugie.dev/releases") { name = "KikuGie Releases" }
         maven("https://maven.kikugie.dev/snapshots") { name = "KikuGie Snapshots" }
     }
@@ -11,6 +12,9 @@ pluginManagement {
         // One version for both ModDevGradle plugins (they come from the same artifact).
         id("net.neoforged.moddev") version "2.0.148"
         id("net.neoforged.moddev.legacyforge") version "2.0.148"
+        // Forge since 1.20.6 (Mojang's names at run time): ForgeGradle 7, and Forge's jar-in-jar.
+        id("net.minecraftforge.gradle") version "7.0.42"
+        id("net.minecraftforge.jarjar") version "0.2.3"
     }
 }
 
@@ -31,6 +35,7 @@ stonecutter {
         node("26.3", "fabric")
         node("1.21.1", "neoforge")
         node("1.21.1", "fabric")
+        node("1.21.1", "forge")
         // NeoForge for 1.20.1 still has Forge's API and build chain (SRG names): ModDevGradle Legacy.
         node("1.20.1", "neoforge", "legacyneoforge")
         node("1.20.1", "fabric")

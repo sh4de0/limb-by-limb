@@ -311,7 +311,8 @@ public final class Grabs {
 
     /** To both players and everyone in their worlds (a superset of those who see them, as {@link EntityLimbs} does). */
     private static void broadcast(Hold hold, ModPayload payload) {
-        Set<ServerPlayer> to = new HashSet<>(hold.grabber.serverLevel().players());
+        Set<ServerPlayer> to = new HashSet<>();
+        if (hold.grabber.level() instanceof ServerLevel level) to.addAll(level.players());
         if (hold.held.level() instanceof ServerLevel level) to.addAll(level.players());
         to.add(hold.grabber);
         if (hold.held instanceof ServerPlayer heldPlayer) to.add(heldPlayer);
