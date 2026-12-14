@@ -30,9 +30,9 @@ final class ForgeClient {
 
     private ForgeClient() {}
 
-    static void init(IEventBus modBus) {
+    static void init(IEventBus modBus, ModLoadingContext context) {
         ModNetwork.setClientTransport(new ClientTransport());
-        ModLoadingContext.get().registerExtensionPoint(ConfigScreenHandler.ConfigScreenFactory.class,
+        context.registerExtensionPoint(ConfigScreenHandler.ConfigScreenFactory.class,
                 () -> new ConfigScreenHandler.ConfigScreenFactory((minecraft, parent) -> new SettingsScreen(parent)));
         modBus.addListener((FMLClientSetupEvent event) -> LimbByLimbClient.init());
         modBus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
