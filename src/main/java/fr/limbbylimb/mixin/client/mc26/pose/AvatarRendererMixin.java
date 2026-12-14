@@ -1,6 +1,6 @@
 package fr.limbbylimb.mixin.client.mc26.pose;
 
-import fr.limbbylimb.client.pose.mc26.LimbPose;
+import fr.limbbylimb.client.pose.mc26.LimbPoses;
 import fr.limbbylimb.client.grab.mc26.GrabPose;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Client side, every loader (26.x): once a player's (or mannequin's) render state is extracted, the grab
  * it is in places it ({@link GrabPose#extract}), then its limbs' pose for the frame is solved into it
- * ({@link LimbPose#extract}, the grabber's hands included), at the frame's partial tick.
+ * ({@link LimbPoses#extract}, the grabber's hands included), at the frame's partial tick.
  */
 @Mixin(AvatarRenderer.class)
 public abstract class AvatarRendererMixin {
@@ -23,6 +23,6 @@ public abstract class AvatarRendererMixin {
             at = @At("TAIL"))
     private void limbbylimb$extractLimbs(Avatar avatar, AvatarRenderState state, float partialTick, CallbackInfo ci) {
         GrabPose.extract(avatar, state, partialTick);
-        LimbPose.extract(avatar, state, partialTick, avatar == Minecraft.getInstance().player);
+        LimbPoses.extract(avatar, state, partialTick, avatar == Minecraft.getInstance().player);
     }
 }

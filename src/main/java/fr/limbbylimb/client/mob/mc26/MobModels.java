@@ -2,11 +2,12 @@ package fr.limbbylimb.client.mob.mc26;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import fr.limbbylimb.client.gore.BodyLooks;
 import fr.limbbylimb.client.gore.BodyShape;
-import fr.limbbylimb.client.gore.mc26.BodyLooks;
-import fr.limbbylimb.client.gore.mc26.ModelShapes;
+import fr.limbbylimb.client.gore.ModelShapes;
 import fr.limbbylimb.client.gore.mc26.Stumps;
 import fr.limbbylimb.client.grab.mc26.GrabPose;
+import fr.limbbylimb.client.mob.ModelChanges;
 import fr.limbbylimb.limb.Limb;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.ModelPart;
@@ -16,9 +17,6 @@ import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import org.jetbrains.annotations.Nullable;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * A mob that can lose its limbs, through its renderer's steps (26.x), called by the mixins of
@@ -30,30 +28,6 @@ import java.util.List;
  * hidden for one is shown again right after it is drawn.
  */
 public final class MobModels {
-
-    /** What {@link #draw} changed on a model, to put back once it is drawn. */
-    public static final class Changes {
-        private final List<ModelPart> hidden = new ArrayList<>();
-        private final List<ModelPart> shown = new ArrayList<>();
-
-        private void hide(ModelPart part) {
-            if (!part.visible) return;
-            part.visible = false;
-            hidden.add(part);
-        }
-
-        private void show(ModelPart part) {
-            if (part.visible) return;
-            part.visible = true;
-            shown.add(part);
-        }
-
-        /** Puts the model's parts back as vanilla left them. */
-        public void undo() {
-            for (ModelPart part : hidden) part.visible = true;
-            for (ModelPart part : shown) part.visible = false;
-        }
-    }
 
     private MobModels() {}
 
@@ -86,7 +60,7 @@ public final class MobModels {
         MobParts parts = MobParts.of(model);
         if (parts == null) return;
         GrabPose.poseHeld(parts::part, state);
-        BodyShape shape = ModelShapes.of(model, parts);
+        BodyShape shape = ModelShapes.of(parts.body(), parts::part);
         if (shape == null) return;
         Identifier texture = renderer.getTextureLocation(state);
         BodyLooks.record(limbs.owner(), texture, shape);
@@ -96,17 +70,17 @@ public final class MobModels {
     /**
      * {@code model} is about to be drawn for {@code state}, vanilla's pose set: held, its limbs dangle;
      * its missing parts are hidden, and an illager missing an arm uncrosses its arms (the one left hangs
-     * at its side). Returns what to {@link Changes#undo} once it is drawn, or null if nothing changed.
+     * at its side). Returns what to {@link ModelChanges#undo} once it is drawn, or null if nothing changed.
      */
     @Nullable
-    public static Changes draw(Model<?> model, LivingEntityRenderState state) {
+    public static ModelChanges draw(Model<?> model, LivingEntityRenderState state) {
         MobLimbs limbs = MobLimbs.of(state);
         if (!limbs.isActive()) return null;
         MobParts parts = MobParts.of(model);
         if (parts == null) return null;
         GrabPose.poseHeld(parts::part, state);
         if (!limbs.changesModel()) return null;
-        Changes changes = new Changes();
+        ModelChanges changes = new ModelChanges();
         for (Limb limb : Limb.values()) if (!limbs.isPresent(limb)) changes.hide(parts.part(limb));
         ModelPart crossed = parts.crossedArms();
         boolean armMissing = !limbs.isPresent(Limb.RIGHT_ARM) || !limbs.isPresent(Limb.LEFT_ARM);

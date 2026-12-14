@@ -5,17 +5,23 @@ import fr.limbbylimb.client.body.BodyView;
 import fr.limbbylimb.client.camera.VictimCamera;
 import fr.limbbylimb.client.limb.LimbPresence;
 import fr.limbbylimb.client.gore.Blood;
+import fr.limbbylimb.client.gore.BloodRenderer;
+import fr.limbbylimb.client.gore.BodyLooks;
 import fr.limbbylimb.client.gore.Decapitations;
+import fr.limbbylimb.client.gore.HeadRenderer;
 import fr.limbbylimb.client.gore.TearEffects;
 import fr.limbbylimb.client.grab.GrabClient;
 import fr.limbbylimb.client.dev.DevAutoTest;
 import net.minecraft.client.Minecraft;
 
 //? if >=26.1 {
-/*import fr.limbbylimb.client.gore.mc26.BloodRenderer;
-import fr.limbbylimb.client.gore.mc26.HeadRenderer;
+/*import fr.limbbylimb.client.render.ClientTime;
+import fr.limbbylimb.client.render.mc26.SubmitTarget;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.world.phys.Vec3;
 *///?} else {
+import fr.limbbylimb.client.render.WorldView;
+import fr.limbbylimb.client.render.mc1.WorldTarget;
 import net.minecraft.client.Camera;
 import org.jetbrains.annotations.Nullable;
 //?}
@@ -28,9 +34,13 @@ import org.jetbrains.annotations.Nullable;
  * <p>The rendering hooks differ by generation: before 26.1 the game draws as it goes (into
  * {@code MultiBufferSource}s), since it first describes the frame to a {@code SubmitNodeCollector} and
  * draws it afterwards. Each generation has its own entry point, thin, that hands the common code what
- * it draws into.
+ * it draws into (a {@code DrawTarget}).
  */
 public final class ClientEvents {
+
+    //? if <26.1 {
+    private static final WorldTarget WORLD = new WorldTarget();
+    //?}
 
     private ClientEvents() {}
 
@@ -55,8 +65,11 @@ public final class ClientEvents {
     /*// The world's entities have been submitted (mc26.LevelRendererMixin): what the mod draws in the
     // world is submitted now, to the same collector, in world - camera coordinates.
     public static void onWorldEntitiesSubmitted(SubmitNodeCollector collector, PoseStack poseStack) {
-        HeadRenderer.submit(collector, poseStack);
-        BloodRenderer.submit(collector, poseStack);
+        SubmitTarget target = new SubmitTarget(collector);
+        Vec3 camera = Minecraft.getInstance().gameRenderer.mainCamera().position();
+        float partialTick = ClientTime.partialTick();
+        HeadRenderer.draw(target, poseStack, camera, partialTick);
+        BloodRenderer.draw(target, poseStack, camera, partialTick);
     }
     *///?} else {
     /**
@@ -65,6 +78,10 @@ public final class ClientEvents {
      * in {@code levelPose}, the level's PoseStack.
      */
     public static void onAfterEntities(Camera camera, float partialTick, @Nullable PoseStack levelPose) {
+        PoseStack view = WorldView.newPoseStack(levelPose);
+        HeadRenderer.draw(WORLD, view, camera.getPosition(), partialTick);
+        BloodRenderer.draw(WORLD, view, camera.getPosition(), partialTick);
+        WORLD.flush();
     }
     //?}
 
@@ -77,8 +94,6 @@ public final class ClientEvents {
         TearEffects.clear();
         GrabClient.clear();
         VictimCamera.clear();
-        //? if >=26.1 {
-        /*fr.limbbylimb.client.gore.mc26.BodyLooks.clear();
-        *///?}
+        BodyLooks.clear();
     }
 }

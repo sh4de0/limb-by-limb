@@ -12,7 +12,7 @@ import java.util.Map;
  * The boxes of a body the gore is cut out of ({@link TornMesh}, {@link SpineMesh}): each limb's, in its
  * own space (model pixels, y down from its pivot) with its place in the texture, the head's and its hat's,
  * and for a mob the head's whole model (snout, ears, nose: what a severed head shows). A player's are
- * vanilla's player model ({@link #player}); a mob's are read from its model ({@code mc26.ModelShapes}),
+ * vanilla's player model ({@link #player}); a mob's are read from its model ({@link ModelShapes}),
  * one per model, so that the same model always gives the same shape (the meshes are cached by it).
  */
 public final class BodyShape {

@@ -2,7 +2,8 @@ package fr.limbbylimb.mixin.client.mc26.pose;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import fr.limbbylimb.client.body.BodyView;
-import fr.limbbylimb.client.pose.mc26.LimbPose;
+import fr.limbbylimb.client.pose.LimbPose;
+import fr.limbbylimb.client.pose.mc26.LimbPoses;
 import fr.limbbylimb.limb.Limb;
 import net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -33,7 +34,7 @@ public abstract class FirstPersonHandsMixin {
         if (avatar == null) return;
         HumanoidArm arm = hand == InteractionHand.MAIN_HAND ? avatar.mainArm : avatar.mainArm.getOpposite();
         Limb limb = arm == HumanoidArm.RIGHT ? Limb.RIGHT_ARM : Limb.LEFT_ARM;
-        LimbPose pose = LimbPose.of(avatar);
+        LimbPose pose = LimbPoses.of(avatar);
         if (!pose.isPresent(limb) || pose.weight(limb) > 0 && BodyView.isDrawn()) ci.cancel();
     }
 }

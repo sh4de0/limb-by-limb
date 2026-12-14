@@ -42,7 +42,7 @@ import java.util.UUID;
  * spine hanging from it all along. A head torn off by the limb command is thrown at once, its spine
  * whipping out of the body after it. With gore on, the spine drips. A player who respawned can lose a new
  * head while the last one still lies about: the last one keeps its spine, and is never taken for the new one. Ticked at the end of each client
- * tick ({@code ClientEvents}), after the grabs; drawn by {@code mc26.HeadRenderer} from {@link #drawn}.
+ * tick ({@code ClientEvents}), after the grabs; drawn by {@link HeadRenderer} from {@link #drawn}.
  */
 public final class Decapitations {
 

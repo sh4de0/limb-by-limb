@@ -2,7 +2,8 @@ package fr.limbbylimb.client.body.mc26;
 
 import fr.limbbylimb.client.body.BodyTuning;
 import fr.limbbylimb.client.body.BodyView;
-import fr.limbbylimb.client.pose.mc26.LimbPose;
+import fr.limbbylimb.client.pose.LimbPose;
+import fr.limbbylimb.client.pose.mc26.LimbPoses;
 import fr.limbbylimb.client.grab.GrabClient;
 import fr.limbbylimb.client.grab.GrabScene;
 import fr.limbbylimb.client.grab.HeldFrame;
@@ -155,7 +156,7 @@ public final class FirstPersonBody {
         boolean mainArmTaken = vanillaDrawsMainHand(hands);
         boolean offArmTaken = vanillaDrawsOffHand(hands);
         // An arm the mod poses is shown there instead of its vanilla hand (mc26.pose.FirstPersonHandsMixin).
-        LimbPose limbs = LimbPose.of(state);
+        LimbPose limbs = LimbPoses.of(state);
         hideRightArm = (state.mainArm == HumanoidArm.RIGHT ? mainArmTaken : offArmTaken) && limbs.weight(Limb.RIGHT_ARM) <= 0;
         hideLeftArm = (state.mainArm == HumanoidArm.LEFT ? mainArmTaken : offArmTaken) && limbs.weight(Limb.LEFT_ARM) <= 0;
         if (hideRightArm) state.rightHandItemState.clear();
@@ -186,7 +187,7 @@ public final class FirstPersonBody {
         state.x = eye.x + shift.x - passengerOffset.x;
         state.z = eye.z + shift.z - passengerOffset.z;
         BodyView.setDrawn(true, shift);
-        LimbPose.refit(state);
+        LimbPoses.refit(state);
         // The shadow, extracted for the entity's own place, follows the model.
         ((EntityRendererInvoker) Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(player)).limbbylimb$finalizeRenderState(player, state);
     }

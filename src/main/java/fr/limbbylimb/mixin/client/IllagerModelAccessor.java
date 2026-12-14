@@ -1,11 +1,11 @@
-package fr.limbbylimb.mixin.client.mc26.mob;
+package fr.limbbylimb.mixin.client;
 
+import net.minecraft.client.model.IllagerModel;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.model.monster.illager.IllagerModel;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-/** Client side, every loader (26.x): an illager's limbs, private to its model (see {@code client.mob.mc26.MobParts}). */
+/** Client side, every loader: an illager's limbs, private to its model (see {@code client.mob.mcX.MobParts}). */
 @Mixin(IllagerModel.class)
 public interface IllagerModelAccessor {
 
