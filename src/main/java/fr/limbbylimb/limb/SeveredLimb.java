@@ -53,6 +53,13 @@ public class SeveredLimb extends Entity {
     private static final EntityDimensions HEAD_SIZE = EntityDimensions.fixed(0.5F, 0.5F);
     /** Falling at least this fast, a landing is heard. */
     private static final double AUDIBLE_LANDING = 0.12;
+    /**
+     * Moved by its own physics on the server and on every client: {@code PLAYER} is the mover type vanilla
+     * treats as simulated on both sides (since 26.1, {@code SELF} on a client trips an assertion when the
+     * game runs from an IDE, as NeoForge's development runs do); for an entity that is not a player it
+     * moves exactly as {@code SELF} does.
+     */
+    private static final MoverType OWN_PHYSICS = MoverType.PLAYER;
     private static final UUID NO_OWNER = new UUID(0L, 0L);
 
     /** How it is drawn: turned from hanging straight down, the hand or foot below, facing like the body it left. */
@@ -211,7 +218,7 @@ public class SeveredLimb extends Entity {
         yo = getY();
         zo = getZ();
         Vec3 before = getDeltaMovement().add(0.0, -LimbTuning.GRAVITY, 0.0);
-        move(MoverType.SELF, before);
+        move(OWN_PHYSICS, before);
         Vec3 after = getDeltaMovement();
         // Moving zeroes what a block stopped: send it back off walls, bounce it off the ground.
         double x = before.x != 0.0 && after.x == 0.0 ? -before.x * LimbTuning.WALL_BOUNCE : before.x;
