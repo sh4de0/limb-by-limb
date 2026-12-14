@@ -11,8 +11,12 @@
     "PlayerMixin"
   ],
   "client": [
+    "client.GameRendererMixin",
+    "client.IllagerModelAccessor",
     "client.LivingEntityInvoker",
-    "client.LivingEntityMixin"
+    "client.LivingEntityMixin",
+    "client.ModelPartAccessor",
+    "client.MouseHandlerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -6,7 +6,8 @@ import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.limbbylimb.client.pose.mc26.BentLimbs;
-import fr.limbbylimb.client.pose.mc26.LimbPose;
+import fr.limbbylimb.client.pose.LimbPose;
+import fr.limbbylimb.client.pose.mc26.LimbPoses;
 import fr.limbbylimb.limb.Limb;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.model.player.PlayerModel;
@@ -27,11 +28,11 @@ public abstract class ModelFeatureRendererMixin {
             target = "Lnet/minecraft/client/model/Model;renderToBuffer(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;III)V"))
     private void limbbylimb$bentLimbs(Model<?> model, PoseStack poseStack, VertexConsumer buffer, int light, int overlay, int color,
                                     Operation<Void> original, @Local(argsOnly = true) ModelFeatureRenderer.Submit<?> submit) {
-        if (!(model instanceof PlayerModel player) || !(submit.state() instanceof AvatarRenderState state) || !LimbPose.of(state).changesModel()) {
+        if (!(model instanceof PlayerModel player) || !(submit.state() instanceof AvatarRenderState state) || !LimbPoses.of(state).changesModel()) {
             original.call(model, poseStack, buffer, light, overlay, color);
             return;
         }
-        LimbPose pose = LimbPose.of(state);
+        LimbPose pose = LimbPoses.of(state);
         boolean[] hidden = new boolean[Limb.values().length];
         boolean bent = BentLimbs.hideBent(player, pose, hidden);
         try {

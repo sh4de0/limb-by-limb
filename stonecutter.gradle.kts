@@ -65,5 +65,13 @@ stonecutter parameters {
         // GUI drawing: the GuiGraphics passed to the HUD only describes the frame since 26.1.
         string(mc26) { replace("GuiGraphics", "GuiGraphicsExtractor") }
         string(mc26) { replace("FMLEnvironment.production", "FMLEnvironment.isProduction()") }
+        // Drawing: entity render types and light coordinates moved, the camera's angles and two models renamed.
+        string(mc26) { replace("RenderType.entityTranslucent(", "net.minecraft.client.renderer.rendertype.RenderTypes.entityTranslucent(") }
+        string(mc26) { replace("RenderType.entityCutout(", "net.minecraft.client.renderer.rendertype.RenderTypes.entityCutout(") }
+        string(mc26) { replace("LevelRenderer.getLightColor(", "net.minecraft.util.LightCoordsUtil.getLightCoords(") }
+        string(mc26) { replace("camera.getXRot()", "camera.xRot()") }
+        string(mc26) { replace("camera.getYRot()", "camera.yRot()") }
+        string(mc26) { replace("import net.minecraft.client.model.PlayerModel;", "import net.minecraft.client.model.player.PlayerModel;") }
+        string(mc26) { replace("import net.minecraft.client.model.IllagerModel;", "import net.minecraft.client.model.monster.illager.IllagerModel;") }
     }
 }

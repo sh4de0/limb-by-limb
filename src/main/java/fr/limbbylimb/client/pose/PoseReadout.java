@@ -12,7 +12,7 @@ import java.util.Map;
 /**
  * What the last frame drew of the local player's limbs, for the automatic test's measures: each limb's
  * blend with its pose and, while it is posed, where its solved pivot, joint and end are (world).
- * Written by the renderer at extraction ({@code pose.mc26.LimbPose}); only tests read it.
+ * Written by the renderer at extraction ({@link LimbPose#place}); only tests read it.
  *
  * <p>While {@link #recordFrames} is on, it also keeps every frame's limbs of every player model as they
  * are drawn (vanilla motion and pose blended), written when the model is posed

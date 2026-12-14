@@ -16,7 +16,7 @@ import java.util.Map;
  * vertebra, its spinous process pointing back, a transverse process either side, and below it the disc
  * that joins it to the next; the vertebrae grow wider down the spine. The first carries shreds of the
  * neck, some others lumps of flesh; the last ends in torn meat and the spinal cord hanging out. Each is
- * drawn turned as its link of the chain ({@link Spine}) by {@code mc26.HeadRenderer}. Built once per
+ * drawn turned as its link of the chain ({@link Spine}) by {@link HeadRenderer}. Built once per
  * vertebra, variant and gore setting, then cached.
  *
  * <p>Without gore, the same shapes in the colours of the player's chin (their skin), darker: no bone, no

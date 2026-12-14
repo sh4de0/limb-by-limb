@@ -18,7 +18,7 @@ import java.util.UUID;
  * The limbs of one mob as the frame draws it (26.x), carried by its render state ({@link Holder}, added by
  * {@code mixin.client.mc26.mob.LivingEntityRenderStateMixin}), taken at extraction ({@link #extract}):
  * which parts it still has ({@link LimbPresence}), what it is made of, and whether it crawls. Players
- * have their own ({@code client.pose.mc26.LimbPose}): this is inactive for them, and for anything that
+ * have their own ({@code client.pose.LimbPose}): this is inactive for them, and for anything that
  * cannot lose its limbs. Read when the model is drawn ({@link MobModels}) and its stumps submitted.
  */
 public final class MobLimbs {

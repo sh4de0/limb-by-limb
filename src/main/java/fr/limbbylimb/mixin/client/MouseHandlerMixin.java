@@ -1,4 +1,4 @@
-package fr.limbbylimb.mixin.client.mc26.camera;
+package fr.limbbylimb.mixin.client;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -9,8 +9,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 /**
- * Client side, every loader (26.x): the mouse does not turn the player while their camera watches their
- * own head torn off ({@link VictimCamera}).
+ * Client side, every loader: the mouse does not turn the player while their camera watches their own
+ * head torn off ({@link VictimCamera}).
  */
 @Mixin(MouseHandler.class)
 public abstract class MouseHandlerMixin {

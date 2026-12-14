@@ -1,7 +1,7 @@
 package fr.limbbylimb.client.mob.mc26;
 
 import fr.limbbylimb.limb.Limb;
-import fr.limbbylimb.mixin.client.mc26.mob.IllagerModelAccessor;
+import fr.limbbylimb.mixin.client.IllagerModelAccessor;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.ModelPart;

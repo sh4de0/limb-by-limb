@@ -36,6 +36,8 @@ public final class DevAutoTest {
      * to test one feature without running everything. Empty: the whole test.
      */
     private static final String FROM = environment("FROM");
+    /** Environment variable <MOD ID>_AUTOTEST_UNTIL: with {@link #FROM}, the last step to run before the report. Empty: up to the end. */
+    private static final String UNTIL = environment("UNTIL");
     /**
      * Environment variable <MOD ID>_AUTOTEST_LAN: {@code host} ({@code runAutotest}) or {@code guest}
      * ({@code runClient2}, which this variable alone turns into a test) for the two-client test of the
@@ -154,16 +156,22 @@ public final class DevAutoTest {
         });
     }
 
-    /** The world step, then the steps from {@link #FROM} on. */
+    /** The world step, then the steps from {@link #FROM} on (up to {@link #UNTIL}). */
     private static Step[] fromStep(Step[] all) {
         List<Step> list = new ArrayList<>();
         list.add(all[0]);
         boolean found = false;
+        boolean until = UNTIL.isEmpty();
         for (Step step : all) {
             found |= step.name().equals(FROM);
             if (found) list.add(step);
+            if (found && step.name().equals(UNTIL)) {
+                until = true;
+                break;
+            }
         }
         if (!found) fail("no step named " + FROM);
+        if (!until) fail("no step named " + UNTIL + " after " + FROM);
         list.add(all[all.length - 1]);
         return list.toArray(new Step[0]);
     }
