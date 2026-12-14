@@ -178,9 +178,16 @@ view moving with it. The client setting `first_person_body` says whether you see
 
 ## Settings
 
-The mod has no settings screen: each side has a small settings file in the game's `config` folder,
-written with its defaults and a line of explanation the first time the game starts. Edits apply within
-a second, without restarting.
+Press **K** in game (Options > Controls, category Limb by Limb) to open the settings screen, also
+reached from the mod list's **Config** button on NeoForge and Forge, and from Mod Menu on Fabric (if it
+is installed: the mod does not need it). Each switch has a tooltip saying what it does, and every
+change applies at once. The server's settings can be changed there in single player, when hosting a
+LAN world, or from the title screen (for the next world); on another server they are greyed out, set by
+that server.
+
+Behind the screen, each side has a small settings file in the game's `config` folder, written with its
+defaults and a line of explanation the first time the game starts. The screen rewrites only the line of
+the setting it changes; edits made to the file by hand apply within a second, without restarting.
 
 `config/limbbylimb-client.properties`, each player's own:
 

@@ -4,6 +4,7 @@ import fr.limbbylimb.ModContent;
 import fr.limbbylimb.client.ClientEvents;
 import fr.limbbylimb.client.KeyBindings;
 import fr.limbbylimb.client.LimbByLimbClient;
+import fr.limbbylimb.client.config.SettingsScreen;
 import fr.limbbylimb.network.GrabActionPayload;
 import fr.limbbylimb.network.ModNetwork;
 import fr.limbbylimb.network.ModPayload;
@@ -12,11 +13,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 //? if >=26.1 {
 /*import fr.limbbylimb.client.gore.mc26.SeveredLimbRenderer;
 *///?} else {
@@ -27,15 +30,16 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * NeoForge 1.21 and 26.x, physical client only: key bindings, receiving packets, and the client events, handed to
- * {@link ClientEvents}. (Since 26.1 the world's rendering is hooked by a common mixin, not here.)
+ * NeoForge 1.21 and 26.x, physical client only: key bindings, receiving packets, the settings screen of the
+ * mod list's Config button, and the client events, handed to {@link ClientEvents}. (Since 26.1 the world's rendering is hooked by a common mixin, not here.)
  */
 final class NeoForgeClient {
 
     private NeoForgeClient() {}
 
-    static void init(IEventBus modBus) {
+    static void init(IEventBus modBus, ModContainer container) {
         ModNetwork.setClientTransport(new ClientTransport());
+        container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> new SettingsScreen(parent));
         modBus.addListener((FMLClientSetupEvent event) -> LimbByLimbClient.init());
         //? if >=26.1 {
         /*modBus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
