@@ -4,18 +4,32 @@ Realistic dismemberment for Minecraft. Grab another player (or a zombie, a skele
 them off the ground, pick a limb on a wheel and tear it off: the hand takes hold, pulls, and the limb
 snaps, leaving a torn stump behind. The head comes last, spine and all.
 
-**Status: in development.** This version is built and tested for **Minecraft 26.3 with Fabric**
-(Fabric Loader 0.20.1, Fabric API 0.167). The other targets of the source tree (NeoForge 26.3, NeoForge,
-Forge and Fabric 1.21.1, NeoForge and Fabric 1.20.1) are not maintained yet.
+**Status: in development.** One jar per Minecraft version and loader, each doing the same:
 
 | Minecraft | NeoForge | Forge | Fabric |
 |---|---|---|---|
-| 26.3 | 26.3.0.118 | | Loader 0.20.1, Fabric API 0.167 |
-| 1.21.1 | 21.1.250 | 52.1.20 | Loader 0.16.14, Fabric API 0.116 |
-| 1.20.1 | 47.1.106 (also loads on Forge 1.20.1) | (the NeoForge jar) | Loader 0.16.14, Fabric API 0.92 |
+| 26.3 | 26.3 or newer (built with 26.3.0.118) | | Loader 0.20.1 or newer, with Fabric API |
+| 1.21.1 | 21.1 or newer (built with 21.1.250) | 52 or newer (built with 52.1.20) | Loader 0.16.14 or newer, with Fabric API |
+| 1.20.1 | 47 or newer (built with 47.1.106) | the same jar as NeoForge (Forge 47) | Loader 0.16.14 or newer, with Fabric API |
+
+On Fabric, [Mod Menu](https://modrinth.com/mod/modmenu) is optional: with it, the mod list opens the
+settings screen (see [Settings](#settings)).
 
 The mod works client and server side, and its networking is optional: a client with the mod can
 join a server without it, and the other way around.
+
+### Keys
+
+All of them can be changed in Options > Controls, category Limb by Limb.
+
+| Key | |
+|---|---|
+| **G** | Grab the player or mob in front of you; press again to let go. |
+| **Right click** (use), while holding someone | Open the limb wheel and tear off the limb (or the head) you pick. |
+| **B** | Show or hide your own body in first person. |
+| **K** | Open the settings screen. |
+
+On Minecraft 26.3, vanilla also binds G (to its quick actions): rebind one of the two if they clash.
 
 ## Limbs
 
@@ -96,7 +110,7 @@ Every mob built like a player, with a head, a body, two arms and two legs each a
 its limbs the same way:
 
 - the zombies: zombie, husk, drowned, zombie villager, zombified piglin, and the giant;
-- the skeletons: skeleton, stray, wither skeleton, bogged, parched;
+- the skeletons: skeleton, stray, wither skeleton, bogged (1.21.1 and newer), parched (26.3);
 - piglins and piglin brutes;
 - the illagers: vindicator, pillager, evoker, illusioner (their crossed arms come apart when one is
   lost: the one left hangs at their side);
@@ -217,20 +231,19 @@ handicaps then stand aside, and that mod applies its own). Nothing outside
 
 ## Building
 
-Requires a Java 25 runtime for Gradle (the toolchains are fetched automatically).
+Requires a Java 25 runtime for Gradle (the toolchains for Java 25, 21 and 17 are fetched
+automatically). One source tree builds every version and loader, one Gradle project per target:
+`26.3-neoforge`, `26.3-fabric`, `1.21.1-neoforge`, `1.21.1-forge`, `1.21.1-fabric`, `1.20.1-neoforge`,
+`1.20.1-fabric`.
 
 ```
-gradlew :26.3-fabric:build         # jar in versions/26.3-fabric/build/libs/
-gradlew :26.3-fabric:runClient     # development client
-gradlew :26.3-fabric:runAutotest   # automatic test (log and screenshots in run-26.3-fabric/)
-gradlew :26.3-fabric:runClient2    # second development client ("Temoin"), to join the first over LAN
+gradlew build                    # every jar, in versions/<target>/build/libs/
+gradlew :1.21.1-fabric:build     # one target
+gradlew :1.21.1-fabric:runClient # development client
 ```
 
-Two-client test of the limbs over LAN: start `runAutotest` with `LIMBBYLIMB_AUTOTEST_LAN=host`, wait
-for "waiting for Temoin" in its log, then `runClient2` with `LIMBBYLIMB_AUTOTEST_LAN=guest`. Each
-writes its own result (`run-26.3-fabric/logs/latest.log`, `run-client2-26.3-fabric/logs/latest.log`).
-The same with `grab-host` and `grab-guest` tests grabbing and tearing limbs off a real player
-(screenshots `limbbylimb-grab-*`).
+For `1.21.1-forge`, the jar to install is the one without a classifier (the `-slim` one lacks the
+embedded MixinExtras).
 
 ## License
 
