@@ -66,7 +66,7 @@ public final class StumpRenderer {
                 GoreQuads.draw(target, poseStack, RenderType.entityTranslucent(body.texture()), mesh.quads(TornMesh.Layer.SLEEVE), body.light(), body.overlay());
             }
             if (body.gore()) {
-                GoreQuads.draw(target, poseStack, RenderType.entityCutout(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.GORE), body.light(), body.overlay());
+                GoreQuads.draw(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.GORE), body.light(), body.overlay());
             }
             poseStack.popPose();
             if (body.gore() && limb.isArm()) bloodRun(body, limb, poseStack, target);
@@ -80,7 +80,7 @@ public final class StumpRenderer {
         body.torso().translateAndRotate(poseStack);
         GoreQuads.draw(target, poseStack, RenderType.entityTranslucent(body.texture()), mesh.quads(TornMesh.Layer.SKIN), body.light(), body.overlay());
         if (body.gore()) {
-            GoreQuads.draw(target, poseStack, RenderType.entityCutout(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.GORE), body.light(), body.overlay());
+            GoreQuads.draw(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.GORE), body.light(), body.overlay());
         }
         poseStack.popPose();
     }
