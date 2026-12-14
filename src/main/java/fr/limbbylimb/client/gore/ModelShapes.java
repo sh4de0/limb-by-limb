@@ -62,7 +62,7 @@ public final class ModelShapes {
         if (head == null || body == null) return null;
         List<TornMesh.Quad> headModel = new ArrayList<>();
         addQuads(headPart, new Matrix4f(), headModel);
-        return new BodyShape(limbs, CubeSkin.of(head), null, headModel, Math.max(Math.abs(body.minX), Math.abs(body.maxX)));
+        return new BodyShape(limbs, CubeSkin.of(head), null, headModel, Math.max(Math.abs(body.minX), Math.abs(body.maxX)), body.minY);
     }
 
     @Nullable

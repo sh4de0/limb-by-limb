@@ -8,6 +8,12 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 @Mixin(AgeableListModel.class)
 public interface AgeableListModelAccessor {
 
+    @Accessor("scaleHead")
+    boolean limbbylimb$scaleHead();
+
+    @Accessor("babyHeadScale")
+    float limbbylimb$babyHeadScale();
+
     @Accessor("babyBodyScale")
     float limbbylimb$babyBodyScale();
 
