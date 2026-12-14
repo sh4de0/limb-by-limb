@@ -47,11 +47,12 @@ final class SettingsScreenSteps {
         List<Step> steps = new ArrayList<>();
         steps.add(new Step("settings", 3, () -> {
             running = true;
-            clientFile = DismemberSteps.read(DismemberSteps.clientSettingsFile());
-            serverFile = DismemberSteps.read(DismemberSteps.serverSettingsFile());
+            // Read first: a file is written with its defaults the first time it is needed.
             gore = ClientConfig.gore();
             grabbing = ServerConfig.allowGrabbing();
             seconds = ServerConfig.severedLimbSeconds();
+            clientFile = DismemberSteps.read(DismemberSteps.clientSettingsFile());
+            serverFile = DismemberSteps.read(DismemberSteps.serverSettingsFile());
             DevAutoTest.press(KeyBindings.SETTINGS);
         }));
         steps.add(new Step("settings-open", 5, () -> {
@@ -140,7 +141,12 @@ final class SettingsScreenSteps {
     private static <E extends ObjectSelectionList.Entry<E>> boolean select(ObjectSelectionList<E> list) {
         for (E entry : list.children()) {
             if (entry.getNarration().getString().contains(MOD_NAME)) {
-                list.setSelected(entry);
+                //? if forge || neoforge && <26.1 {
+                // These mod lists show a mod's details (and Config) only when its entry is clicked.
+                entry.mouseClicked(0.0, 0.0, 0);
+                //?} else {
+                /*list.setSelected(entry);
+                *///?}
                 return true;
             }
         }
