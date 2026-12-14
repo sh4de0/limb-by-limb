@@ -100,11 +100,12 @@ final class Dismemberment {
     }
 
     /**
-     * {@code player} has just lost their head: another mod may decide what that does ({@link LimbRules});
-     * otherwise they live on without it until they respawn or log out.
+     * {@code player} has just lost their head: another mod may hear of it ({@link LimbRules}), and it kills
+     * them unless a rule or the server setting says otherwise ({@link DecapitationDeaths}).
      */
     static void decapitated(ServerPlayer player) {
         LimbRules.decapitated(player);
+        DecapitationDeaths.onDecapitated(player);
     }
 
     private static double spread(RandomSource random) {

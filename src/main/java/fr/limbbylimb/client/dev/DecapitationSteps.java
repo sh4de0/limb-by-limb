@@ -1,5 +1,6 @@
 package fr.limbbylimb.client.dev;
 
+import fr.limbbylimb.client.camera.VictimCamera;
 import fr.limbbylimb.client.limb.LimbPresence;
 import fr.limbbylimb.client.dev.DevAutoTest.Step;
 import fr.limbbylimb.client.gore.Blood;
@@ -11,6 +12,8 @@ import fr.limbbylimb.limb.LimbTuning;
 import fr.limbbylimb.limb.SeveredLimb;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.DeathScreen;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.ChatVisiblity;
@@ -20,8 +23,10 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -50,6 +55,11 @@ final class DecapitationSteps {
     private static final int SPINE_STILL_TICKS = 40;
     private static final double SPINE_STILL_TRAVEL = 0.1;
     private static final double SPINE_STILL_MOTION = 0.001;
+
+    private static long headStart;
+    private static final Set<Integer> EARLIER_HEADS = new HashSet<>();
+    @Nullable
+    private static Player deadPlayer;
 
     private static SpineFrameCheck spineCheck = new SpineFrameCheck();
     private static boolean measuringSpine;
@@ -98,6 +108,7 @@ final class DecapitationSteps {
     }
     private static int fov;
     private static String clientSettings = "";
+    private static String serverSettings = "";
     private static int drops;
 
     private DecapitationSteps() {}
@@ -110,6 +121,9 @@ final class DecapitationSteps {
             mc.options.fov().set(ZOOMED_FOV);
             mc.options.setCameraType(CameraType.FIRST_PERSON);
             DevGame.hideHud(mc, true);
+            // The player lives on headless to be filmed; the death comes at the end ("decap-kills").
+            serverSettings = DismemberSteps.read(DismemberSteps.serverSettingsFile());
+            DismemberSteps.write(DismemberSteps.serverSettingsFile(), withSetting(serverSettings, "decapitation_kills", "false"));
             DevGame.command(mc, "kill @e[type=limbbylimb:severed_limb]");
             DevGame.command(mc, format("summon minecraft:mannequin %.2f %.2f %.2f {NoGravity:1b,immovable:1b,Rotation:[180f,0f],Tags:[\"limbbylimb_decap\"]}",
                     X, Y + MANNEQUIN_LIFT, MANNEQUIN_Z));
@@ -202,9 +216,30 @@ final class DecapitationSteps {
             mc.options.fov().set(fov);
             DevGame.hideHud(mc, false);
             mc.options.setCameraType(CameraType.FIRST_PERSON);
+            DismemberSteps.write(DismemberSteps.serverSettingsFile(), serverSettings);
+        }));
+
+        // Without a grabber, losing the head kills at once; respawning gives it back.
+        steps.add(new Step("decap-kills", 30, () -> DevGame.gameRule(mc, "doImmediateRespawn", true)));
+        steps.add(new Step("decap-kills-tear", 40, () -> {
+            if (!serverSettings.contains("decapitation_kills=true")) DevAutoTest.fail("no decapitation_kills=true in the server settings");
+            deadPlayer = mc.player;
+            DevGame.command(mc, "limb @s head remove");
+        }));
+        steps.add(new Step("decap-kills-respawned", 0, () -> {
+            if (mc.player == deadPlayer) DevAutoTest.fail("the player lived on after losing their head");
+            if (!LimbPresence.isPresent(mc.player, Limb.HEAD)) DevAutoTest.fail("no head after respawning");
+            deadPlayer = null;
+            DevGame.command(mc, "kill @e[type=limbbylimb:severed_limb]");
             mc.options.chatVisibility().set(ChatVisiblity.FULL);
         }));
         return steps;
+    }
+
+    /** {@code settings} with {@code key} set to {@code value}, added at the end if missing. */
+    private static String withSetting(String settings, String key, String value) {
+        String replaced = settings.replaceAll("(?m)^" + key + "=.*$", key + "=" + value);
+        return replaced.equals(settings) && !settings.contains(key + "=" + value) ? settings + "\n" + key + "=" + value + "\n" : replaced;
     }
 
     /**
@@ -238,9 +273,14 @@ final class DecapitationSteps {
 
     // --- Over LAN, in the grab test ---
 
-    /** The head torn off the held guest, filmed on either side at the same moments of the grab's clock. */
-    static void grab(List<Step> steps, Minecraft mc, String side, Supplier<Player> grabber, boolean host) {
-        String name = "grab-" + side + "-head";
+    /**
+     * The head torn off the held guest, filmed on either side at the same moments of the grab's clock: the
+     * host from the test's cameras, the guest from their own view, which the victim's camera takes over
+     * ({@link VictimCamera}). The guest lives to the end of the scene, is let down and dies then, sees the
+     * death screen from that camera, respawns and gets their own view back.
+     */
+    static void grab(List<Step> steps, Minecraft mc, String side, String round, Supplier<Player> grabber, boolean host) {
+        String name = "grab-" + side + "-" + round;
         if (host) {
             steps.add(new Step(name + "-wheel", 3, () -> DevAutoTest.press(mc.options.keyUse)));
             steps.add(new Step(name + "-wheel-hover", 2, () -> GrabSteps.hover(mc, Limb.HEAD)));
@@ -249,13 +289,23 @@ final class DecapitationSteps {
         }
         steps.add(new Step(name + "-start", 0, () -> DevAutoTest.waitUntil("the head tear to start", host ? 60 : 20 * 180,
                 () -> GrabSteps.timing(grabber.get(), GrabClient.Timing::sinceTear) >= 0 && tearing(grabber.get()) == Limb.HEAD)));
-        GrabSteps.at(steps, name + "-reach", grabber, GrabClient.Timing::sinceTear, 3.0F, () -> DevAutoTest.shot(mc, name + "-reach"));
+        steps.add(new Step(name + "-started", 0, () -> {
+            headStart = mc.level.getGameTime();
+            // The heads of earlier rounds still lying about are not this one.
+            EARLIER_HEADS.clear();
+            for (Entity entity : mc.level.entitiesForRendering()) if (entity instanceof SeveredLimb severed && severed.limb().isHead()) EARLIER_HEADS.add(entity.getId());
+        }));
+        GrabSteps.at(steps, name + "-reach", grabber, GrabClient.Timing::sinceTear, 3.0F, () -> {
+            DevAutoTest.shot(mc, name + "-reach");
+            if (!host) checkVictimCamera(mc, "as the head tear starts");
+        });
         GrabSteps.at(steps, name + "-windup", grabber, GrabClient.Timing::sinceTear, 7.0F, () -> DevAutoTest.shot(mc, name + "-windup"));
         GrabSteps.at(steps, name + "-tension", grabber, GrabClient.Timing::sinceTear, 16.0F, () -> {
             DevAutoTest.shot(mc, name + "-tension");
-            GrabSteps.filmFromFront();
+            if (host) GrabSteps.filmFromFront();
+            else checkCameraAway(mc);
         });
-        steps.add(new Step(name + "-tension-front", 0, () -> DevAutoTest.shot(mc, name + "-tension-front")));
+        if (host) steps.add(new Step(name + "-tension-front", 0, () -> DevAutoTest.shot(mc, name + "-tension-front")));
         GrabSteps.at(steps, name + "-snap", grabber, GrabClient.Timing::sinceSnap, 1.0F, () -> {
             DevAutoTest.shot(mc, name + "-snap");
             checkSnap(mc, grabber.get());
@@ -263,28 +313,111 @@ final class DecapitationSteps {
         GrabSteps.at(steps, name + "-spine", grabber, GrabClient.Timing::sinceSnap, 6.0F, () -> {
             DevAutoTest.shot(mc, name + "-spine");
             checkSpineComingOut(mc, grabber.get(), 1, LimbTuning.SPINE_VERTEBRAE - 1);
-            GrabSteps.filmFromSide(mc);
+            if (host) GrabSteps.filmFromSide(mc);
         });
-        steps.add(new Step(name + "-spine-side", 0, () -> DevAutoTest.shot(mc, name + "-spine-side")));
+        if (host) steps.add(new Step(name + "-spine-side", 0, () -> DevAutoTest.shot(mc, name + "-spine-side")));
         GrabSteps.at(steps, name + "-out", grabber, GrabClient.Timing::sinceSnap, 16.0F, () -> {
             DevAutoTest.shot(mc, name + "-out");
             checkSpineComingOut(mc, grabber.get(), LimbTuning.SPINE_VERTEBRAE, LimbTuning.SPINE_VERTEBRAE);
-            GrabSteps.firstPerson(mc);
+            if (host) GrabSteps.firstPerson(mc);
         });
-        steps.add(new Step(name + "-out-first-person", 0, () -> {
-            DevAutoTest.shot(mc, name + "-out-first-person");
-            GrabSteps.filmFromSide(mc);
-            GrabSteps.filmFromFront();
-        }));
-        steps.add(new Step(name + "-out-front", 0, () -> DevAutoTest.shot(mc, name + "-out-front")));
+        if (host) {
+            steps.add(new Step(name + "-out-first-person", 0, () -> {
+                DevAutoTest.shot(mc, name + "-out-first-person");
+                GrabSteps.filmFromSide(mc);
+                GrabSteps.filmFromFront();
+            }));
+            steps.add(new Step(name + "-out-front", 0, () -> DevAutoTest.shot(mc, name + "-out-front")));
+        }
         float thrown = GrabTuning.HEAD_THROW_TICK - GrabTuning.HEAD_SNAP_TICK;
         GrabSteps.at(steps, name + "-thrown", grabber, GrabClient.Timing::sinceSnap, thrown + 4.0F, () -> {
             DevAutoTest.shot(mc, name + "-thrown");
             checkThrown(mc, grabber.get());
-            GrabSteps.filmFromSide(mc);
+            if (host) GrabSteps.filmFromSide(mc);
+            else if (!mc.player.isAlive()) DevAutoTest.fail("the guest died before the end of the head scene");
         });
+        if (host) {
+            hostSeesDeath(steps, mc, name);
+        } else {
+            guestDies(steps, mc, name);
+        }
+    }
+
+    /** The host lets go of the guest at the end of the scene, the guest put down, dead; then back to life. */
+    private static void hostSeesDeath(List<Step> steps, Minecraft mc, String name) {
+        steps.add(new Step(name + "-let-go", 0, () -> DevAutoTest.waitUntil("the host to let go at the end of the scene", 40,
+                () -> GrabClient.timing(mc.player) == null)));
+        steps.add(new Step(name + "-let-go-check", 0, () -> {
+            long after = mc.level.getGameTime() - headStart;
+            DevAutoTest.log(format("let go %d ticks into the head tear (the scene: %d)", after, GrabTuning.HEAD_TOTAL_TICKS));
+            if (after < GrabTuning.HEAD_TOTAL_TICKS - 2) DevAutoTest.fail("the host let go before the end of the head scene");
+            GrabSteps.checkLetDown(mc, GrabSteps.other(mc));
+            DevAutoTest.waitUntil("the guest to die", 10, () -> GrabSteps.other(mc) == null || GrabSteps.other(mc).isDeadOrDying());
+        }));
         steps.add(new Step(name + "-landed", 30, () -> {}));
         steps.add(new Step(name + "-landed-shot", 0, () -> DevAutoTest.shot(mc, name + "-landed")));
+        steps.add(new Step(name + "-guest-respawns", 0, () -> DevAutoTest.waitUntil("the guest to respawn", 400, () -> {
+            Player guest = GrabSteps.other(mc);
+            return guest != null && guest.isAlive() && LimbPresence.isPresent(guest, Limb.HEAD);
+        })));
+    }
+
+    /**
+     * The guest dies when the scene is over, not before; the death screen comes then, over the victim's
+     * camera; respawning gives the player's own view back, head and all.
+     */
+    private static void guestDies(List<Step> steps, Minecraft mc, String name) {
+        steps.add(new Step(name + "-death", 0, () -> DevAutoTest.waitUntil("the guest to die", 60, () -> mc.player.isDeadOrDying())));
+        steps.add(new Step(name + "-dead", 10, () -> {
+            long after = mc.level.getGameTime() - headStart;
+            DevAutoTest.log(format("the guest died %d ticks into the head tear (the scene: %d)", after, GrabTuning.HEAD_TOTAL_TICKS));
+            if (after < GrabTuning.HEAD_TOTAL_TICKS - 2) DevAutoTest.fail("the guest died before the end of the head scene");
+            if (GrabClient.isHeld(mc.player)) DevAutoTest.fail("the guest is still held, dead");
+        }));
+        steps.add(new Step(name + "-death-screen", 20, () -> {
+            if (!(DevGame.screen(mc) instanceof DeathScreen)) DevAutoTest.fail("no death screen after losing the head");
+            checkVictimCamera(mc, "on the death screen");
+            DevAutoTest.shot(mc, name + "-death");
+        }));
+        steps.add(new Step(name + "-respawn", 0, () -> {
+            deadPlayer = mc.player;
+            mc.player.respawn();
+            DevAutoTest.waitUntil("the guest to respawn", 100, () -> mc.player != deadPlayer && mc.player.isAlive());
+        }));
+        steps.add(new Step(name + "-respawned", 10, () -> {
+            deadPlayer = null;
+            if (DevGame.screen(mc) instanceof DeathScreen) DevGame.closeScreen(mc);
+        }));
+        steps.add(new Step(name + "-respawned-shot", 0, () -> {
+            if (VictimCamera.isActive()) DevAutoTest.fail("the victim's camera still on after respawning");
+            if (mc.options.getCameraType() != CameraType.FIRST_PERSON) DevAutoTest.fail("the view did not come back to first person after respawning");
+            if (!LimbPresence.isPresent(mc.player, Limb.HEAD)) DevAutoTest.fail("no head after respawning");
+            DevAutoTest.shot(mc, name + "-respawned");
+            GrabSteps.lookDown(mc, 80.0F);
+        }));
+        steps.add(new Step(name + "-respawned-down", 3, () -> {}));
+        steps.add(new Step(name + "-respawned-down-shot", 0, () -> {
+            GrabSteps.expectBodyDrawn(true, "looking down after respawning");
+            DevAutoTest.shot(mc, name + "-respawned-down");
+            GrabSteps.lookDown(mc, 0.0F);
+        }));
+    }
+
+    /** The victim's camera is on: detached from the eyes, which it does not let turn. */
+    private static void checkVictimCamera(Minecraft mc, String when) {
+        if (!VictimCamera.isActive()) DevAutoTest.fail("the victim's camera is not on " + when);
+        if (mc.options.getCameraType() != CameraType.THIRD_PERSON_BACK) DevAutoTest.fail("the guest's view is not detached " + when);
+    }
+
+    /** Once out, the camera stands well away from the eyes, beside the pair, clear of the blocks. */
+    private static void checkCameraAway(Minecraft mc) {
+        Vec3 camera = DevGame.cameraPosition(mc);
+        double distance = camera.distanceTo(mc.player.getEyePosition());
+        DevAutoTest.log(format("the victim's camera at %s, %.2f blocks from the eyes", camera, distance));
+        if (distance < 2.0) DevAutoTest.fail(format("the victim's camera only %.2f blocks from the eyes", distance));
+        if (!mc.level.getBlockState(BlockPos.containing(camera)).getCollisionShape(mc.level, BlockPos.containing(camera)).isEmpty()) {
+            DevAutoTest.fail("the victim's camera is inside a block");
+        }
     }
 
     /** The snap of the head came when it should, and the head is gone from the body but in the hand. */
@@ -300,6 +433,23 @@ final class DecapitationSteps {
         if (LimbPresence.isPresent(held, Limb.HEAD)) DevAutoTest.fail("the head is still on after the snap");
         if (head(mc, held) != null) DevAutoTest.fail("the head was thrown at the snap instead of staying in the hand");
         if (!Decapitations.isFollowed(held.getUUID())) DevAutoTest.fail("no spine following the torn-off head");
+        checkHeadInHand(held, grabber);
+    }
+
+    /** The torn-off head is drawn in the grabber's hand, its spine with it (not taken for an earlier head lying about). */
+    private static void checkHeadInHand(Player held, Player grabber) {
+        Decapitations.DrawnHead drawn = null;
+        for (Decapitations.DrawnHead head : Decapitations.drawn(1.0F)) {
+            if (head.owner().equals(held.getUUID()) && (drawn == null || head.id() > drawn.id())) drawn = head;
+        }
+        if (drawn == null) {
+            DevAutoTest.fail("the torn-off head is not drawn");
+            return;
+        }
+        double distance = drawn.nodes()[0].distanceTo(grabber.getEyePosition());
+        DevAutoTest.log(format("the torn-off head drawn %.2f blocks from the grabber's eyes, in the hand: %s", distance, drawn.grip() != null));
+        if (drawn.grip() == null) DevAutoTest.fail("the torn-off head is not drawn in the grabber's hand");
+        if (distance > 4.0) DevAutoTest.fail(format("the torn-off head is drawn %.2f blocks from the grabber", distance));
     }
 
     /** Between {@code least} and {@code most} vertebrae out of the body. */
@@ -329,11 +479,14 @@ final class DecapitationSteps {
         return timing == null ? null : timing.tearing();
     }
 
-    /** {@code owner}'s thrown head, if any. */
+    /** {@code owner}'s thrown head, if any (not one of an earlier round of the grab test). */
     @Nullable
     private static SeveredLimb head(Minecraft mc, Player owner) {
         for (Entity entity : mc.level.entitiesForRendering()) {
-            if (entity instanceof SeveredLimb severed && severed.limb().isHead() && severed.owner().equals(owner.getUUID())) return severed;
+            if (entity instanceof SeveredLimb severed && severed.limb().isHead() && severed.owner().equals(owner.getUUID())
+                    && !EARLIER_HEADS.contains(entity.getId())) {
+                return severed;
+            }
         }
         return null;
     }

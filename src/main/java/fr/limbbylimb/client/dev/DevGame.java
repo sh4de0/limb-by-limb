@@ -6,6 +6,7 @@ import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -65,6 +66,23 @@ final class DevGame {
         /*return mc.gui.screen();
         *///?} else {
         return mc.screen;
+        //?}
+    }
+
+    static void closeScreen(Minecraft mc) {
+        //? if >=26.1 {
+        /*mc.gui.setScreen(null);
+        *///?} else {
+        mc.setScreen(null);
+        //?}
+    }
+
+    /** Where the camera was for the last frame drawn. */
+    static Vec3 cameraPosition(Minecraft mc) {
+        //? if >=26.1 {
+        /*return mc.gameRenderer.mainCamera().position();
+        *///?} else {
+        return mc.gameRenderer.getMainCamera().getPosition();
         //?}
     }
 

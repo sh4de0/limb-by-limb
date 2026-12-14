@@ -9,7 +9,6 @@ import net.minecraft.world.phys.Vec3;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.UUID;
 
 /**
  * Frame by frame checks of the torn-off heads and their spines drawn while the decapitation steps run
@@ -31,7 +30,7 @@ final class SpineFrameCheck {
     /** Furthest the hand may be aimed from where it grips the head (blocks). */
     private static final double MAX_GRIP_MISS = 0.01;
 
-    private final Map<UUID, DrawnHead> previous = new HashMap<>();
+    private final Map<Integer, DrawnHead> previous = new HashMap<>();
     private int frames;
     private int nonFinite;
     private double maxStretch;
@@ -67,7 +66,7 @@ final class SpineFrameCheck {
                 heldFrames++;
                 maxGripMiss = Math.max(maxGripMiss, frame.grip().distanceTo(frame.handTarget()));
             }
-            DrawnHead before = previous.put(frame.owner(), frame);
+            DrawnHead before = previous.put(frame.id(), frame);
             if (before == null || frame.time() <= before.time()) continue;
             double span = Math.max(MIN_SPAN, frame.time() - before.time());
             Vec3 headMove = frame.placement().center().subtract(before.placement().center());

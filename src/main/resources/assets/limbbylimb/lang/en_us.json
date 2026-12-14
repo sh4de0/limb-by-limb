@@ -29,5 +29,9 @@
   "gui.limbbylimb.wheel.head": "Head",
   "gui.limbbylimb.wheel.cancel": "Cancel",
   "gui.limbbylimb.wheel.tear": "Tear!",
-  "gui.limbbylimb.wheel.hint": "Let go of the button over a limb, or click it"
+  "gui.limbbylimb.wheel.hint": "Let go of the button over a limb, or click it",
+  "death.attack.limbbylimb.decapitated": "%1$s lost their head",
+  "death.attack.limbbylimb.decapitated.player": "%1$s lost their head whilst fighting %2$s",
+  "death.attack.limbbylimb.head_torn_off": "%1$s had their head torn off by %2$s",
+  "death.attack.limbbylimb.head_torn_off.item": "%1$s had their head torn off by %2$s"
 }

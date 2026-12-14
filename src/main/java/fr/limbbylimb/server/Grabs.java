@@ -36,7 +36,8 @@ import java.util.UUID;
  * and the grabber is slowed. The grabber can then tear a limb off: the tear runs for
  * {@link GrabTuning#TEAR_SNAP_TICK} ticks, the limb goes at the snap ({@link PlayerLimbs#pullOff}). Or the
  * head: it goes at {@link GrabTuning#HEAD_SNAP_TICK}, stays in the hand while the spine comes out, and is
- * thrown at {@link GrabTuning#HEAD_THROW_TICK} (or when the grab ends before).
+ * thrown at {@link GrabTuning#HEAD_THROW_TICK} (or when the grab ends before); a victim the loss kills
+ * ({@link DecapitationDeaths}) is let go when the scene is over, and dies then.
  * Let go on request, and whenever either is hurt or dies, leaves, changes world, stops riding, or the
  * grabber has no arm left. Clients learn each change ({@link GrabStatePayload}). Who may grab whom is
  * another mod's to say if it sets a rule ({@link LimbRules}), otherwise the server setting
@@ -180,7 +181,11 @@ public final class Grabs {
                 hold.headInHand = head && torn;
             }
             if (head && hold.tearTicks == GrabTuning.HEAD_THROW_TICK) throwHead(hold);
-            if (hold.tearTicks >= (head ? GrabTuning.HEAD_TOTAL_TICKS : GrabTuning.TEAR_TOTAL_TICKS)) hold.tearing = null;
+            if (hold.tearTicks >= (head ? GrabTuning.HEAD_TOTAL_TICKS : GrabTuning.TEAR_TOTAL_TICKS)) {
+                hold.tearing = null;
+                // The scene is over: a victim the head's loss kills is let down, and dies then.
+                if (head && DecapitationDeaths.isPending(hold.held)) release(hold);
+            }
         }
     }
 
@@ -234,6 +239,7 @@ public final class Grabs {
             hold.grabber.connection.send(new ClientboundSetPassengersPacket(hold.grabber));
         }
         broadcast(hold, GrabStatePayload.released(hold.grabber.getId()));
+        DecapitationDeaths.onLetGo(hold.held, hold.grabber);
     }
 
     /** {@code watcher} starts seeing {@code target}: if they hold someone or are held, the watcher learns it (not the tear under way). */
@@ -247,6 +253,13 @@ public final class Grabs {
     public static boolean isBeingTorn(ServerPlayer player) {
         for (Hold hold : HOLDS.values()) if (hold.held == player && hold.tearing != null) return true;
         return false;
+    }
+
+    /** The grabber tearing {@code player}'s head off, holding them (until the scene's last tick), or null. */
+    @Nullable
+    static ServerPlayer headTearer(ServerPlayer player) {
+        for (Hold hold : HOLDS.values()) if (hold.held == player && hold.tearing == Limb.HEAD) return hold.grabber;
+        return null;
     }
 
     /** Ends any hold {@code player} is part of, as grabber or held. */

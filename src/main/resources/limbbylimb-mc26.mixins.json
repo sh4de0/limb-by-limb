@@ -8,6 +8,8 @@
   ],
   "client": [
     "client.mc26.LevelRendererMixin",
+    "client.mc26.camera.CameraMixin",
+    "client.mc26.camera.MouseHandlerMixin",
     "client.mc26.body.AbstractClientPlayerMixin",
     "client.mc26.body.EntityRendererInvoker",
     "client.mc26.body.LevelExtractorMixin",

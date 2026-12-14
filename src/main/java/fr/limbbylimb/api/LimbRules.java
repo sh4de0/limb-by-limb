@@ -9,7 +9,8 @@ import java.util.function.Consumer;
 /**
  * Server-side rules another mod can lay over this one's, without this mod knowing it: a game mode decides
  * who may grab whom, how long a hold may last, and what losing a head does. Without any, this mod's own
- * settings decide ({@code allow_grabbing}), and a player lives on without a head until they respawn.
+ * settings decide ({@code allow_grabbing}, {@code decapitation_kills}): a player who loses their head
+ * dies, at once, or when the grabber who tore it off is done with the head.
  *
  * <p>Set once at startup, from the other mod's common entry point; read on the server thread only.
  */
@@ -24,8 +25,15 @@ public final class LimbRules {
         Verdict test(ServerPlayer grabber, ServerPlayer victim);
     }
 
+    @FunctionalInterface
+    public interface DeathRule {
+        /** Does losing the head kill {@code player} (ALLOW), or do they live on without it until they respawn (DENY)? */
+        Verdict test(ServerPlayer player);
+    }
+
     private static GrabRule grabRule = (grabber, victim) -> Verdict.DEFAULT;
     private static GrabRule keepHoldingRule = (grabber, held) -> Verdict.DEFAULT;
+    private static DeathRule decapitationDeathRule = player -> Verdict.DEFAULT;
     private static final List<Consumer<ServerPlayer>> DECAPITATION_LISTENERS = new ArrayList<>();
 
     private LimbRules() {}
@@ -40,6 +48,14 @@ public final class LimbRules {
         keepHoldingRule = rule;
     }
 
+    /**
+     * Whether losing the head kills (asked when it goes, after the {@link #onDecapitated} listeners). A
+     * rule that denies may do what its game wants instead, from its listener.
+     */
+    public static void setDecapitationDeathRule(DeathRule rule) {
+        decapitationDeathRule = rule;
+    }
+
     /** Called on the server thread when a player has just lost their head, by any means. */
     public static void onDecapitated(Consumer<ServerPlayer> listener) {
         DECAPITATION_LISTENERS.add(listener);
@@ -51,6 +67,10 @@ public final class LimbRules {
 
     public static Verdict mayKeepHolding(ServerPlayer grabber, ServerPlayer held) {
         return keepHoldingRule.test(grabber, held);
+    }
+
+    public static Verdict decapitationKills(ServerPlayer player) {
+        return decapitationDeathRule.test(player);
     }
 
     public static void decapitated(ServerPlayer player) {

@@ -4,6 +4,8 @@ import fr.limbbylimb.client.body.BodyTuning;
 import fr.limbbylimb.client.body.BodyView;
 import fr.limbbylimb.client.pose.mc26.LimbPose;
 import fr.limbbylimb.client.grab.GrabClient;
+import fr.limbbylimb.client.grab.GrabScene;
+import fr.limbbylimb.client.grab.HeldFrame;
 import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.mixin.client.mc26.body.EntityRendererInvoker;
 import net.minecraft.client.Camera;
@@ -24,6 +26,8 @@ import net.minecraft.world.entity.player.PlayerModelPart;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Vector3f;
+import org.joml.Vector3fc;
 
 /**
  * The player's own body in first person (26.x): the vanilla player model, drawn in the world like any
@@ -48,11 +52,18 @@ import org.jetbrains.annotations.Nullable;
  *   <li>arrows and stingers stuck in the body (they may sit in the hidden head), and the burning
  *   flames (the vanilla fire overlay already covers the screen).</li>
  * </ul>
- * The whole body is left out when the vanilla model cannot be seen from its own eyes: spectator,
+ * Held by a grabber, the body is drawn where the grab hangs it, and the camera moved to its eyes
+ * ({@link #heldEyes}). The whole body is left out when the vanilla model cannot be seen from its own eyes: spectator,
  * invisible, asleep (vanilla draws the sleeper itself), dead, swimming or crawling, gliding, riptide,
  * looking through a spyglass, upside down. The shadow and light are the entity's own.
  */
 public final class FirstPersonBody {
+
+    /** The player model's scale (vanilla's). */
+    private static final double MODEL_SCALE = 0.9375;
+    /** The model's eyes (its pixels, from the neck): in front of it by {@link BodyTuning#EYE_FORWARD}, up by {@link BodyTuning#EYE_ABOVE_NECK}. */
+    private static final Vector3fc EYES = new Vector3f(0.0F, (float) (-BodyTuning.EYE_ABOVE_NECK * 16.0 / MODEL_SCALE),
+            (float) (-BodyTuning.EYE_FORWARD * 16.0 / MODEL_SCALE));
 
     /** The render state of this frame's body, or null when it is not drawn. */
     @Nullable
@@ -74,7 +85,32 @@ public final class FirstPersonBody {
     public static void beginFrame(Camera camera) {
         body = null;
         LocalPlayer player = Minecraft.getInstance().player;
-        BodyView.setDrawn(false, player != null && shows(player, camera) ? shift(camera, player.getScale()) : Vec3.ZERO);
+        boolean moved = player != null && shows(player, camera) && heldFrame(player, partialTick()) == null;
+        BodyView.setDrawn(false, moved ? shift(camera, player.getScale()) : Vec3.ZERO);
+    }
+
+    /**
+     * Where the camera goes this frame for the local player held by someone, with the body shown: at the
+     * eyes of the model the grab places (hanging in front of the grabber, swinging, jolted by a tear), so
+     * that the body is under the eyes; null when the game's own place stands ({@code mixin.client.mc26.camera.CameraMixin}).
+     */
+    @Nullable
+    public static Vec3 heldEyes(Entity entity, float partialTick) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (entity != player || !BodyView.isEnabled() || !canBeSeen(player)) return null;
+        HeldFrame frame = heldFrame(player, partialTick);
+        return frame == null ? null : frame.toWorld(EYES);
+    }
+
+    /** Where the grab draws {@code player} this frame, held (or still held while let go), or null. */
+    @Nullable
+    private static HeldFrame heldFrame(LocalPlayer player, float partialTick) {
+        GrabScene scene = GrabClient.asHeld(player, partialTick);
+        return scene != null && scene.holdsBody() ? scene.heldFrame() : null;
+    }
+
+    private static float partialTick() {
+        return Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
     }
 
     /**
@@ -103,8 +139,6 @@ public final class FirstPersonBody {
                 && !player.isFallFlying()
                 && !player.isAutoSpinAttack()
                 && !player.isScoping()
-                // Held, the body hangs in front of the grabber, away from the eyes.
-                && !GrabClient.isHeld(player)
                 // Swimming tilts the model about its feet, ahead of the eyes, for a few ticks after the pose.
                 && player.getSwimAmount(0.0F) == 0.0F && player.getSwimAmount(1.0F) == 0.0F
                 && !(player.isModelPartShown(PlayerModelPart.CAPE) && AvatarRenderer.isPlayerUpsideDown(player));
@@ -139,6 +173,11 @@ public final class FirstPersonBody {
         state.stingerCount = 0;
         state.displayFireAnimation = false;
 
+        // Held, the body stays where the grab hangs it: the camera is at its eyes (heldEyes).
+        if (heldFrame(player, partialTick()) != null) {
+            BodyView.setDrawn(true, Vec3.ZERO);
+            return;
+        }
         // Only the horizontal part is followed, the feet stay on the ground. Placed from the camera itself,
         // so that the body moves with it in the same frame, whatever moves it.
         Vec3 shift = shift(camera, state.scale);
