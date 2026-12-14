@@ -12,14 +12,15 @@ plugins {
 modCommon(platform = "forge") { key -> sc.properties.getOrNull(key)?.toString() }
 val modId = sc.properties["mod.id"]
 val mixinExtras = sc.properties["deps.mixinextras"]
-// Access transformer in the names the game runs with (mojmap, as on NeoForge 1.21.1).
-val accessTransformer = rootProject.file("src/loader-files/accesstransformer-${sc.current.version}.cfg")
+// Access transformer in the names the game runs with (mojmap, as on NeoForge 1.21.1). Not named
+// `accessTransformer`: inside `minecraft {}` that name is the extension's own file collection.
+val accessTransformerFile = rootProject.file("src/loader-files/accesstransformer-${sc.current.version}.cfg")
 // The common mixins and those of the version glue (1.21.1 is in the mc1 generation).
 val mixinConfigs = listOf("$modId.mixins.json", "$modId-mc1.mixins.json")
 
 minecraft {
     mappings("parchment", "${sc.properties["deps.parchment"]}-${sc.properties["deps.parchment_mc"]}")
-    setAccessTransformers(files(accessTransformer))
+    setAccessTransformers(files(accessTransformerFile))
 
     runs {
         // Game folders of their own (run-<node>/...), as for every node but 1.21.1 NeoForge.
@@ -89,7 +90,7 @@ tasks {
     }
     processResources {
         exclude("fabric.mod.json", "*.accesswidener", "META-INF/neoforge.mods.toml")
-        from(accessTransformer) {
+        from(accessTransformerFile) {
             into("META-INF")
             rename { "accesstransformer.cfg" }
         }
