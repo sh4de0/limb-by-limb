@@ -2,6 +2,7 @@ package fr.limbbylimb.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import fr.limbbylimb.client.body.BodyView;
+import fr.limbbylimb.client.camera.VictimCamera;
 import fr.limbbylimb.client.limb.LimbPresence;
 import fr.limbbylimb.client.gore.Blood;
 import fr.limbbylimb.client.gore.Decapitations;
@@ -42,6 +43,7 @@ public final class ClientEvents {
 
     public static void onClientTickEnd() {
         GrabClient.tick(Minecraft.getInstance());
+        VictimCamera.tick(Minecraft.getInstance());
         Decapitations.tick(Minecraft.getInstance());
         Blood.tick(Minecraft.getInstance());
         DevAutoTest.tick();
@@ -74,6 +76,7 @@ public final class ClientEvents {
         Decapitations.clear();
         TearEffects.clear();
         GrabClient.clear();
+        VictimCamera.clear();
         //? if >=26.1 {
         /*fr.limbbylimb.client.gore.mc26.BodyLooks.clear();
         *///?}

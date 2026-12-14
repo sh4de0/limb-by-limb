@@ -50,6 +50,8 @@ public final class ServerEvents {
 
     /** Forget what was kept for this player. */
     public static void onLoggedOut(ServerPlayer player) {
+        // Leaving is not dying: a head lost to a grabber does not kill on the way out.
+        DecapitationDeaths.forget(player);
         Grabs.letGo(player);
         EntityLimbs.forget(player);
     }

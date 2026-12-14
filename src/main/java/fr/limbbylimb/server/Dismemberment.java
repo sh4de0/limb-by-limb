@@ -109,12 +109,14 @@ final class Dismemberment {
 
     /**
      * {@code entity} has just lost its head ({@code grabber}'s doing, if not null). A player: another mod
-     * may decide what that does ({@link LimbRules}), otherwise they live on without it until they respawn
-     * or log out. A living mob dies of it, killed by the grabber; an armour stand stands on.
+     * may hear of it ({@link LimbRules}), and it kills them unless a rule or the server setting says
+     * otherwise ({@link DecapitationDeaths}). A living mob dies of it, killed by the grabber; an armour
+     * stand stands on.
      */
     static void decapitated(LivingEntity entity, @Nullable ServerPlayer grabber) {
         if (entity instanceof ServerPlayer player) {
             LimbRules.decapitated(player);
+            DecapitationDeaths.onDecapitated(player);
             return;
         }
         BodyKind kind = LimbBodies.kind(entity);

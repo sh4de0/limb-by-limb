@@ -1,5 +1,6 @@
 package fr.limbbylimb.client.body;
 
+import fr.limbbylimb.client.ClientConfig;
 import fr.limbbylimb.client.Hud;
 import fr.limbbylimb.client.KeyBindings;
 import net.minecraft.client.Minecraft;
@@ -7,12 +8,15 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Whether the player sees their own body in first person: on by default, switched by its key
- * ({@link KeyBindings#TOGGLE_BODY}, read each tick by {@code ClientEvents}). Since 26.1 the body itself
- * is drawn by {@code body.mc26.FirstPersonBody}, which also reports here whether it was drawn.
+ * Whether the player sees their own body in first person: as the client setting
+ * {@code first_person_body} says ({@link ClientConfig}, on by default), switched for the session by its
+ * key ({@link KeyBindings#TOGGLE_BODY}, read each tick by {@code ClientEvents}) until the setting changes
+ * again. Since 26.1 the body itself is drawn by {@code body.mc26.FirstPersonBody}, which also reports
+ * here whether it was drawn.
  */
 public final class BodyView {
 
+    private static boolean setting = true;
     private static boolean enabled = true;
     private static boolean drawn;
     private static Vec3 shift = Vec3.ZERO;
@@ -20,6 +24,11 @@ public final class BodyView {
     private BodyView() {}
 
     public static void tick(Minecraft mc) {
+        boolean configured = ClientConfig.firstPersonBody();
+        if (configured != setting) {
+            setting = configured;
+            enabled = configured;
+        }
         while (KeyBindings.TOGGLE_BODY.consumeClick()) {
             enabled = !enabled;
             if (mc.player != null) {

@@ -74,8 +74,8 @@ public final class DevAutoTest {
             if (DevGame.screen(mc) instanceof TitleScreen) start(mc);
             return;
         }
-        // The limb wheel is a screen the grab test goes on with.
-        if (mc.player == null || mc.level == null || DevGame.screen(mc) != null && !GrabSteps.isWheel(DevGame.screen(mc))) return;
+        // The limb wheel and the victim's death screen are screens the grab test goes on with.
+        if (mc.player == null || mc.level == null || DevGame.screen(mc) != null && !GrabSteps.goesOnWith(DevGame.screen(mc))) return;
         watcher.run();
         if (awaited != null) {
             if (awaited.getAsBoolean()) {

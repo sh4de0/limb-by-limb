@@ -2,6 +2,7 @@ package fr.limbbylimb.client.dev;
 
 import fr.limbbylimb.client.ClientConfig;
 import fr.limbbylimb.client.KeyBindings;
+import fr.limbbylimb.client.body.BodyView;
 import fr.limbbylimb.client.pose.PoseReadout;
 import fr.limbbylimb.client.limb.LimbPresence;
 import fr.limbbylimb.client.dev.DevAutoTest.Step;
@@ -13,6 +14,7 @@ import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.limb.SeveredLimb;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.world.entity.player.ChatVisiblity;
 import net.minecraft.world.entity.player.Player;
@@ -36,9 +38,11 @@ import fr.limbbylimb.client.grab.mc1.LimbWheelScreen;
  * Grabbing a real player, tearing their limbs off, over LAN with two clients ({@code <MOD ID>_AUTOTEST_LAN}
  * set to {@code grab-host} for {@code runAutotest}, {@code grab-guest} for {@code runClient2}): the host
  * grabs the guest with the grab key, lifts them, opens the wheel with the use button and tears off their
- * right arm, then, gore off, their left leg, then their head ({@link DecapitationSteps}), and lets go. Each side films the same moments from the same
- * camera ({@link DevCamera}, from the side and over the grabber's shoulder), timed by its own grab clock (so both show the
- * same phase), and checks what it sees: the guest riding the host where it should be held, the snap
+ * right arm, then, gore off, their left leg, and lets go; grabs them again and tears their head off
+ * ({@link DecapitationSteps}: the guest's own view, taken over by the victim's camera, the guest dying at the
+ * end of the scene and respawning). Each side films the same moments from the same camera ({@link DevCamera},
+ * from the side and over the grabber's shoulder), timed by its own grab clock (so both show the same phase),
+ * and checks what it sees: the guest riding the host where it should be held, the snap
  * {@link GrabTuning#TEAR_SNAP_TICK} ticks into the tear, the limb gone then and thrown the pull's way,
  * the guest let down. Every frame of every player model is checked ({@link PoseFrameCheck}: no jump,
  * segments of constant length, the grabber's hands on their targets). Screenshots {@code grab-host-*}
@@ -66,9 +70,9 @@ final class GrabSteps {
 
     private GrabSteps() {}
 
-    /** Is {@code screen} the limb wheel (the test goes on while it is open)? */
-    static boolean isWheel(@Nullable Screen screen) {
-        return screen instanceof LimbWheelScreen;
+    /** Is {@code screen} one the test goes on with: the limb wheel, or the guest's death screen? */
+    static boolean goesOnWith(@Nullable Screen screen) {
+        return screen instanceof LimbWheelScreen || screen instanceof DeathScreen;
     }
 
     static List<Step> host(Minecraft mc) {
@@ -83,8 +87,7 @@ final class GrabSteps {
         steps.add(new Step("grab-host-place", 60, () -> {
             DevGame.command(mc, "gamemode survival @a");
             DevGame.command(mc, "effect give @a minecraft:resistance infinite 4 true");
-            DevGame.command(mc, String.format(Locale.ROOT, "tp @s %.1f %.1f %.1f 0 0", X, Y, Z));
-            DevGame.command(mc, String.format(Locale.ROOT, "tp %s %.1f %.1f %.2f 180 0", GUEST, X, Y, Z + 1.15));
+            place(mc);
         }));
         steps.add(new Step("grab-host-film", 5, () -> film(mc)));
         steps.add(new Step("grab-host-grab", 0, () -> {
@@ -102,13 +105,29 @@ final class GrabSteps {
         steps.add(new Step("grab-host-tear-leg", 0, () -> choose(mc, Limb.LEFT_LEG)));
         tearShots(steps, mc, "host", "leg", () -> mc.player, Limb.LEFT_LEG, false);
         steps.add(new Step("grab-host-gore-on", 20, () -> gore(true)));
-        DecapitationSteps.grab(steps, mc, "host", () -> mc.player, true);
         steps.add(new Step("grab-host-release", 0, () -> {
             DevCamera.lookAt(SIDE, SIDE_AT);
             DevAutoTest.press(KeyBindings.GRAB);
             DevAutoTest.waitUntil("the host to let go", 40, () -> GrabClient.timing(mc.player) == null);
         }));
         released(steps, mc, "host", () -> other(mc));
+        // Grabbed again, from where it began, for the head (which ends the grab, and the guest).
+        steps.add(new Step("grab-host-regrab-place", 20, () -> place(mc)));
+        steps.add(new Step("grab-host-regrab", 0, () -> {
+            DevAutoTest.press(KeyBindings.GRAB);
+            DevAutoTest.waitUntil("the host to hold the guest again", 40, () -> GrabClient.timing(mc.player) != null);
+        }));
+        steps.add(new Step("grab-host-held-again", 30, () -> {}));
+        DecapitationSteps.grab(steps, mc, "host", "head", () -> mc.player, true);
+        // Again, once the guest has respawned: a new head, the last one still lying about.
+        steps.add(new Step("grab-host-regrab-respawned-place", 20, () -> place(mc)));
+        steps.add(new Step("grab-host-regrab-respawned", 0, () -> {
+            DevAutoTest.press(KeyBindings.GRAB);
+            DevAutoTest.waitUntil("the host to hold the respawned guest", 40, () -> GrabClient.timing(mc.player) != null);
+        }));
+        steps.add(new Step("grab-host-held-respawned", 30, () -> {}));
+        DecapitationSteps.grab(steps, mc, "host", "head-again", () -> mc.player, true);
+        report(steps, mc, "host");
         steps.add(new Step("grab-host-wait-leave", 0, () -> DevAutoTest.waitUntil("the guest to leave", TIMEOUT, () -> other(mc) == null)));
         return steps;
     }
@@ -129,16 +148,22 @@ final class GrabSteps {
             DevAutoTest.waitUntil("the host to tear a leg", TIMEOUT, () -> timing(other(mc), GrabClient.Timing::sinceTear) >= 0);
         }));
         tearShots(steps, mc, "guest", "leg", () -> other(mc), Limb.LEFT_LEG, false);
-        steps.add(new Step("grab-guest-gore-on", 0, () -> {
-            gore(true);
-            DevCamera.lookAt(SIDE, SIDE_AT);
-        }));
-        DecapitationSteps.grab(steps, mc, "guest", () -> other(mc), false);
         steps.add(new Step("grab-guest-wait-release", 0, () -> {
             DevCamera.lookAt(SIDE, SIDE_AT);
             DevAutoTest.waitUntil("the host to let go", TIMEOUT, () -> !GrabClient.isHeld(mc.player) && !mc.player.isPassenger());
         }));
         released(steps, mc, "guest", () -> mc.player);
+        // The head is filmed from the guest's own view: the victim's camera takes it over.
+        steps.add(new Step("grab-guest-gore-on", 0, () -> {
+            gore(true);
+            firstPerson(mc);
+            DevAutoTest.waitUntil("the host to hold the guest again", TIMEOUT, () -> GrabClient.isHeld(mc.player));
+        }));
+        DecapitationSteps.grab(steps, mc, "guest", "head", () -> other(mc), false);
+        steps.add(new Step("grab-guest-wait-held-respawned", 0, () -> DevAutoTest.waitUntil("the host to hold the respawned guest", TIMEOUT,
+                () -> GrabClient.isHeld(mc.player))));
+        DecapitationSteps.grab(steps, mc, "guest", "head-again", () -> other(mc), false);
+        report(steps, mc, "guest");
         return steps;
     }
 
@@ -156,8 +181,30 @@ final class GrabSteps {
         }));
         steps.add(new Step("grab-" + side + "-held-first-person", 0, () -> {
             DevAutoTest.shot(mc, "grab-" + side + "-held-first-person");
-            filmFromSide(mc);
+            if (side.equals("guest")) lookDown(mc, 80.0F);
+            else filmFromSide(mc);
         }));
+        if (side.equals("guest")) {
+            // Held, the victim sees their own body hanging under their eyes.
+            steps.add(new Step("grab-guest-held-down", 2, () -> {}));
+            steps.add(new Step("grab-guest-held-down-shot", 0, () -> {
+                expectBodyDrawn(true, "looking down while held");
+                DevAutoTest.shot(mc, "grab-guest-held-down");
+                lookDown(mc, 0.0F);
+                filmFromSide(mc);
+            }));
+        }
+    }
+
+    /** The local player looks {@code pitch} degrees down, facing as they do. */
+    static void lookDown(Minecraft mc, float pitch) {
+        mc.player.setXRot(pitch);
+        mc.player.xRotO = pitch;
+    }
+
+    static void expectBodyDrawn(boolean drawn, String when) {
+        DevAutoTest.log("first-person body drawn " + when + ": " + BodyView.isDrawn());
+        if (BodyView.isDrawn() != drawn) DevAutoTest.fail("the first-person body is " + (drawn ? "not " : "") + "drawn " + when);
     }
 
     /** Shows {@code limb} hovered on the open wheel, filmed from the front. */
@@ -173,6 +220,12 @@ final class GrabSteps {
     /** Over the grabber's shoulder (third person, the next step's shot). */
     static void filmFromFront() {
         DevCamera.lookAt(FRONT, FRONT_AT);
+    }
+
+    /** Both players where the grab begins: the guest in front of the host, facing them. */
+    private static void place(Minecraft mc) {
+        DevGame.command(mc, String.format(Locale.ROOT, "tp @s %.1f %.1f %.1f 0 0", X, Y, Z));
+        DevGame.command(mc, String.format(Locale.ROOT, "tp %s %.1f %.1f %.2f 180 0", GUEST, X, Y, Z + 1.15));
     }
 
     /** The player's own view, at their usual field of view (the next step's shot). */
@@ -215,20 +268,26 @@ final class GrabSteps {
         });
     }
 
-    /** Let go: the guest put down where they were held, free; then the frame checks' report. */
+    /** Let go: the guest put down where they were held, free. */
     private static void released(List<Step> steps, Minecraft mc, String side, Supplier<Player> guest) {
-        steps.add(new Step("grab-" + side + "-released", 12, () -> {
-            Player held = guest.get();
-            if (held == null) {
-                DevAutoTest.fail("the guest is gone after being let go");
-                return;
-            }
-            DevAutoTest.log(format("let go: the guest at %s, riding %s", held.position(), held.getVehicle()));
-            if (held.isPassenger()) DevAutoTest.fail("the guest still rides the host after being let go");
-            if (!mc.level.noCollision(held, held.getBoundingBox())) DevAutoTest.fail("the guest was let down inside a block");
-        }));
-        steps.add(new Step("grab-" + side + "-released-shot", 0, () -> {
-            DevAutoTest.shot(mc, "grab-" + side + "-released");
+        steps.add(new Step("grab-" + side + "-released", 12, () -> checkLetDown(mc, guest.get())));
+        steps.add(new Step("grab-" + side + "-released-shot", 0, () -> DevAutoTest.shot(mc, "grab-" + side + "-released")));
+    }
+
+    /** {@code held}, just let go, is down and free, not inside a block. */
+    static void checkLetDown(Minecraft mc, @Nullable Player held) {
+        if (held == null) {
+            DevAutoTest.fail("the guest is gone after being let go");
+            return;
+        }
+        DevAutoTest.log(format("let go: the guest at %s, riding %s", held.position(), held.getVehicle()));
+        if (held.isPassenger()) DevAutoTest.fail("the guest still rides the host after being let go");
+        if (!mc.level.noCollision(held, held.getBoundingBox())) DevAutoTest.fail("the guest was let down inside a block");
+    }
+
+    /** The end of the test on this side: the frame checks' report, the view as it was. */
+    private static void report(List<Step> steps, Minecraft mc, String side) {
+        steps.add(new Step("grab-" + side + "-report", 0, () -> {
             frameCheck.report();
             PoseReadout.recordFrames(false);
             DecapitationSteps.reportSpines();

@@ -20,13 +20,15 @@ import net.minecraft.world.entity.player.PlayerModelType;
 /**
  * The first-person body's steps (26.x): the body seen from its own eyes looking ahead and down, with
  * items, crouching, walking and sprinting tick by tick, in armour, with the other kind of arms, and
- * the states where it must step aside (third person, its key, invisibility, spectator, swimming,
+ * the states where it must step aside (third person, its key, its setting, invisibility, spectator, swimming,
  * gliding) or come back (riding, respawn). Screenshots {@code body-*}.
  */
 final class BodySteps {
 
     /** The direction the player faces (south), so that the screenshots compare. */
     private static final float YAW = 0.0F;
+
+    private static String clientSettings = "";
 
     private BodySteps() {}
 
@@ -136,6 +138,7 @@ final class BodySteps {
             if (!BodyView.isEnabled()) DevAutoTest.fail("the body key did not switch the body back on");
             expectDrawn(true, "switched back on by its key");
         }));
+        settingSteps(steps, mc);
 
         hiddenWhile(steps, mc, "body-invisible", "effect give @s minecraft:invisibility 30 0 true", "effect clear @s", "invisible");
         hiddenWhile(steps, mc, "body-spectator", "gamemode spectator", "gamemode creative", "in spectator mode");
@@ -198,6 +201,36 @@ final class BodySteps {
             mc.options.chatVisibility().set(ChatVisiblity.FULL);
         }));
         return steps;
+    }
+
+    /**
+     * The client setting {@code first_person_body}: off, no body looking down; its key still shows it for
+     * the session; the setting turned back on shows it again. The settings file is put back as it was.
+     */
+    private static void settingSteps(List<Step> steps, Minecraft mc) {
+        steps.add(new Step("body-setting-off", 30, () -> {
+            clientSettings = DismemberSteps.read(DismemberSteps.clientSettingsFile());
+            if (!clientSettings.contains("first_person_body=true")) DevAutoTest.fail("no first_person_body=true in the client settings");
+            DismemberSteps.write(DismemberSteps.clientSettingsFile(), clientSettings.replace("first_person_body=true", "first_person_body=false"));
+            look(mc, 90.0F);
+        }));
+        steps.add(new Step("body-setting-off-shot", 0, () -> {
+            if (BodyView.isEnabled()) DevAutoTest.fail("the body is still on after the settings file turned it off");
+            expectDrawn(false, "turned off in the settings");
+            DevAutoTest.shot(mc, "body-setting-off");
+            DevAutoTest.press(KeyBindings.TOGGLE_BODY);
+        }));
+        steps.add(new Step("body-setting-off-key", 20, () -> {}));
+        steps.add(new Step("body-setting-off-key-check", 0, () -> {
+            expectDrawn(true, "shown by its key with the setting off");
+            DevAutoTest.press(KeyBindings.TOGGLE_BODY);
+        }));
+        steps.add(new Step("body-setting-on", 30, () -> DismemberSteps.write(DismemberSteps.clientSettingsFile(), clientSettings)));
+        steps.add(new Step("body-setting-on-shot", 0, () -> {
+            if (!BodyView.isEnabled()) DevAutoTest.fail("the body is still off after the settings file turned it back on");
+            expectDrawn(true, "turned back on in the settings");
+            DevAutoTest.shot(mc, "body-setting-on");
+        }));
     }
 
     /** Faces {@link #YAW}, {@code pitch} degrees down, body and head included (nothing left to interpolate). */

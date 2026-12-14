@@ -29,8 +29,8 @@ them back with a command:
 ```
 
 `all remove` takes the four limbs, not the head: the head is only taken on its own. `all restore` gives
-everything back, head included. Targets that cannot lose limbs are left out. Losing your head does
-nothing more for now: you live on without it, until you respawn. A mob dies of it.
+everything back, head included. Targets that cannot lose limbs are left out. Losing your head kills you
+(see "Losing your head" below). A mob dies of it.
 
 A player joins whole, gets every limb back on respawning after death, and keeps their state when
 changing dimension; nothing is saved across reconnections. The state is sent to the players with the
@@ -80,6 +80,15 @@ A head taken away comes off at the neck, **the whole spine coming out of the bod
   as it fell. It drips blood.
 - With the command, the head flies up out of the neck, the spine whipping out after it, and lands
   somewhere near, where it lies and sinks away like a severed limb.
+
+### Losing your head
+
+Losing your head kills you, through armour, potions, a totem of undying and creative mode alike, with
+its own death message ("lost their head", or "had their head torn off by" the player who did it). Taken
+by the command, the head kills at once. Torn off by a grabber, it kills once the scene is over: the
+headless body stays in their hands while they pull the spine out, show the head and throw it, and is
+then let down and dies; the death screen only comes then. Respawning gives everything back. The server
+setting `decapitation_kills` turns this off: a headless player then lives on until they respawn.
 
 ## Mobs
 
@@ -143,30 +152,42 @@ pulls it up: the neck stretches and splits, the body hanging from the head. Abou
 chose it, the neck gives way and the head comes off in your hand, and you pull the spine out of their
 body, vertebra by vertebra, each one cracking as it comes out, while the headless body goes limp. You
 hold the head up a moment, the spine dangling under it, then toss it away: it lands with its spine.
+Then you let go of the body, and its owner dies (see "Losing your head").
+
+**Watching your own head torn off**: when the grabber picks your head, your camera leaves your eyes,
+in a smooth move, for a place beside the two of you, on the grabber's side with the most room, a little
+above, so that you see both bodies and your head coming off. It follows the two of you, keeps out of
+the blocks around as the third-person view does, and you cannot turn it. It stays through your death
+and the death screen, and comes back to your own view (first or third person, as you had it) when you
+respawn, or, if you live on, when the grab ends. The grabber's view does not change.
 
 While holding someone, your arms grow long (setting `grab_long_arms`), so that the one held is about a
 block away and seen whole.
 
-The grab ends when you let go, when either of you is hurt or dies, leaves or changes dimension, or when
-you have no arm left. Grabbing needs the mod on the server; the server setting `allow_grabbing` turns it
+The grab ends when you let go, when either of you is hurt or dies, leaves or changes dimension, when
+you have no arm left, or when you have torn the head off. Grabbing needs the mod on the server; the server setting `allow_grabbing` turns it
 off.
 
 ## First-person body
 
 In first person, looking down shows your own body: the same player model as in third person, with your
 skin, armour and animations. The vanilla hands stay as they are; the model's arm is hidden while the
-vanilla view draws that hand. Press **B** to hide or show the body.
+vanilla view draws that hand. Held by another player, you see your body hanging in their grip, your
+view moving with it. The client setting `first_person_body` says whether you see it; press
+**B** to hide or show it for the session, until the setting is changed again.
 
 ## Settings
 
-Each side has a small settings file in the game's `config` folder, written with its defaults and a
-line of explanation the first time the game starts. Edits apply within a second, without restarting.
+The mod has no settings screen: each side has a small settings file in the game's `config` folder,
+written with its defaults and a line of explanation the first time the game starts. Edits apply within
+a second, without restarting.
 
 `config/limbbylimb-client.properties`, each player's own:
 
 | Setting | Default | |
 |---|---|---|
 | `gore` | `true` | Blood, flesh and bone where a limb is torn off. `false`: no red anywhere, no blood at all; the stump and the severed limb keep their ragged shape, in the skin's own colours. |
+| `first_person_body` | `true` | Whether you see your own body when looking down in first person. **B** switches it until the next change of this setting. |
 
 `config/limbbylimb-server.properties`, the server's (in single player, the integrated server's):
 
@@ -175,13 +196,14 @@ line of explanation the first time the game starts. Edits apply within a second,
 | `severed_limb_seconds` | `60` | How long a torn-off limb lies on the ground before it sinks away (1 to 3600). |
 | `allow_grabbing` | `true` | Whether players can grab each other (and mobs) and tear limbs off the one they hold. |
 | `grab_long_arms` | `true` | Whether a grabber's arms grow long while holding someone, who is then held about a block away and seen whole. |
+| `decapitation_kills` | `true` | Whether losing the head kills (once the grabber who tore it off is done with it). `false`: a headless player lives on until they respawn. |
 
 A setting added by a newer version of the mod is appended to an existing file, with its default.
 
 ## For other mods
 
-Other mods can set who may grab whom (among players; grabbing a mob follows `allow_grabbing`) and react to a
-player's decapitation (`fr.limbbylimb.api.LimbRules`), or
+Other mods can set who may grab whom (among players; grabbing a mob follows `allow_grabbing`), react to a
+player's decapitation and decide whether it kills (`fr.limbbylimb.api.LimbRules`), or
 move the player their own way (`fr.limbbylimb.api.client.ClientLimbHooks`: this mod's movement
 handicaps then stand aside, and that mod applies its own). Nothing outside
 `fr.limbbylimb.api` is meant to be called from another mod.
