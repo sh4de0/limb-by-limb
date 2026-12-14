@@ -25,7 +25,7 @@ import org.jetbrains.annotations.Nullable;
  * <p>The camera follows the pair (the middle of the grabber's and the victim's eyes, turning with the
  * grabber), keeps out of the blocks as vanilla's third person does (pulled in towards the scene), and stays
  * where it was once the hold is over. Decides each tick ({@link #tick}, from {@code ClientEvents}); the
- * frame's place is applied by {@code mixin.client.mc26.camera.CameraMixin}. Game thread only.
+ * frame's place is applied by {@code mixin.client.mcX.camera.CameraMixin}. Game thread only.
  */
 public final class VictimCamera {
 
