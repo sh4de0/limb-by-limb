@@ -1,5 +1,7 @@
 package fr.limbbylimb.client.gore;
 
+import fr.limbbylimb.client.grab.GrabClient;
+import fr.limbbylimb.client.grab.GrabScene;
 import fr.limbbylimb.limb.BodyFrame;
 import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.limb.LimbBodies;
@@ -28,6 +30,7 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * The blood this client sees (with gore on): drops flying from a fresh wound or a severed limb, the
@@ -141,25 +144,40 @@ public final class Blood {
 
     /**
      * Where the wound of {@code limb} is on {@code entity}, in the world: the middle of its stump's torn
-     * end; and which way it opens ({@code direction} filled in, if not null): outwards and down for an
-     * arm, down for a leg, up for the neck.
+     * end, where the body is drawn (held by a grabber, or being let down, the grab's scene places it away
+     * from the entity's own position); and which way it opens ({@code direction} filled in, if not null):
+     * outwards and down for an arm, down for a leg, up for the neck, turned with the body.
      */
     public static Vec3 wound(LivingEntity entity, Limb limb, float partialTick, Vector3f direction) {
-        float yaw = Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot);
-        BodyFrame frame = new BodyFrame(entity.getPosition(partialTick), yaw, LimbBodies.frameScale(entity));
-        if (limb.isHead()) {
-            // The top of the neck left on the torso, gushing straight up.
-            if (direction != null) direction.set(0.0F, 1.0F, 0.0F);
-            return frame.toWorld(new Vector3f(0.0F, -GoreTuning.NECK_STUMP, 0.0F));
-        }
-        Vector3fc pivot = limb.pivot();
-        Vec3 at = frame.toWorld(new Vector3f(pivot.x() + limb.axisX(false), pivot.y() + limb.tearY() + 1.0F, 0.0F));
+        Function<Vector3fc, Vec3> toWorld = drawnBody(entity, partialTick);
+        Vector3f model = limb.isHead()
+                ? new Vector3f(0.0F, -GoreTuning.NECK_STUMP, 0.0F)
+                : new Vector3f(limb.pivot().x() + limb.axisX(false), limb.pivot().y() + limb.tearY() + 1.0F, 0.0F);
+        Vec3 at = toWorld.apply(model);
         if (direction != null) {
-            Vec3 out = frame.right().scale(limb.isRight() ? 1.0 : -1.0);
-            Vec3 open = limb.isArm() ? out.scale(0.75).add(0, -0.65, 0) : out.scale(0.25).add(0, -1.0, 0);
+            // Model y points down; the right side of the body is towards -x.
+            Vec3 down = toWorld.apply(new Vector3f(model).add(0.0F, 1.0F, 0.0F)).subtract(at).normalize();
+            Vec3 open;
+            if (limb.isHead()) {
+                open = down.scale(-1.0);
+            } else {
+                Vec3 out = toWorld.apply(new Vector3f(model).add(limb.isRight() ? -1.0F : 1.0F, 0.0F, 0.0F)).subtract(at).normalize();
+                open = limb.isArm() ? out.scale(0.75).add(down.scale(0.65)) : out.scale(0.25).add(down);
+            }
             direction.set((float) open.x, (float) open.y, (float) open.z).normalize();
         }
         return at;
+    }
+
+    /** Model pixels of {@code entity}'s body to the world, where its model is drawn at {@code partialTick}. */
+    private static Function<Vector3fc, Vec3> drawnBody(LivingEntity entity, float partialTick) {
+        GrabScene scene = GrabClient.asHeld(entity, partialTick);
+        if (scene != null) return scene.heldFrame()::toWorld;
+        // The renderer's place for it: from xOld, which is not always xo.
+        Vec3 feet = new Vec3(Mth.lerp(partialTick, entity.xOld, entity.getX()), Mth.lerp(partialTick, entity.yOld, entity.getY()),
+                Mth.lerp(partialTick, entity.zOld, entity.getZ()));
+        float yaw = Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot);
+        return new BodyFrame(feet, yaw, LimbBodies.frameScale(entity))::toWorld;
     }
 
     // --- Each tick ---
