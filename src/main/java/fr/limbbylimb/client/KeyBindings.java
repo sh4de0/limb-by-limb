@@ -31,7 +31,10 @@ public final class KeyBindings {
     /** G: free in vanilla, same place on AZERTY and QWERTY: grab the player in front, or let go. */
     public static final KeyMapping GRAB = key("key.limbbylimb.grab", InputConstants.KEY_G);
 
-    public static final List<KeyMapping> ALL = List.of(TOGGLE_BODY, GRAB);
+    /** K: free in vanilla, same place on AZERTY and QWERTY: open the mod's settings screen. */
+    public static final KeyMapping SETTINGS = key("key.limbbylimb.settings", InputConstants.KEY_K);
+
+    public static final List<KeyMapping> ALL = List.of(TOGGLE_BODY, GRAB, SETTINGS);
 
     private KeyBindings() {}
 
