@@ -20,6 +20,7 @@ import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.LevelReader;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -31,7 +32,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * ({@link GrabPose#extract}), then a player's limbs' pose for the frame ({@link LimbPoses#extract}, the
  * grabber's hands included) or a mob's limbs ({@link MobModels#extract}), then the first-person body
  * ({@link FirstPersonBody#prepare}). In the level, its model is drawn where the frame places it, its
- * shadow and flames with it (drawn after, in the same pose). Twin of {@code mc26.pose.AvatarRendererMixin},
+ * flames with it and its shadow under it (drawn after, in the same pose). Twin of {@code mc26.pose.AvatarRendererMixin},
  * {@code mc26.mob.EntityRendererMixin} and {@code mc26.body.EntityRendererInvoker}.
  */
 @Mixin(EntityRenderDispatcher.class)
@@ -61,12 +62,27 @@ public abstract class EntityRenderDispatcherMixin {
                                        MultiBufferSource buffers, int light, Operation<Void> original) {
         EntityFrame frame = EntityFrame.of(entity);
         if (frame != null && frame.inLevel()) {
-            // From where LevelRenderer.renderEntity placed it to where the frame does; not popped: the shadow follows.
+            // From where LevelRenderer.renderEntity placed it to where the frame does; not popped: the shadow follows (on the ground, see below).
             poseStack.translate(frame.x - Mth.lerp(partialTick, entity.xOld, entity.getX()),
                     frame.y - Mth.lerp(partialTick, entity.yOld, entity.getY()),
                     frame.z - Mth.lerp(partialTick, entity.zOld, entity.getZ()));
         }
         original.call(renderer, entity, yaw, partialTick, poseStack, buffers, light);
+    }
+
+    /**
+     * The shadow follows the model across the ground, not up or down: vanilla works it out for the blocks
+     * under the entity's own place, so it is drawn at that height (a held body is drawn higher or lower).
+     */
+    @WrapOperation(method = "render", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;renderShadow(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/world/entity/Entity;FFLnet/minecraft/world/level/LevelReader;F)V"))
+    private void limbbylimb$shadowOnGround(PoseStack poseStack, MultiBufferSource buffers, Entity entity, float strength, float partialTick,
+                                           LevelReader level, float radius, Operation<Void> original) {
+        EntityFrame frame = EntityFrame.of(entity);
+        double drop = frame != null && frame.inLevel() ? frame.y - Mth.lerp(partialTick, entity.yOld, entity.getY()) : 0;
+        poseStack.translate(0, -drop, 0);
+        original.call(poseStack, buffers, entity, strength, partialTick, level, radius);
+        poseStack.translate(0, drop, 0);
     }
 
     @ModifyExpressionValue(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;displayFireAnimation()Z"))
