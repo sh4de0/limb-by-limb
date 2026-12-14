@@ -5,7 +5,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.IdentityHashMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -28,8 +28,11 @@ public final class PoseReadout {
     private static boolean changesModel;
     private static boolean recordingFrames;
     private static final List<DrawnFrame> FRAMES = new ArrayList<>();
-    /** The frame already recorded for each pose (a model is posed several times a frame: player, armour, submission, drawing). */
-    private static final Map<Object, Integer> FRAME_INDEX = new IdentityHashMap<>();
+    /**
+     * The frame already recorded for each key, a pose (26.x) or an entity at a time (1.x, whose poses are
+     * reused from one entity to the next): a model is posed several times a frame (player, armour, submission, drawing).
+     */
+    private static final Map<Object, Integer> FRAME_INDEX = new HashMap<>();
 
     /**
      * One limb as one frame draws it (world positions).
@@ -92,13 +95,13 @@ public final class PoseReadout {
         return recordingFrames;
     }
 
-    /** Records {@code frame}, drawn from {@code pose}: a later record from the same pose replaces it. */
-    public static void recordFrame(Object pose, DrawnFrame frame) {
-        Integer index = FRAME_INDEX.get(pose);
+    /** Records {@code frame}, drawn for {@code key}: a later record with an equal key replaces it. */
+    public static void recordFrame(Object key, DrawnFrame frame) {
+        Integer index = FRAME_INDEX.get(key);
         if (index != null) {
             FRAMES.set(index, frame);
         } else {
-            FRAME_INDEX.put(pose, FRAMES.size());
+            FRAME_INDEX.put(key, FRAMES.size());
             FRAMES.add(frame);
         }
     }

@@ -54,6 +54,9 @@ public final class BentLimbs {
         if (PoseReadout.isRecordingFrames()) record(model, pose);
     }
 
+    /** One entity's frame, as recorded: the frames' poses are reused from one entity to the next. */
+    private record DrawnKey(int entityId, float time) {}
+
     /** Records the limbs as posed, for the automatic test ({@link PoseReadout#recordFrame}). */
     private static void record(PlayerModel<?> model, LimbPose pose) {
         BodyFrame frame = pose.frame();
@@ -72,7 +75,7 @@ public final class BentLimbs {
             limbs[limb.ordinal()] = new PoseReadout.DrawnLimb(pose.isPresent(limb), pose.weight(limb), pose.isSolved(limb), bend, scale,
                     frame.toWorld(pivot), frame.toWorld(joint), frame.toWorld(end), pose.target(limb));
         }
-        PoseReadout.recordFrame(pose, new PoseReadout.DrawnFrame(pose.entityId(), pose.isLocal(), pose.time(), frame.feet(), frame.bodyYaw(), limbs));
+        PoseReadout.recordFrame(new DrawnKey(pose.entityId(), pose.time()), new PoseReadout.DrawnFrame(pose.entityId(), pose.isLocal(), pose.time(), frame.feet(), frame.bodyYaw(), limbs));
     }
 
     /**

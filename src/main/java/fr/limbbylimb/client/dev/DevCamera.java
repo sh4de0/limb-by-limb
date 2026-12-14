@@ -5,7 +5,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * A camera place for the automatic test's shots: in a detached view, the camera is put there instead of
- * behind the player ({@code mixin.client.mc26.dev.CameraMixin}), so that the local player can be filmed
+ * behind the player ({@code mixin.client.mcX.dev.CameraMixin}), so that the local player can be filmed
  * from any side. Null (the default, and always outside the test): the game's own camera.
  */
 public final class DevCamera {
