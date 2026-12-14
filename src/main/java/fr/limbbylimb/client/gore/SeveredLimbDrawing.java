@@ -20,8 +20,18 @@ import org.joml.Vector3fc;
  */
 public final class SeveredLimbDrawing {
 
+    /** The entity's shadow (blocks). */
+    public static final float SHADOW_RADIUS = 0.25F;
     /** A hat layer's thickness over the head (model pixels). */
     private static final float HAT_THICKNESS = 0.5F;
+    /**
+     * Limbs lying on the ground all rest at the same height: two lying across each other would have their
+     * faces in the same planes and flicker (z-fighting), as would the face they lie on with the ground.
+     * Each is drawn a little above it, by a step of its own (from its entity id): at most 0.14 pixel.
+     */
+    private static final float LIFT = 0.001F;
+    private static final float LIFT_STEP = 0.001F;
+    private static final int LIFT_STEPS = 8;
 
     private SeveredLimbDrawing() {}
 
@@ -46,6 +56,11 @@ public final class SeveredLimbDrawing {
         GoreQuads.draw(target, poseStack, RenderType.entityTranslucent(texture), mesh.quads(TornMesh.Layer.SLEEVE), light, overlay);
         if (gore) GoreQuads.draw(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.GORE), light, overlay);
         poseStack.popPose();
+    }
+
+    /** How far the severed limb with entity id {@code entityId} is drawn above where it lies (blocks), its own among the limbs lying with it. */
+    public static float lift(int entityId) {
+        return LIFT + Math.floorMod(entityId, LIFT_STEPS) * LIFT_STEP;
     }
 
     /**
