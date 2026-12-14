@@ -10,6 +10,7 @@ val modId = sc.properties["mod.id"]
 
 repositories {
     maven("https://maven.parchmentmc.org") { name = "ParchmentMC" }
+    maven("https://maven.terraformersmc.com/releases/") { name = "TerraformersMC" }
 }
 
 // Since 26.1 the game is not obfuscated: no mappings, and Loom's variant without remapping (no mod* configurations).
@@ -29,6 +30,15 @@ dependencies {
     val loaderApi = if (obfuscated) "modImplementation" else "implementation"
     loaderApi("net.fabricmc:fabric-loader:${sc.properties["deps.fabric_loader"]}")
     loaderApi("net.fabricmc.fabric-api:fabric-api:${sc.properties["deps.fabric_api"]}")
+    // Mod Menu, optional: its Config button opens the settings screen. In the dev game, not required by the jar.
+    val modMenu = "com.terraformersmc:modmenu:${sc.properties["deps.modmenu"]}"
+    if (obfuscated) {
+        "modCompileOnly"(modMenu)
+        "modLocalRuntime"(modMenu)
+    } else {
+        "compileOnly"(modMenu)
+        "localRuntime"(modMenu)
+    }
 }
 
 loom {

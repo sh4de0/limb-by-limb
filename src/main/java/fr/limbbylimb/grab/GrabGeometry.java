@@ -49,6 +49,19 @@ public final class GrabGeometry {
         return grabberFeet.add(-Math.sin(yaw) * forward, height, Math.cos(yaw) * forward);
     }
 
+    //? if <1.20.5 {
+    /*/^*
+     * Part of its base jump {@code player} keeps: less while holding someone, who rides them (see
+     * {@code mixin.EntityMixin}). Since 1.20.5 {@code server.Grabs} modifies the jump strength attribute instead.
+     ^/
+    public static float jumpFactor(net.minecraft.world.entity.player.Player player) {
+        for (net.minecraft.world.entity.Entity passenger : player.getPassengers()) {
+            if (fr.limbbylimb.limb.LimbBodies.canLoseLimbs(passenger)) return (float) GrabTuning.HOLDING_JUMP;
+        }
+        return 1.0F;
+    }
+    *///?}
+
     /** The held player's body faces the grabber. */
     public static float heldYaw(float grabberYaw) {
         return grabberYaw + 180.0F;

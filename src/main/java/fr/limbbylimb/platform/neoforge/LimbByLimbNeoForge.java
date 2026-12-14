@@ -5,6 +5,7 @@ import fr.limbbylimb.server.ServerEvents;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.fml.loading.FMLPaths;
@@ -20,7 +21,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 @Mod(LimbByLimb.MOD_ID)
 public final class LimbByLimbNeoForge {
 
-    public LimbByLimbNeoForge(IEventBus modBus) {
+    public LimbByLimbNeoForge(IEventBus modBus, ModContainer container) {
         LimbByLimb.setDevelopment(!FMLEnvironment.production);
         LimbByLimb.setConfigDirectory(FMLPaths.CONFIGDIR.get());
         NeoForgeContent.register(modBus);
@@ -32,7 +33,7 @@ public final class LimbByLimbNeoForge {
         game.addListener(LimbByLimbNeoForge::onStartTracking);
         game.addListener(LimbByLimbNeoForge::onLoggedOut);
         // The client class is only loaded if this line runs: nothing leaks onto a dedicated server.
-        if (FMLEnvironment.dist == Dist.CLIENT) NeoForgeClient.init(modBus);
+        if (FMLEnvironment.dist == Dist.CLIENT) NeoForgeClient.init(modBus, container);
     }
 
     private static void onLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {

@@ -26,6 +26,7 @@ public final class LimbByLimbForge {
     //?} else {
     /*public LimbByLimbForge() {
         IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
+        net.minecraftforge.fml.ModLoadingContext context = net.minecraftforge.fml.ModLoadingContext.get();
     *///?}
         LimbByLimb.setDevelopment(!FMLEnvironment.production);
         LimbByLimb.setConfigDirectory(FMLPaths.CONFIGDIR.get());
@@ -38,7 +39,7 @@ public final class LimbByLimbForge {
         game.addListener(LimbByLimbForge::onStartTracking);
         game.addListener(LimbByLimbForge::onLoggedOut);
         // The client class is only loaded if this line runs: nothing leaks onto a dedicated server.
-        if (FMLEnvironment.dist == Dist.CLIENT) ForgeClient.init(modBus);
+        if (FMLEnvironment.dist == Dist.CLIENT) ForgeClient.init(modBus, context);
     }
 
     private static void onLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {

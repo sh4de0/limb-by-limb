@@ -4,7 +4,8 @@ import fr.limbbylimb.config.ConfigFile;
 
 /**
  * This client's own settings, {@code config/limbbylimb-client.properties}: what each player chooses to
- * see, whatever the server. Read when first needed, then again whenever the file changes.
+ * see, whatever the server. Read when first needed, then again whenever the file changes; written by
+ * the settings screen ({@code client.config.SettingsScreen}).
  */
 public final class ClientConfig {
 
@@ -20,7 +21,15 @@ public final class ClientConfig {
         return FILE.getBoolean(GORE);
     }
 
+    public static void setGore(boolean gore) {
+        FILE.set(GORE, Boolean.toString(gore));
+    }
+
     public static boolean firstPersonBody() {
         return FILE.getBoolean(FIRST_PERSON_BODY);
+    }
+
+    public static void setFirstPersonBody(boolean shown) {
+        FILE.set(FIRST_PERSON_BODY, Boolean.toString(shown));
     }
 }

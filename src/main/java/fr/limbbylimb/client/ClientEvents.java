@@ -3,6 +3,7 @@ package fr.limbbylimb.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import fr.limbbylimb.client.body.BodyView;
 import fr.limbbylimb.client.camera.VictimCamera;
+import fr.limbbylimb.client.config.SettingsScreen;
 import fr.limbbylimb.client.limb.LimbPresence;
 import fr.limbbylimb.client.gore.Blood;
 import fr.limbbylimb.client.gore.BloodRenderer;
@@ -49,6 +50,7 @@ public final class ClientEvents {
     public static void onClientTickStart() {
         GrabClient.tickInput(Minecraft.getInstance());
         BodyView.tick(Minecraft.getInstance());
+        SettingsScreen.openOnKey(Minecraft.getInstance());
     }
 
     public static void onClientTickEnd() {

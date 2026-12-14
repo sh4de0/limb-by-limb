@@ -41,11 +41,7 @@ public final class LimbWheelScreen extends Screen {
         if (minecraft.player == null || wheel.isStale(minecraft.player)) onClose();
     }
 
-    @Override
-    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        // The game stays in view: no blur, no darkening.
-    }
-
+    /** Without {@code super.render}: no background, the game stays in view (no blur, no darkening). */
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         int cx = width / 2;

@@ -10,6 +10,7 @@ import fr.limbbylimb.client.dev.mc1.TestWorld;
 //?}
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.sounds.SoundSource;
 import org.jetbrains.annotations.Nullable;
@@ -76,8 +77,8 @@ public final class DevAutoTest {
             if (DevGame.screen(mc) instanceof TitleScreen) start(mc);
             return;
         }
-        // The limb wheel and the victim's death screen are screens the grab test goes on with.
-        if (mc.player == null || mc.level == null || DevGame.screen(mc) != null && !GrabSteps.goesOnWith(DevGame.screen(mc))) return;
+        // The limb wheel and the victim's death screen are screens the grab test goes on with, the settings screen the settings test.
+        if (mc.player == null || mc.level == null || DevGame.screen(mc) != null && !goesOnWith(DevGame.screen(mc))) return;
         watcher.run();
         if (awaited != null) {
             if (awaited.getAsBoolean()) {
@@ -101,6 +102,10 @@ public final class DevAutoTest {
         log("step \"" + step.name() + "\" (position " + mc.player.blockPosition().toShortString() + ", fps " + mc.getFps() + ")");
         step.action().run();
         wait = step.waitAfter();
+    }
+
+    private static boolean goesOnWith(Screen screen) {
+        return GrabSteps.goesOnWith(screen) || SettingsScreenSteps.isRunning();
     }
 
     /** The whole test, feature by feature, in the order it runs. The first step prepares the world. */
@@ -139,6 +144,7 @@ public final class DevAutoTest {
         //? if >=26.1 {
         /*all.addAll(MobSteps.steps(mc));
         *///?}
+        all.addAll(SettingsScreenSteps.steps(mc));
         all.add(endStep(mc));
         return all.toArray(new Step[0]);
     }

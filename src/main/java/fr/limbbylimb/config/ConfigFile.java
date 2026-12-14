@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
@@ -21,7 +22,8 @@ import java.util.Properties;
  * their documentation the first time it is read, read again whenever it changes on disk (looked at no
  * more than once a second), so an edit applies without restarting. A missing or malformed value keeps
  * its default (logged); a setting the file does not have yet is added at its end. Each side has its
- * own file ({@code client.ClientConfig}, {@code server.ServerConfig}); an instance is used from one thread only.
+ * own file ({@code client.ClientConfig}, {@code server.ServerConfig}). The settings screen writes the
+ * same files ({@link #set}), from the client's thread: an instance may be used from several threads.
  */
 public final class ConfigFile {
 
@@ -49,13 +51,13 @@ public final class ConfigFile {
         return this;
     }
 
-    public boolean getBoolean(String key) {
+    public synchronized boolean getBoolean(String key) {
         String value = get(key).trim().toLowerCase(Locale.ROOT);
         if (value.equals("true") || value.equals("false")) return value.equals("true");
         return invalid(key, value).equals("true");
     }
 
-    public int getInt(String key, int min, int max) {
+    public synchronized int getInt(String key, int min, int max) {
         String value = get(key).trim();
         try {
             int number = Integer.parseInt(value);
@@ -64,6 +66,45 @@ public final class ConfigFile {
             // Falls back to the default below.
         }
         return Integer.parseInt(invalid(key, value + " (from " + min + " to " + max + ")"));
+    }
+
+    /**
+     * Sets a setting, in effect at once: its line in the file is rewritten in place, every other line
+     * (documentation, other settings, the user's own comments) kept as it is.
+     */
+    public synchronized void set(String key, String value) {
+        Setting setting = settings.get(key);
+        if (setting == null) throw new IllegalArgumentException("Unknown setting " + key + " in " + fileName);
+        Path file = file();
+        try {
+            if (!Files.exists(file)) writeDefaults(file);
+            List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+            boolean found = false;
+            for (int i = 0; i < lines.size(); i++) {
+                if (key.equals(keyOf(lines.get(i)))) {
+                    lines.set(i, key + "=" + value);
+                    found = true;
+                }
+            }
+            StringBuilder text = new StringBuilder();
+            for (String line : lines) text.append(line).append('\n');
+            if (!found) text.append(entry(key, setting.documentation(), value));
+            Files.writeString(file, text, StandardCharsets.UTF_8);
+            lastModified = Long.MIN_VALUE;
+            lastCheck = 0;
+            refresh();
+        } catch (IOException e) {
+            LOG.warn("Could not write {} to {}", key, file, e);
+        }
+    }
+
+    /** The key a line of the file sets, or an empty string for a comment or a blank line. */
+    private static String keyOf(String line) {
+        String trimmed = line.strip();
+        if (trimmed.isEmpty() || trimmed.startsWith("#") || trimmed.startsWith("!")) return "";
+        int end = 0;
+        while (end < trimmed.length() && "=: \t".indexOf(trimmed.charAt(end)) < 0) end++;
+        return trimmed.substring(0, end);
     }
 
     private String get(String key) {
@@ -82,7 +123,7 @@ public final class ConfigFile {
         long now = System.currentTimeMillis();
         if (now - lastCheck < CHECK_INTERVAL_MILLIS) return;
         lastCheck = now;
-        Path file = LimbByLimb.configDirectory().resolve(fileName);
+        Path file = file();
         try {
             if (!Files.exists(file)) writeDefaults(file);
             long modified = Files.getLastModifiedTime(file).toMillis();
@@ -99,6 +140,10 @@ public final class ConfigFile {
         }
     }
 
+    private Path file() {
+        return LimbByLimb.configDirectory().resolve(fileName);
+    }
+
     /** Settings added since the file was written go at its end, with their defaults and documentation. */
     private void appendMissing(Path file) throws IOException {
         StringBuilder missing = new StringBuilder();
@@ -111,7 +156,11 @@ public final class ConfigFile {
     }
 
     private static String entry(String key, Setting setting) {
-        return "\n# " + setting.documentation() + "\n" + key + "=" + setting.defaultValue() + "\n";
+        return entry(key, setting.documentation(), setting.defaultValue());
+    }
+
+    private static String entry(String key, String documentation, String value) {
+        return "\n# " + documentation + "\n" + key + "=" + value + "\n";
     }
 
     private void writeDefaults(Path file) throws IOException {
