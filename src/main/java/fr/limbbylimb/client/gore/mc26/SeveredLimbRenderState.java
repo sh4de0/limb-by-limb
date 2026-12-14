@@ -17,4 +17,6 @@ public final class SeveredLimbRenderState extends EntityRenderState {
     public boolean gore;
     public final Quaternionf orientation = new Quaternionf();
     public float sink;
+    /** How far it is drawn above where it lies (blocks), its own among the limbs lying with it. */
+    public float lift;
 }

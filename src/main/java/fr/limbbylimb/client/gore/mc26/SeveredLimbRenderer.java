@@ -31,6 +31,14 @@ import java.util.UUID;
 public final class SeveredLimbRenderer extends EntityRenderer<SeveredLimb, SeveredLimbRenderState> {
 
     private static final float SHADOW_RADIUS = 0.25F;
+    /**
+     * Limbs lying on the ground all rest at the same height: two lying across each other would have their
+     * faces in the same planes and flicker (z-fighting), as would the face they lie on with the ground.
+     * Each is drawn a little above it, by a step of its own (from its entity id): at most 0.14 pixel.
+     */
+    private static final float LIFT = 0.001F;
+    private static final float LIFT_STEP = 0.001F;
+    private static final int LIFT_STEPS = 8;
 
     public SeveredLimbRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -58,6 +66,7 @@ public final class SeveredLimbRenderer extends EntityRenderer<SeveredLimb, Sever
         state.gore = ClientConfig.gore();
         severed.orientation(partialTick, state.orientation);
         state.sink = severed.sink(partialTick);
+        state.lift = LIFT + Math.floorMod(severed.getId(), LIFT_STEPS) * LIFT_STEP;
     }
 
     /** {@code owner}'s skin, or the default one for their UUID if this client does not know them. */
@@ -76,7 +85,7 @@ public final class SeveredLimbRenderer extends EntityRenderer<SeveredLimb, Sever
         }
         TornMesh mesh = TornMesh.of(state.limb, state.slim, state.seed, TornMesh.Part.SEVERED, state.gore);
         poseStack.pushPose();
-        poseStack.translate(0.0F, SeveredLimb.halfThickness(state.limb) - state.sink, 0.0F);
+        poseStack.translate(0.0F, SeveredLimb.halfThickness(state.limb) + state.lift - state.sink, 0.0F);
         poseStack.rotate(state.orientation);
         // Model space, as the living entity renderer turns it: x and y flipped, the player's scale.
         poseStack.scale(-Limb.PIXEL * 16.0F, -Limb.PIXEL * 16.0F, Limb.PIXEL * 16.0F);

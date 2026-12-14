@@ -27,7 +27,8 @@ take limbs away and give them back with a command:
 /limb <targets> <right_arm|left_arm|right_leg|left_leg|head|all> <remove|restore>
 ```
 
-`all` means the four limbs, not the head: the head is taken and given back on its own. Losing your head
+`all remove` takes the four limbs, not the head: the head is only taken on its own. `all restore` gives
+everything back, head included. Losing your head
 does nothing more for now: you live on without it, until you respawn.
 
 A player joins whole, gets every limb back on respawning after death, and keeps their state when

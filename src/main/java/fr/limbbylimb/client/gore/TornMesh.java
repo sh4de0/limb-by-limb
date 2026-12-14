@@ -453,7 +453,8 @@ public final class TornMesh {
             float splinter = CELL * 0.75F;
             float sx = random.nextBoolean() ? xb - splinter * 0.6F : xa - splinter * 0.4F;
             float sz = random.nextBoolean() ? zb - splinter * 0.6F : za - splinter * 0.4F;
-            box(sx, sx + splinter, end - 1.0F, end + between(0.5F, 1.0F), sz, sz + splinter, GoreMaterial.BONE, GoreMaterial.BONE, 0.92F);
+            // Its base off the grid too: the bone's end may be on it.
+            box(sx, sx + splinter, end - 1.0F - CELL / 4, end + between(0.5F, 1.0F), sz, sz + splinter, GoreMaterial.BONE, GoreMaterial.BONE, 0.92F);
             return end;
         }
 
@@ -474,16 +475,20 @@ public final class TornMesh {
 
         /** The windpipe, at the front of the neck, its rings of cartilage (sticking out past the flesh under a head); returns where it ends. */
         private float windpipe() {
-            float xa = -0.75F + CELL / 2;
+            // A quarter off the half-pixel grid on every side, like the bone: no face in a column's plane.
+            float xa = -0.75F;
             float za = Z0 + CELL * 0.5F;
             float around = Float.MAX_VALUE;
             for (int i = 0; i < columnsX; i++) {
                 float cx = x0 + (i + 0.5F) * CELL;
-                if (cx > xa && cx < xa + 1.5F) around = Math.min(around, Math.min(columns[i][1], columns[i][2]));
+                // Every column it crosses: its base stays under them all.
+                if (cx > xa - CELL / 2 && cx < xa + 1.5F + CELL / 2) {
+                    for (int k = 0; k <= 2; k++) around = Math.min(around, columns[i][k]);
+                }
             }
             // Flush with the collar on the torso, sticking out a little under the head.
-            float end = part == Part.STUMP ? length - CELL : length + between(0.1F, 0.4F);
-            box(xa, xa + 1.5F, around - CELL, end, za, za + 1.0F, GoreMaterial.DISC, GoreMaterial.CAVITY, 1.0F);
+            float end = part == Part.STUMP ? length - CELL / 2 - CELL / 4 : length + between(0.1F, 0.4F);
+            box(xa, xa + 1.5F, around - CELL - CELL / 4, end, za, za + 1.0F, GoreMaterial.DISC, GoreMaterial.CAVITY, 1.0F);
             return end;
         }
 

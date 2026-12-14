@@ -53,12 +53,31 @@ final class GoreFaces {
         return corners;
     }
 
-    /** The skin's texels at each corner, seen from {@code direction}; at height {@code y} if it is a number (a texel row). */
+    /**
+     * The skin's texels at each corner, seen from {@code direction}; at height {@code y} if it is a number (a texel row).
+     *
+     * <p>A face seen from another side than its own (the neck's sides, in the chin's texels) shows one
+     * row or column of texels: when that falls on the line between two, each pixel would pick either and
+     * the face would flicker in stripes. It is moved half a texel towards the middle of the box's face.
+     */
     static void skinUv(float[][] corners, SkinBox box, Direction direction, float y) {
-        for (float[] corner : corners) {
-            float[] texel = box.uv(direction, corner[0], Float.isNaN(y) ? corner[1] : y, corner[2]);
-            corner[3] = texel[0] / SKIN_TEXTURE_SIZE;
-            corner[4] = texel[1] / SKIN_TEXTURE_SIZE;
+        float[][] texels = new float[corners.length][];
+        for (int i = 0; i < corners.length; i++) {
+            float[] corner = corners[i];
+            texels[i] = box.uv(direction, corner[0], Float.isNaN(y) ? corner[1] : y, corner[2]);
+        }
+        float[] middle = box.uv(direction, (box.minX() + box.maxX()) / 2, (box.minY() + box.maxY()) / 2, (box.minZ() + box.maxZ()) / 2);
+        for (int axis = 0; axis < 2; axis++) {
+            float value = texels[0][axis];
+            boolean single = true;
+            for (float[] texel : texels) single &= Math.abs(texel[axis] - value) < 1.0E-4F;
+            if (!single || Math.abs(value - Math.round(value)) > 1.0E-4F) continue;
+            float nudge = Math.signum(middle[axis] - value) * 0.5F;
+            for (float[] texel : texels) texel[axis] = Math.round(value) + nudge;
+        }
+        for (int i = 0; i < corners.length; i++) {
+            corners[i][3] = texels[i][0] / SKIN_TEXTURE_SIZE;
+            corners[i][4] = texels[i][1] / SKIN_TEXTURE_SIZE;
         }
     }
 

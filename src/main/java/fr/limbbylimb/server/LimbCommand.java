@@ -18,9 +18,9 @@ import java.util.Set;
 /**
  * {@code /limb <targets> <right_arm|left_arm|right_leg|left_leg|head|all> <remove|restore>}: takes limbs
  * away from players or gives them back ({@link PlayerLimbs}), for testing and administration.
- * {@code all} is the four limbs, not the head (taking it off will be a kill once the game decides so):
- * the head goes and comes back on its own. Operators only (level 2, like {@code /gamemode}). Returns
- * how many players changed.
+ * {@code all remove} takes the four limbs, not the head (taking it off will be a kill once the game
+ * decides so): the head only goes on its own. {@code all restore} gives everything back, head included.
+ * Operators only (level 2, like {@code /gamemode}). Returns how many players changed.
  */
 public final class LimbCommand {
 
@@ -30,8 +30,8 @@ public final class LimbCommand {
 
     static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         var targets = Commands.argument(TARGETS, EntityArgument.players());
-        for (Limb limb : Limb.values()) targets.then(choice(limb.id(), EnumSet.of(limb)));
-        targets.then(choice("all", Limb.limbs()));
+        for (Limb limb : Limb.values()) targets.then(choice(limb.id(), EnumSet.of(limb), EnumSet.of(limb)));
+        targets.then(choice("all", Limb.limbs(), EnumSet.allOf(Limb.class)));
         dispatcher.register(Commands.literal("limb")
                 //? if >=26.1 {
                 /*.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
@@ -41,11 +41,11 @@ public final class LimbCommand {
                 .then(targets));
     }
 
-    /** {@code name remove} and {@code name restore}, for these limbs. */
-    private static LiteralArgumentBuilder<CommandSourceStack> choice(String name, Set<Limb> limbs) {
+    /** {@code name remove} and {@code name restore}, each with the parts it changes. */
+    private static LiteralArgumentBuilder<CommandSourceStack> choice(String name, Set<Limb> removed, Set<Limb> restored) {
         return Commands.literal(name)
-                .then(Commands.literal("remove").executes(context -> run(context, name, limbs, true)))
-                .then(Commands.literal("restore").executes(context -> run(context, name, limbs, false)));
+                .then(Commands.literal("remove").executes(context -> run(context, name, removed, true)))
+                .then(Commands.literal("restore").executes(context -> run(context, name, restored, false)));
     }
 
     private static int run(CommandContext<CommandSourceStack> context, String name, Set<Limb> limbs, boolean remove)
