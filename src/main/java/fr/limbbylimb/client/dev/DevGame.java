@@ -4,6 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.screens.ConnectScreen;
+import net.minecraft.client.gui.screens.DisconnectedScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
@@ -59,6 +60,11 @@ final class DevGame {
         /*ServerData server = new ServerData("LAN", address, true);
         ConnectScreen.startConnecting(DevGame.screen(mc), mc, ServerAddress.parseString(address), server, false);
         *///?}
+    }
+
+    /** Whether the last join failed (its screen says why, with no server to join). */
+    static boolean failedToJoin(Minecraft mc) {
+        return screen(mc) instanceof DisconnectedScreen;
     }
 
     @Nullable
