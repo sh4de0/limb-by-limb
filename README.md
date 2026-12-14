@@ -5,14 +5,14 @@ them off the ground, pick a limb on a wheel and tear it off: the hand takes hold
 snaps, leaving a torn stump behind. The head comes last, spine and all.
 
 **Status: in development.** This version is built and tested for **Minecraft 26.3 with Fabric**
-(Fabric Loader 0.20.1, Fabric API 0.167). The other targets of the source tree (NeoForge 26.3, NeoForge
-and Fabric 1.21.1 and 1.20.1) are not maintained yet.
+(Fabric Loader 0.20.1, Fabric API 0.167). The other targets of the source tree (NeoForge 26.3, NeoForge,
+Forge and Fabric 1.21.1, NeoForge and Fabric 1.20.1) are not maintained yet.
 
-| Minecraft | NeoForge | Fabric |
-|---|---|---|
-| 26.3 | 26.3.0.118 | Loader 0.20.1, Fabric API 0.167 |
-| 1.21.1 | 21.1.250 | Loader 0.16.14, Fabric API 0.116 |
-| 1.20.1 | 47.1.106 (also loads on Forge 1.20.1) | Loader 0.16.14, Fabric API 0.92 |
+| Minecraft | NeoForge | Forge | Fabric |
+|---|---|---|---|
+| 26.3 | 26.3.0.118 | | Loader 0.20.1, Fabric API 0.167 |
+| 1.21.1 | 21.1.250 | 52.1.20 | Loader 0.16.14, Fabric API 0.116 |
+| 1.20.1 | 47.1.106 (also loads on Forge 1.20.1) | (the NeoForge jar) | Loader 0.16.14, Fabric API 0.92 |
 
 The mod works client and server side, and its networking is optional: a client with the mod can
 join a server without it, and the other way around.

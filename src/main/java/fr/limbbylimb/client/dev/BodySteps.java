@@ -286,7 +286,7 @@ final class BodySteps {
         //? if >=26.1 {
         /*mc.gui.toastManager().clear();
         *///?} else {
-        mc.getToastManager().clear();
+        mc.getToasts().clear();
         //?}
     }
 

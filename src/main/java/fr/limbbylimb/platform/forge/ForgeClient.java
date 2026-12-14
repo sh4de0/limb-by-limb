@@ -19,7 +19,7 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
-/** Forge's API (NeoForge 1.20.1), physical client only: key bindings, receiving packets, and the client events, handed to {@link ClientEvents}. */
+/** Forge's API (Forge 1.21.1, NeoForge 1.20.1), physical client only: key bindings, receiving packets, and the client events, handed to {@link ClientEvents}. */
 final class ForgeClient {
 
     private ForgeClient() {}
@@ -45,7 +45,12 @@ final class ForgeClient {
 
     private static void onRenderStage(RenderLevelStageEvent event) {
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
-            ClientEvents.onAfterEntities(event.getCamera(), event.getPartialTick(), event.getPoseStack());
+            //? if >=1.20.5 {
+            // The camera's rotation is in RenderSystem's model-view: no level pose (see ClientEvents).
+            ClientEvents.onAfterEntities(event.getCamera(), event.getPartialTick(), null);
+            //?} else {
+            /*ClientEvents.onAfterEntities(event.getCamera(), event.getPartialTick(), event.getPoseStack());
+            *///?}
         }
     }
 
@@ -59,7 +64,7 @@ final class ForgeClient {
 
         @Override
         public void send(ModPayload payload) {
-            ForgeNetwork.CHANNEL.sendToServer(payload);
+            ForgeNetwork.sendToServer(payload);
         }
     }
 }
