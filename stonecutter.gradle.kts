@@ -67,7 +67,8 @@ stonecutter parameters {
         string(mc26) { replace("FMLEnvironment.production", "FMLEnvironment.isProduction()") }
         // Drawing: entity render types and light coordinates moved, the camera's angles and two models renamed.
         string(mc26) { replace("RenderType.entityTranslucent(", "net.minecraft.client.renderer.rendertype.RenderTypes.entityTranslucent(") }
-        string(mc26) { replace("RenderType.entityCutout(", "net.minecraft.client.renderer.rendertype.RenderTypes.entityCutout(") }
+        // 26.x's entityCutout draws both sides, as entityCutoutNoCull did (entityCutout culled before).
+        string(mc26) { replace("RenderType.entityCutoutNoCull(", "net.minecraft.client.renderer.rendertype.RenderTypes.entityCutout(") }
         string(mc26) { replace("LevelRenderer.getLightColor(", "net.minecraft.util.LightCoordsUtil.getLightCoords(") }
         string(mc26) { replace("camera.getXRot()", "camera.xRot()") }
         string(mc26) { replace("camera.getYRot()", "camera.yRot()") }

@@ -37,7 +37,7 @@ public final class BloodRenderer {
         if (level == null || !ClientConfig.gore()) return;
         target.draw(view, RenderType.entityTranslucent(GoreMaterial.SPLATTER_TEXTURE),
                 (pose, buffer) -> splatters(pose, buffer, level, camera, partialTick));
-        target.draw(view, RenderType.entityCutout(GoreMaterial.TEXTURE),
+        target.draw(view, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE),
                 (pose, buffer) -> drops(pose, buffer, level, camera, partialTick));
     }
 

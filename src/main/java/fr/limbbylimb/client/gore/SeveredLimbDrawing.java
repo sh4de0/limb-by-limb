@@ -44,7 +44,7 @@ public final class SeveredLimbDrawing {
         int overlay = OverlayTexture.NO_OVERLAY;
         GoreQuads.draw(target, poseStack, RenderType.entityTranslucent(texture), mesh.quads(TornMesh.Layer.SKIN), light, overlay);
         GoreQuads.draw(target, poseStack, RenderType.entityTranslucent(texture), mesh.quads(TornMesh.Layer.SLEEVE), light, overlay);
-        if (gore) GoreQuads.draw(target, poseStack, RenderType.entityCutout(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.GORE), light, overlay);
+        if (gore) GoreQuads.draw(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.GORE), light, overlay);
         poseStack.popPose();
     }
 
