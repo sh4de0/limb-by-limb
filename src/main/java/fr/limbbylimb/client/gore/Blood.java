@@ -2,6 +2,7 @@ package fr.limbbylimb.client.gore;
 
 import fr.limbbylimb.limb.BodyFrame;
 import fr.limbbylimb.limb.Limb;
+import fr.limbbylimb.limb.LimbBodies;
 import fr.limbbylimb.limb.SeveredLimb;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -145,7 +146,7 @@ public final class Blood {
      */
     public static Vec3 wound(LivingEntity entity, Limb limb, float partialTick, Vector3f direction) {
         float yaw = Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot);
-        BodyFrame frame = new BodyFrame(entity.getPosition(partialTick), yaw, entity.getScale());
+        BodyFrame frame = new BodyFrame(entity.getPosition(partialTick), yaw, LimbBodies.frameScale(entity));
         if (limb.isHead()) {
             // The top of the neck left on the torso, gushing straight up.
             if (direction != null) direction.set(0.0F, 1.0F, 0.0F);
@@ -216,7 +217,7 @@ public final class Blood {
     private static void tickSevered(ClientLevel level) {
         Quaternionf turn = new Quaternionf();
         for (Entity entity : level.entitiesForRendering()) {
-            if (!(entity instanceof SeveredLimb severed) || severed.tickCount > GoreTuning.TRAIL_TICKS) continue;
+            if (!(entity instanceof SeveredLimb severed) || severed.tickCount > GoreTuning.TRAIL_TICKS || !severed.bodyKind().bleeds()) continue;
             Vec3 end = tornEnd(severed, turn);
             if (severed.isResting()) {
                 if (POOLED.add(severed.getId())) {
@@ -236,9 +237,9 @@ public final class Blood {
         Limb limb = severed.limb();
         if (limb.isHead()) return HeadPlacement.of(severed, 1.0F).toWorld(new Vector3f(0.0F, limb.tearY(), 0.0F));
         // From the piece's middle to its torn end, in model pixels: up along the limb (y is down in the model).
-        float toEnd = (limb.endY() - limb.tearY()) / 2.0F * Limb.PIXEL;
+        float toEnd = (limb.endY() - limb.tearY()) / 2.0F * Limb.PIXEL * severed.scale();
         Vector3f offset = severed.orientation(1.0F, turn).transform(new Vector3f(0.0F, toEnd, 0.0F));
-        return severed.position().add(offset.x, SeveredLimb.halfThickness(limb) - severed.sink(1.0F) + offset.y, offset.z);
+        return severed.position().add(offset.x, SeveredLimb.halfThickness(limb) * severed.scale() - severed.sink(1.0F) + offset.y, offset.z);
     }
 
     private static void tickDrops(Minecraft mc, ClientLevel level) {

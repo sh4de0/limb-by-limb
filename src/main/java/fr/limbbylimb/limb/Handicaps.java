@@ -69,6 +69,14 @@ public record Handicaps(int arms, int legs) {
         return legs == 1 ? HandicapTuning.ONE_LEG_JUMP_FACTOR : 1;
     }
 
+    /**
+     * Part of its usual speed a mob keeps ({@code server.MobHandicaps}, which has no movement keys to
+     * scale): half on one leg, a crawl's share of a walk without legs.
+     */
+    public double mobSpeedFactor() {
+        return legs > 0 ? groundSpeedFactor() : crawlSpeed() / HandicapTuning.WALK_SPEED;
+    }
+
     /** Top speed of a crawl, in blocks per tick: on both arms, on one, or none. */
     public double crawlSpeed() {
         return switch (arms) {

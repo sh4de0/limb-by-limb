@@ -6,21 +6,31 @@ import net.minecraft.util.RandomSource;
 /**
  * The faces of the boxes the gore meshes are made of ({@link TornMesh}, {@link SpineMesh}): their
  * corners in the order of vanilla's {@code ModelPart.Cube}, and their texture coordinates, on the
- * player's skin (laid out as vanilla lays out a box) or on a patch of a {@link GoreMaterial}. Model
+ * body's texture ({@link SkinMap}) or on a patch of a {@link GoreMaterial}. Model
  * pixels, y down; texture coordinates from 0 to 1.
  */
 final class GoreFaces {
 
-    static final float SKIN_TEXTURE_SIZE = 64.0F;
+    private static final float SKIN_TEXTURE_SIZE = 64.0F;
 
     private GoreFaces() {}
 
     /** The texture coordinates on the player's skin of a box, as vanilla's box lays them out. */
     record SkinBox(float minX, float minY, float minZ, float maxX, float maxY, float maxZ,
-                   float u, float v, float width, float height, float depth) {
+                   float u, float v, float width, float height, float depth) implements SkinMap {
 
-        /** Texels of the point x, y, z of the face looking {@code direction}. */
-        float[] uv(Direction direction, float x, float y, float z) {
+        @Override
+        public float textureWidth() {
+            return SKIN_TEXTURE_SIZE;
+        }
+
+        @Override
+        public float textureHeight() {
+            return SKIN_TEXTURE_SIZE;
+        }
+
+        @Override
+        public float[] uv(Direction direction, float x, float y, float z) {
             float fx = (x - minX) / (maxX - minX);
             float fy = (y - minY) / (maxY - minY);
             float fz = (z - minZ) / (maxZ - minZ);
@@ -60,7 +70,7 @@ final class GoreFaces {
      * row or column of texels: when that falls on the line between two, each pixel would pick either and
      * the face would flicker in stripes. It is moved half a texel towards the middle of the box's face.
      */
-    static void skinUv(float[][] corners, SkinBox box, Direction direction, float y) {
+    static void skinUv(float[][] corners, SkinMap box, Direction direction, float y) {
         float[][] texels = new float[corners.length][];
         for (int i = 0; i < corners.length; i++) {
             float[] corner = corners[i];
@@ -76,8 +86,8 @@ final class GoreFaces {
             for (float[] texel : texels) texel[axis] = Math.round(value) + nudge;
         }
         for (int i = 0; i < corners.length; i++) {
-            corners[i][3] = texels[i][0] / SKIN_TEXTURE_SIZE;
-            corners[i][4] = texels[i][1] / SKIN_TEXTURE_SIZE;
+            corners[i][3] = texels[i][0] / box.textureWidth();
+            corners[i][4] = texels[i][1] / box.textureHeight();
         }
     }
 

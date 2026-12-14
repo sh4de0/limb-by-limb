@@ -1,0 +1,112 @@
+package fr.limbbylimb.server;
+
+import fr.limbbylimb.LimbByLimb;
+import fr.limbbylimb.limb.Handicaps;
+import fr.limbbylimb.limb.Limb;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ProjectileWeaponItem;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * What missing limbs change for a mob (server, where its AI runs; a player's are the client's,
+ * {@code client.handicap}), by the same rules as a player's ({@link Handicaps}):
+ * <ul>
+ *   <li>one leg: half its speed, a weaker jump; no legs: it crawls (drawn lying, {@code client.mob}) at a
+ *       crawl's share of its speed, slower on one arm, still without arms, and never jumps;</li>
+ *   <li>a hand whose arm is gone drops what it held, and picks nothing up; a bow or a crossbow needs both
+ *       arms, so a skeleton or a pillager with one arm left drops it (a skeleton then fights with its
+ *       fists, as vanilla does when it has no bow);</li>
+ *   <li>without arms, no melee attack ({@code mixin.MobMixin}).</li>
+ * </ul>
+ * Kept up by {@link EntityLimbs}: on each change, and every tick for what a hand picked up since.
+ */
+public final class MobHandicaps {
+
+    private static final ResourceLocation MISSING_LIMBS = LimbByLimb.id("missing_limbs");
+    //? if <1.20.5 {
+    /*private static final UUID MISSING_LIMBS_UUID = UUID.nameUUIDFromBytes(MISSING_LIMBS.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    *///?}
+    /** Whether each mob that lost an arm could pick up loot before, to give it back with the arm. */
+    private static final Map<UUID, Boolean> PICKED_UP_LOOT = new HashMap<>();
+
+    private MobHandicaps() {}
+
+    /** {@code mob} is now missing {@code missing}: its speed, its jump and what its hands may hold follow. */
+    static void apply(LivingEntity mob, Set<Limb> missing) {
+        Handicaps handicaps = Handicaps.of(limb -> !missing.contains(limb));
+        modify(mob.getAttribute(Attributes.MOVEMENT_SPEED), handicaps.mobSpeedFactor());
+        //? if >=1.20.5 {
+        modify(mob.getAttribute(Attributes.JUMP_STRENGTH), handicaps.canJump() ? handicaps.jumpFactor() : 0.0);
+        //?}
+        boolean armless = missing.contains(Limb.RIGHT_ARM) || missing.contains(Limb.LEFT_ARM);
+        if (mob instanceof Mob pickingUp) {
+            if (armless && !PICKED_UP_LOOT.containsKey(mob.getUUID())) {
+                PICKED_UP_LOOT.put(mob.getUUID(), pickingUp.canPickUpLoot());
+                pickingUp.setCanPickUpLoot(false);
+            } else if (!armless && PICKED_UP_LOOT.containsKey(mob.getUUID())) {
+                pickingUp.setCanPickUpLoot(PICKED_UP_LOOT.remove(mob.getUUID()));
+            }
+        }
+        tick(mob, missing);
+    }
+
+    /** Every tick: a hand without its arm holds nothing, and a single arm no bow. */
+    static void tick(LivingEntity mob, Set<Limb> missing) {
+        boolean oneArm = missing.contains(Limb.RIGHT_ARM) != missing.contains(Limb.LEFT_ARM);
+        for (InteractionHand hand : InteractionHand.values()) {
+            ItemStack held = mob.getItemInHand(hand);
+            if (held.isEmpty()) continue;
+            boolean noArm = missing.contains(arm(mob, hand));
+            if (noArm || oneArm && held.getItem() instanceof ProjectileWeaponItem) drop(mob, hand, held);
+        }
+    }
+
+    /** {@code mob} is gone: what was kept for it goes too. */
+    static void forget(LivingEntity mob) {
+        PICKED_UP_LOOT.remove(mob.getUUID());
+    }
+
+    /** Whether {@code attacker} has an arm to hit with (players and whole mobs always). */
+    public static boolean canHit(LivingEntity attacker) {
+        return !EntityLimbs.isMissing(attacker, Limb.RIGHT_ARM) || !EntityLimbs.isMissing(attacker, Limb.LEFT_ARM);
+    }
+
+    private static Limb arm(LivingEntity mob, InteractionHand hand) {
+        HumanoidArm side = hand == InteractionHand.MAIN_HAND ? mob.getMainArm() : mob.getMainArm().getOpposite();
+        return side == HumanoidArm.RIGHT ? Limb.RIGHT_ARM : Limb.LEFT_ARM;
+    }
+
+    private static void drop(LivingEntity mob, InteractionHand hand, ItemStack held) {
+        mob.setItemInHand(hand, ItemStack.EMPTY);
+        //? if >=26.1 {
+        /*if (mob.level() instanceof net.minecraft.server.level.ServerLevel level) mob.spawnAtLocation(level, held);
+        *///?} else {
+        mob.spawnAtLocation(held);
+        //?}
+    }
+
+    /** The mob's attribute at {@code factor} of its value (1: no modifier). */
+    private static void modify(@Nullable AttributeInstance attribute, double factor) {
+        if (attribute == null) return;
+        //? if >=1.20.5 {
+        attribute.removeModifier(MISSING_LIMBS);
+        if (factor != 1.0) attribute.addTransientModifier(new AttributeModifier(MISSING_LIMBS, factor - 1.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        //?} else {
+        /*attribute.removeModifier(MISSING_LIMBS_UUID);
+        if (factor != 1.0) attribute.addTransientModifier(new AttributeModifier(MISSING_LIMBS_UUID, MISSING_LIMBS.toString(), factor - 1.0, AttributeModifier.Operation.MULTIPLY_TOTAL));
+        *///?}
+    }
+}

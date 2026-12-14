@@ -9,7 +9,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.LivingEntity;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -22,7 +22,7 @@ public final class LimbWheelScreen extends Screen {
 
     private final LimbWheel wheel;
 
-    public LimbWheelScreen(Player held) {
+    public LimbWheelScreen(LivingEntity held) {
         super(Component.translatable("gui.limbbylimb.wheel.title"));
         this.wheel = new LimbWheel(held);
     }

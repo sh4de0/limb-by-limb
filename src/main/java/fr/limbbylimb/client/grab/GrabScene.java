@@ -10,10 +10,13 @@ import fr.limbbylimb.grab.GrabGeometry;
 import fr.limbbylimb.grab.GrabTuning;
 import fr.limbbylimb.limb.BodyFrame;
 import fr.limbbylimb.limb.Limb;
+import fr.limbbylimb.limb.LimbBodies;
 import fr.limbbylimb.limb.LimbTuning;
 import fr.limbbylimb.limb.SeveredLimb;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -162,14 +165,14 @@ public final class GrabScene {
     }
 
     /** The grab of {@code hold} at {@code partialTick}; {@code held} may be null once let go (or not seen yet). */
-    static GrabScene compute(GrabClient.Hold hold, Player grabber, @Nullable Player held, float partialTick) {
+    static GrabScene compute(GrabClient.Hold hold, Player grabber, @Nullable LivingEntity held, float partialTick) {
         float now = GrabClient.time(partialTick);
         Vec3 grabberFeet = drawnFeet(grabber, partialTick);
         float grabberYaw = viewYaw(grabber, partialTick);
         float grabberScale = grabber.getScale();
         // The grabber's shoulders where their model is drawn: in first person, back under the camera.
         BodyFrame grabberFrame = new BodyFrame(grabberFeet.add(viewShift(grabber)), grabberYaw, grabberScale);
-        float heldScale = held != null ? held.getScale() : 1.0F;
+        float heldScale = held != null ? LimbBodies.frameScale(held) : 1.0F;
         float ageInTicks = held != null ? held.tickCount + partialTick : now;
         float struggleTime = now + hold.phaseSeed;
 
@@ -369,7 +372,7 @@ public final class GrabScene {
         posed[i] = true;
     }
 
-    private static boolean headless(@Nullable Player held) {
+    private static boolean headless(@Nullable LivingEntity held) {
         return held != null && !LimbPresence.isPresent(held, Limb.HEAD);
     }
 
@@ -406,7 +409,7 @@ public final class GrabScene {
     }
 
     /** Where the renderer puts {@code player}'s feet this frame (from {@code xOld}, which is not always {@code xo}). */
-    private static Vec3 drawnFeet(Player player, float partialTick) {
+    private static Vec3 drawnFeet(Entity player, float partialTick) {
         return new Vec3(Mth.lerp(partialTick, player.xOld, player.getX()), Mth.lerp(partialTick, player.yOld, player.getY()),
                 Mth.lerp(partialTick, player.zOld, player.getZ()));
     }

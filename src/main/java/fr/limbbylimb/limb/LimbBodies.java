@@ -1,0 +1,72 @@
+package fr.limbbylimb.limb;
+
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.monster.AbstractIllager;
+import net.minecraft.world.entity.monster.AbstractSkeleton;
+import net.minecraft.world.entity.monster.EnderMan;
+import net.minecraft.world.entity.monster.Giant;
+import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.monster.piglin.AbstractPiglin;
+import net.minecraft.world.entity.player.Player;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Which entities can lose their limbs, and what they are made of: those built like a player (a head, a
+ * body, two arms and two legs, each its own part of the model). Players (and mannequins); the zombies
+ * (zombie, husk, drowned, zombie villager, zombified piglin) and the giant; the skeletons (skeleton,
+ * stray, wither skeleton, bogged, parched); piglins and piglin brutes; the illagers (vindicator,
+ * pillager, evoker, illusioner), whose crossed arms come apart when one is lost; endermen; armour
+ * stands. Not villagers, wandering traders and witches: their arms are one crossed block, no shoulder to
+ * tear from. Common: the server keeps their limbs, the clients draw them.
+ */
+public final class LimbBodies {
+
+    /** The giant's renderer draws a zombie six times as big. */
+    private static final float GIANT_SCALE = 6.0F;
+    /** The player renderer's own scale (mobs are drawn at 1). */
+    private static final float PLAYER_MODEL_SCALE = 0.9375F;
+
+    private LimbBodies() {}
+
+    /** What {@code entity} is made of, or null if it cannot lose its limbs. */
+    @Nullable
+    public static BodyKind kind(Entity entity) {
+        if (entity instanceof Player) return BodyKind.FLESH;
+        //? if >=26.1 {
+        /*if (entity instanceof net.minecraft.world.entity.Avatar) return BodyKind.FLESH;
+        *///?}
+        if (entity instanceof AbstractSkeleton) return BodyKind.BONE;
+        if (entity instanceof ArmorStand) return BodyKind.WOOD;
+        if (entity instanceof Zombie || entity instanceof Giant || entity instanceof AbstractPiglin || entity instanceof AbstractIllager
+                || entity instanceof EnderMan) {
+            return BodyKind.FLESH;
+        }
+        return null;
+    }
+
+    public static boolean canLoseLimbs(Entity entity) {
+        return kind(entity) != null;
+    }
+
+    /** Whether a player can grab {@code entity} and hold it up: any body that can lose its limbs, but the giant. */
+    public static boolean canBeGrabbed(Entity entity) {
+        return canLoseLimbs(entity) && !(entity instanceof Giant);
+    }
+
+    /**
+     * The scale of {@link BodyFrame} for {@code entity}'s model: a player's own scale; a mob is drawn
+     * without the player's 0.9375, and the giant six times as big.
+     */
+    public static float frameScale(LivingEntity entity) {
+        //? if >=26.1 {
+        /*boolean avatar = entity instanceof net.minecraft.world.entity.Avatar;
+        *///?} else {
+        boolean avatar = entity instanceof Player;
+        //?}
+        if (avatar) return entity.getScale();
+        float model = entity instanceof Giant ? GIANT_SCALE : 1.0F;
+        return entity.getScale() * model / PLAYER_MODEL_SCALE;
+    }
+}

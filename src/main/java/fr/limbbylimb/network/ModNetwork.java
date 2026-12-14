@@ -23,7 +23,7 @@ import java.util.function.Consumer;
 public final class ModNetwork {
 
     /** Protocol version: clients and servers with another one don't talk to each other. */
-    public static final String VERSION = "1";
+    public static final String VERSION = "2";
 
     /** What each loader provides on the server side. */
     public interface Transport {

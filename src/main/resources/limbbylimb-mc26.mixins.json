@@ -20,7 +20,11 @@
     "client.mc26.pose.PlayerModelMixin",
     "client.mc26.dev.CameraMixin",
     "client.mc26.gore.LivingEntityRendererMixin",
-    "client.mc26.grab.GameRendererMixin"
+    "client.mc26.grab.GameRendererMixin",
+    "client.mc26.mob.EntityRendererMixin",
+    "client.mc26.mob.IllagerModelAccessor",
+    "client.mc26.mob.LivingEntityRenderStateMixin",
+    "client.mc26.mob.ModelFeatureRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1

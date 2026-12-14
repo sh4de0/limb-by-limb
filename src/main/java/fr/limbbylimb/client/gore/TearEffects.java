@@ -1,15 +1,22 @@
 package fr.limbbylimb.client.gore;
 
 import fr.limbbylimb.client.ClientConfig;
+import fr.limbbylimb.limb.BodyKind;
 import fr.limbbylimb.limb.Limb;
+import fr.limbbylimb.limb.LimbBodies;
+import fr.limbbylimb.mixin.client.LivingEntityInvoker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
@@ -20,9 +27,10 @@ import java.util.UUID;
 
 /**
  * The moment a limb (or the head) is torn off, as this client sees it (the server said so: {@code LimbByLimbClient}):
- * tearing, wet and cracking sounds, the body jolting away from the wound, and with gore on, a burst of
- * blood and bits of flesh out of the joint, a red flash, and the wound bleeding a while
- * ({@link Blood}). The torn-off limb itself is the server's ({@code limb.SeveredLimb}).
+ * the body's cry, tearing and cracking sounds, the body jolting away from the wound, and with gore on, on a
+ * body of flesh, a burst of blood and bits of flesh out of the joint, a red flash, and the wound bleeding a
+ * while ({@link Blood}). A skeleton's bone, an armour stand's wood, gives a shower of shards instead
+ * ({@link BodyKind}). The torn-off limb itself is the server's ({@code limb.SeveredLimb}).
  */
 public final class TearEffects {
 
@@ -30,44 +38,84 @@ public final class TearEffects {
     private record Jolt(int startTick, float lean) {}
 
     private static final Map<Integer, Jolt> JOLTS = new HashMap<>();
+    private static final RandomSource RANDOM = RandomSource.create();
 
     private TearEffects() {}
 
-    /** The server tore {@code limbs} off {@code player}: shown if this client sees that player. */
-    public static void onTorn(UUID player, Set<Limb> limbs) {
+    /** The server tore {@code limbs} off {@code owner}: shown if this client sees that body. */
+    public static void onTorn(UUID owner, Set<Limb> limbs) {
         ClientLevel level = Minecraft.getInstance().level;
-        Player entity = level == null ? null : level.getPlayerByUUID(player);
-        if (entity != null && !limbs.isEmpty()) tear(entity, limbs);
+        if (level != null && level.getEntity(owner) instanceof LivingEntity entity && !limbs.isEmpty()) tear(entity, limbs);
     }
 
     /** Shows {@code limbs} torn off {@code entity}, now. */
     public static void tear(LivingEntity entity, Set<Limb> limbs) {
-        boolean gore = ClientConfig.gore();
+        BodyKind kind = kindOf(entity);
+        boolean blood = ClientConfig.gore() && kind.bleeds();
         Vector3f direction = new Vector3f();
         Vec3 carried = entity.position().subtract(entity.xo, entity.yo, entity.zo);
         float lean = 0.0F;
         for (Limb limb : limbs) {
             Vec3 at = Blood.wound(entity, limb, 1.0F, direction);
-            sounds(entity, at, gore);
-            if (gore) {
+            play(entity, at, cry(entity), 1.0F, 0.85F);
+            sounds(entity, at, kind, blood);
+            if (blood) {
                 Blood.burst(at, new Vec3(direction), carried, GoreTuning.BURST_DROPS, GoreTuning.BURST_BITS);
                 Blood.bleed(entity, limb);
+            } else if (kind != BodyKind.FLESH) {
+                shards(entity, at, new Vec3(direction), kind);
             }
             // Away from a torn arm, towards a missing leg (the body loses its support there); a head jolts it back only.
             if (!limb.isHead()) lean += (limb.isRight() ? 1.0F : -1.0F) * (limb.isArm() ? 1.0F : -0.6F);
         }
         JOLTS.put(entity.getId(), new Jolt(entity.tickCount, Mth.clamp(lean, -1.0F, 1.0F)));
-        if (gore) entity.animateHurt(0.0F);
+        if (blood) entity.animateHurt(0.0F);
     }
 
-    private static void sounds(LivingEntity entity, Vec3 at, boolean gore) {
-        play(entity, at, SoundEvents.PLAYER_HURT, 1.0F, 0.85F);
-        play(entity, at, SoundEvents.TURTLE_EGG_CRACK, 1.0F, 0.55F);
-        if (gore) {
-            play(entity, at, SoundEvents.HONEY_BLOCK_BREAK, 1.0F, 0.5F);
-            play(entity, at, SoundEvents.SLIME_BLOCK_BREAK, 0.9F, 0.6F);
-        } else {
-            play(entity, at, SoundEvents.WOOL_BREAK, 1.0F, 0.8F);
+    /** What {@code entity} is made of, as far as the tear is concerned (flesh if it is not a body the mod knows). */
+    public static BodyKind kindOf(LivingEntity entity) {
+        BodyKind kind = LimbBodies.kind(entity);
+        return kind == null ? BodyKind.FLESH : kind;
+    }
+
+    /** The cry {@code entity} gives when a limb is pulled off it: its own hurt sound, a player's for a player. */
+    public static SoundEvent cry(LivingEntity entity) {
+        if (entity instanceof Player) return SoundEvents.PLAYER_HURT;
+        SoundEvent own = ((LivingEntityInvoker) entity).limbbylimb$hurtSound(entity.damageSources().generic());
+        return own != null ? own : SoundEvents.PLAYER_HURT;
+    }
+
+    private static void sounds(LivingEntity entity, Vec3 at, BodyKind kind, boolean blood) {
+        switch (kind) {
+            case FLESH -> {
+                play(entity, at, SoundEvents.TURTLE_EGG_CRACK, 1.0F, 0.55F);
+                if (blood) {
+                    play(entity, at, SoundEvents.HONEY_BLOCK_BREAK, 1.0F, 0.5F);
+                    play(entity, at, SoundEvents.SLIME_BLOCK_BREAK, 0.9F, 0.6F);
+                } else {
+                    play(entity, at, SoundEvents.WOOL_BREAK, 1.0F, 0.8F);
+                }
+            }
+            case BONE -> {
+                play(entity, at, SoundEvents.BONE_BLOCK_BREAK, 1.0F, 0.8F);
+                play(entity, at, SoundEvents.TURTLE_EGG_CRACK, 1.0F, 0.7F);
+            }
+            case WOOD -> {
+                play(entity, at, SoundEvents.WOOD_BREAK, 1.0F, 0.8F);
+                play(entity, at, SoundEvents.ARMOR_STAND_BREAK, 0.8F, 1.0F);
+            }
+        }
+    }
+
+    /** Bits of bone or splinters of wood out of the break, around {@code direction}. */
+    private static void shards(LivingEntity entity, Vec3 at, Vec3 direction, BodyKind kind) {
+        BlockParticleOption shard = new BlockParticleOption(ParticleTypes.BLOCK,
+                (kind == BodyKind.BONE ? Blocks.BONE_BLOCK : Blocks.OAK_PLANKS).defaultBlockState());
+        for (int i = 0; i < GoreTuning.SHARDS; i++) {
+            Vec3 velocity = direction.scale(GoreTuning.SHARD_SPEED)
+                    .add((RANDOM.nextDouble() - 0.5) * GoreTuning.SHARD_SPREAD, RANDOM.nextDouble() * GoreTuning.SHARD_SPREAD,
+                            (RANDOM.nextDouble() - 0.5) * GoreTuning.SHARD_SPREAD);
+            entity.level().addParticle(shard, at.x, at.y, at.z, velocity.x, velocity.y, velocity.z);
         }
     }
 

@@ -16,11 +16,12 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 //?}
 
 /**
- * Server -> client: the limbs a player is missing ({@link Limb#toMask}, 0 when whole), and whether those
+ * Server -> client: the limbs a player (or a mob) is missing ({@link Limb#toMask}, 0 when whole), and whether those
  * newly missing were torn off just now ({@code torn}: the clients show the tear) rather than only synced.
  * Sent to that player and to the others who may see them, on each change, when another player starts
- * tracking them, and when they join or respawn ({@code server.PlayerLimbs}). Players are named by UUID, which outlives
- * the entity: respawning or changing dimension makes a new entity on the client.
+ * tracking them, when they join or respawn, and (whole) when a mob leaves its world ({@code server.EntityLimbs}).
+ * Bodies are named by UUID, which outlives the entity: respawning or changing dimension makes a new entity
+ * on the client.
  */
 public record LimbStatePayload(UUID player, int missingMask, boolean torn)
         implements ModPayload

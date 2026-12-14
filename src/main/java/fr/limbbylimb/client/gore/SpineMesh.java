@@ -1,6 +1,5 @@
 package fr.limbbylimb.client.gore;
 
-import fr.limbbylimb.client.gore.GoreFaces.SkinBox;
 import fr.limbbylimb.limb.LimbTuning;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
@@ -25,12 +24,10 @@ import java.util.Map;
  */
 public final class SpineMesh {
 
-    private record Key(int index, int seed, boolean gore) {}
+    private record Key(int index, int seed, boolean gore, SkinMap chin) {}
 
     private static final Map<Key, List<TornMesh.Quad>> CACHE = new HashMap<>();
     private static final int MAX_CACHED = 256;
-    /** Without gore, the chin's texels, darker. */
-    private static final SkinBox CHIN = new SkinBox(-4.0F, -8.0F, -4.0F, 4.0F, 0.0F, 4.0F, 0, 0, 8.0F, 8.0F, 8.0F);
     private static final float PLAIN_SHADE = 0.62F;
 
     private SpineMesh() {}
@@ -38,10 +35,11 @@ public final class SpineMesh {
     /**
      * @param index the vertebra, from 0 under the skull to {@link LimbTuning#SPINE_VERTEBRAE} - 1
      * @param seed  the variant, the same on every client (from the player's UUID)
+     * @param shape the body: without gore, the vertebrae are in its chin's texels, darker
      */
-    public static List<TornMesh.Quad> of(int index, int seed, boolean gore) {
+    public static List<TornMesh.Quad> of(int index, int seed, boolean gore, BodyShape shape) {
         if (CACHE.size() > MAX_CACHED) CACHE.clear();
-        return CACHE.computeIfAbsent(new Key(index, seed, gore), key -> new Builder(key).build());
+        return CACHE.computeIfAbsent(new Key(index, seed, gore, shape.head()), key -> new Builder(key).build());
     }
 
     private static final class Builder {
@@ -51,6 +49,7 @@ public final class SpineMesh {
         private final boolean last;
         private final RandomSource random;
         private final float size;
+        private final SkinMap chin;
         private final List<TornMesh.Quad> quads = new ArrayList<>();
 
         Builder(Key key) {
@@ -59,6 +58,7 @@ public final class SpineMesh {
             last = index == LimbTuning.SPINE_VERTEBRAE - 1;
             random = RandomSource.create(key.seed() * 131L + index);
             size = 0.85F + 0.3F * index / (LimbTuning.SPINE_VERTEBRAE - 1);
+            chin = key.chin();
         }
 
         List<TornMesh.Quad> build() {
@@ -118,7 +118,7 @@ public final class SpineMesh {
                     GoreFaces.goreUv(corners, direction, direction.getAxis() == Direction.Axis.Y ? ends : sides, random);
                     tint *= 0.9F + 0.1F * random.nextFloat();
                 } else {
-                    GoreFaces.skinUv(corners, CHIN, Direction.UP, Float.NaN);
+                    GoreFaces.skinUv(corners, chin, Direction.UP, Float.NaN);
                     tint *= PLAIN_SHADE;
                 }
                 quads.add(new TornMesh.Quad(corners, new Vector3f(direction.getStepX(), direction.getStepY(), direction.getStepZ()), GoreFaces.grey(tint)));

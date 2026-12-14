@@ -10,7 +10,7 @@ import java.util.Set;
 
 /**
  * The parts a player can lose, each a unit of its own, on both sides: the four limbs and the head. The
- * server decides which ones a player still has ({@code server.PlayerLimbs}) and shares it; each client
+ * server decides which ones a player still has ({@code server.EntityLimbs}) and shares it; each client
  * draws only those present ({@code client.limb.LimbPresence}) and poses the four limbs on their own
  * ({@code client.pose.mc26.LimbPose}), in two segments bent at the elbow or knee. The head is never posed
  * so: whatever only limbs do goes through {@link #LIMBS}.

@@ -5,10 +5,12 @@
   "compatibilityLevel": "JAVA_${java}",
   "mixins": [
     "EntityMixin",
+    "MobMixin",
     "MinecraftServerMixin",
     "PlayerMixin"
   ],
   "client": [
+    "client.LivingEntityInvoker",
     "client.LivingEntityMixin"
   ],
   "injectors": {

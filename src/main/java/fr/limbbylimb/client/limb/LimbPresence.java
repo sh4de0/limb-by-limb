@@ -10,11 +10,11 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Whether a player still has a limb: the single source of that fact for the posing and the drawing,
- * as the server last said ({@code network.LimbStatePayload}, received by {@code LimbByLimbClient}). Kept
- * by UUID, so that it survives the new entity a respawn or a change of dimension makes. Anyone the
- * server never named (every player on a server without the mod, mannequins) has all four limbs.
- * Game thread only.
+ * Whether a player (or a mob that can lose its limbs) still has a limb: the single source of that fact
+ * for the posing and the drawing, as the server last said ({@code network.LimbStatePayload}, received by
+ * {@code LimbByLimbClient}). Kept by UUID, so that it survives the new entity a respawn or a change of
+ * dimension makes. Anyone the server never named (every player on a server without the mod, mannequins)
+ * has all four limbs; a mob the server forgets is sent whole again. Game thread only.
  */
 public final class LimbPresence {
 

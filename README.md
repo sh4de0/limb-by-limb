@@ -1,8 +1,8 @@
 # Limb by Limb
 
-Realistic dismemberment for Minecraft. Grab another player, lift them off the ground, pick a limb on a
-wheel and tear it off: the hand takes hold, pulls, and the limb snaps, leaving a torn stump behind.
-The head comes last, spine and all.
+Realistic dismemberment for Minecraft. Grab another player (or a zombie, a skeleton, a piglin...), lift
+them off the ground, pick a limb on a wheel and tear it off: the hand takes hold, pulls, and the limb
+snaps, leaving a torn stump behind. The head comes last, spine and all.
 
 **Status: in development.** This version is built and tested for **Minecraft 26.3 with Fabric**
 (Fabric Loader 0.20.1, Fabric API 0.167). The other targets of the source tree (NeoForge 26.3, NeoForge
@@ -20,16 +20,17 @@ join a server without it, and the other way around.
 ## Limbs
 
 Each arm and leg is a limb of its own, which the server can take away: a missing limb is not drawn
-(nor its sleeve, armour or held item). The head can be taken too. Operators (permission level 2) can
-take limbs away and give them back with a command:
+(nor its sleeve, armour or held item). The head can be taken too. This goes for players and for the
+mobs built like them (see [Mobs](#mobs)). Operators (permission level 2) can take limbs away and give
+them back with a command:
 
 ```
 /limb <targets> <right_arm|left_arm|right_leg|left_leg|head|all> <remove|restore>
 ```
 
 `all remove` takes the four limbs, not the head: the head is only taken on its own. `all restore` gives
-everything back, head included. Losing your head
-does nothing more for now: you live on without it, until you respawn.
+everything back, head included. Targets that cannot lose limbs are left out. Losing your head does
+nothing more for now: you live on without it, until you respawn. A mob dies of it.
 
 A player joins whole, gets every limb back on respawning after death, and keeps their state when
 changing dimension; nothing is saved across reconnections. The state is sent to the players with the
@@ -80,10 +81,50 @@ A head taken away comes off at the neck, **the whole spine coming out of the bod
 - With the command, the head flies up out of the neck, the spine whipping out after it, and lands
   somewhere near, where it lies and sinks away like a severed limb.
 
-## Grabbing a player
+## Mobs
 
-Close enough to another player (about an arm's length) and facing them, press **G** to grab them
-(Options > Controls > Limb by Limb). You lift them off the ground and hold them in front of you, your
+Every mob built like a player, with a head, a body, two arms and two legs each a part of its own, loses
+its limbs the same way:
+
+- the zombies: zombie, husk, drowned, zombie villager, zombified piglin, and the giant;
+- the skeletons: skeleton, stray, wither skeleton, bogged, parched;
+- piglins and piglin brutes;
+- the illagers: vindicator, pillager, evoker, illusioner (their crossed arms come apart when one is
+  lost: the one left hangs at their side);
+- endermen;
+- armour stands.
+
+Villagers, wandering traders and witches are left out: their arms are a single crossed block, with no
+shoulder to tear them from. So are mobs shaped otherwise (iron golems, vexes, allays, creakings...).
+
+Each mob's stumps and severed limbs are cut from its own model and texture: a skeleton's thin bones, an
+enderman's long limbs, a giant's huge ones, a piglin's head with its snout and ears. What it is made of
+shows:
+
+- **Flesh** (zombies, piglins, illagers, endermen) bleeds like a player, with gore on.
+- **Bone** (skeletons) does not bleed: its stumps and severed limbs show broken bone in the bone's own
+  colours, and a tear cracks and throws out bone shards. A skeleton's head still pulls its spine out.
+- **Wood** (armour stands) splinters: no blood, no spine, and a head that just falls off.
+
+What missing limbs change for a mob:
+
+- **One leg**: half its speed, a weaker jump. **No legs**: it crawls, lying down, at about a quarter of
+  its speed on both arms, half that on one, not at all without arms, and never jumps.
+- **A missing arm** drops what its hand held, and the mob picks nothing up any more. A bow or a crossbow
+  needs both arms: a skeleton or a pillager with one arm left drops it (a skeleton then fights with its
+  fists). **Without arms**, a mob cannot hit at all.
+- **Without its head**, a living mob dies (torn off by a grab, once its spine is out and its head thrown,
+  killed by the grabber). An armour stand stands on.
+
+A mob's state is kept by the server while the mob is in the world: a mob that dies keeps its wounds
+while it falls, and a mob unloaded with its chunk (or saved and loaded again) comes back whole. Nothing
+is saved.
+
+## Grabbing a player or a mob
+
+Close enough to another player or to a mob that can lose its limbs (about an arm's length) and facing
+them, press **G** to grab them (Options > Controls > Limb by Limb). A mob held stands still in your
+hands: it neither fights nor walks. You lift them off the ground and hold them in front of you, your
 hands gripping their ribs: they face you, legs dangling and kicking, arms thrashing, swinging as you
 move. While you hold someone you move more slowly and jump lower. Press **G** again to let go: they
 drop where you held them. The one held cannot get away by sneaking.
@@ -132,14 +173,15 @@ line of explanation the first time the game starts. Edits apply within a second,
 | Setting | Default | |
 |---|---|---|
 | `severed_limb_seconds` | `60` | How long a torn-off limb lies on the ground before it sinks away (1 to 3600). |
-| `allow_grabbing` | `true` | Whether players can grab each other and tear limbs off the one they hold. |
+| `allow_grabbing` | `true` | Whether players can grab each other (and mobs) and tear limbs off the one they hold. |
 | `grab_long_arms` | `true` | Whether a grabber's arms grow long while holding someone, who is then held about a block away and seen whole. |
 
 A setting added by a newer version of the mod is appended to an existing file, with its default.
 
 ## For other mods
 
-Other mods can set who may grab whom and react to a decapitation (`fr.limbbylimb.api.LimbRules`), or
+Other mods can set who may grab whom (among players; grabbing a mob follows `allow_grabbing`) and react to a
+player's decapitation (`fr.limbbylimb.api.LimbRules`), or
 move the player their own way (`fr.limbbylimb.api.client.ClientLimbHooks`: this mod's movement
 handicaps then stand aside, and that mod applies its own). Nothing outside
 `fr.limbbylimb.api` is meant to be called from another mod.

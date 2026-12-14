@@ -12,6 +12,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.level.Level;
@@ -31,10 +32,10 @@ import net.minecraft.nbt.CompoundTag;
 //?}
 
 /**
- * A limb (or a head) torn off a player ({@code server.Dismemberment} throws it off the body), lying where it fell
- * for the server's set time ({@code server.ServerConfig}), then sinking into the ground and gone. Never
- * saved. Synced to the clients: which limb, whose (by UUID: they draw it in that player's skin), and when
- * it goes. It flies, bounces and slides with simple physics, run alike on the server and the clients (the
+ * A limb (or a head) torn off a player or a mob ({@code server.Dismemberment} throws it off the body), lying
+ * where it fell for the server's set time ({@code server.ServerConfig}), then sinking into the ground and
+ * gone. Never saved. Synced to the clients: which limb, whose (by UUID: they draw it in that player's skin,
+ * or as that mob was drawn), what that body is made of ({@link BodyKind}) and how big, and when it goes. It flies, bounces and slides with simple physics, run alike on the server and the clients (the
  * server's positions correct them); each client tumbles it on its own while it flies and lays it flat on
  * a side once it rests ({@link #orientation}), which only changes how it is drawn.
  */
@@ -43,6 +44,8 @@ public class SeveredLimb extends Entity {
     private static final EntityDataAccessor<Byte> DATA_LIMB = SynchedEntityData.defineId(SeveredLimb.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<String> DATA_OWNER = SynchedEntityData.defineId(SeveredLimb.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Long> DATA_EXPIRES = SynchedEntityData.defineId(SeveredLimb.class, EntityDataSerializers.LONG);
+    private static final EntityDataAccessor<Byte> DATA_BODY = SynchedEntityData.defineId(SeveredLimb.class, EntityDataSerializers.BYTE);
+    private static final EntityDataAccessor<Float> DATA_SCALE = SynchedEntityData.defineId(SeveredLimb.class, EntityDataSerializers.FLOAT);
 
     /** The middle of a head (model pixels, from the neck): what it turns about and lies on. */
     public static final Vector3fc HEAD_CENTER = new Vector3f(0.0F, -4.0F, 0.0F);
@@ -74,13 +77,16 @@ public class SeveredLimb extends Entity {
     }
 
     /** A limb thrown off {@code owner}'s body from {@code at} (its feet), not yet added to the level. */
-    public static SeveredLimb create(Level level, UUID owner, Limb limb, Vec3 at, Vec3 motion, float bodyYaw, int lifetimeTicks) {
+    public static SeveredLimb create(Level level, LivingEntity owner, Limb limb, Vec3 at, Vec3 motion, float bodyYaw, int lifetimeTicks) {
         SeveredLimb severed = new SeveredLimb(ModContent.severedLimb(), level);
         severed.setPos(at);
         severed.setDeltaMovement(motion);
         severed.setYRot(bodyYaw);
         severed.entityData.set(DATA_LIMB, (byte) limb.ordinal());
-        severed.entityData.set(DATA_OWNER, owner.toString());
+        severed.entityData.set(DATA_OWNER, owner.getUUID().toString());
+        BodyKind kind = LimbBodies.kind(owner);
+        severed.entityData.set(DATA_BODY, (byte) (kind == null ? BodyKind.FLESH : kind).ordinal());
+        severed.entityData.set(DATA_SCALE, LimbBodies.frameScale(owner));
         severed.entityData.set(DATA_EXPIRES, level.getGameTime() + lifetimeTicks);
         severed.refreshDimensions();
         return severed;
@@ -92,6 +98,8 @@ public class SeveredLimb extends Entity {
         builder.define(DATA_LIMB, (byte) 0);
         builder.define(DATA_OWNER, "");
         builder.define(DATA_EXPIRES, 0L);
+        builder.define(DATA_BODY, (byte) 0);
+        builder.define(DATA_SCALE, 1.0F);
     }
     //?} else {
     /*@Override
@@ -99,6 +107,8 @@ public class SeveredLimb extends Entity {
         entityData.define(DATA_LIMB, (byte) 0);
         entityData.define(DATA_OWNER, "");
         entityData.define(DATA_EXPIRES, 0L);
+        entityData.define(DATA_BODY, (byte) 0);
+        entityData.define(DATA_SCALE, 1.0F);
     }
     *///?}
 
@@ -124,6 +134,16 @@ public class SeveredLimb extends Entity {
 
     public Limb limb() {
         return Limb.values()[Mth.clamp(entityData.get(DATA_LIMB), 0, Limb.values().length - 1)];
+    }
+
+    /** What the body it was torn off is made of. */
+    public BodyKind bodyKind() {
+        return BodyKind.values()[Mth.clamp(entityData.get(DATA_BODY), 0, BodyKind.values().length - 1)];
+    }
+
+    /** How big it is drawn: its body's {@link LimbBodies#frameScale} (1 for a player). */
+    public float scale() {
+        return entityData.get(DATA_SCALE);
     }
 
     public UUID owner() {

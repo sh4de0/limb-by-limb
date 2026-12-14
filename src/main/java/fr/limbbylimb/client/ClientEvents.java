@@ -74,5 +74,8 @@ public final class ClientEvents {
         Decapitations.clear();
         TearEffects.clear();
         GrabClient.clear();
+        //? if >=26.1 {
+        /*fr.limbbylimb.client.gore.mc26.BodyLooks.clear();
+        *///?}
     }
 }

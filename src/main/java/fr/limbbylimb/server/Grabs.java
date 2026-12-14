@@ -6,6 +6,7 @@ import fr.limbbylimb.grab.GrabGeometry;
 import fr.limbbylimb.grab.GrabTuning;
 import fr.limbbylimb.limb.BodyFrame;
 import fr.limbbylimb.limb.Limb;
+import fr.limbbylimb.limb.LimbBodies;
 import fr.limbbylimb.network.GrabActionPayload;
 import fr.limbbylimb.network.GrabStatePayload;
 import fr.limbbylimb.network.ModNetwork;
@@ -13,8 +14,10 @@ import fr.limbbylimb.network.ModPayload;
 import net.minecraft.network.protocol.game.ClientboundSetPassengersPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -30,17 +33,18 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Players grabbing players (server, which decides everything). A player close enough to another, in
- * sight, with at least one arm, grabs them: the one held becomes the grabber's passenger, placed facing
+ * Players grabbing players, or mobs built like them ({@link LimbBodies}) (server, which decides
+ * everything). A player close enough to another, in sight, with at least one arm, grabs them: the one
+ * held becomes the grabber's passenger (a mob's AI stands still meanwhile, {@code mixin.MobMixin}), placed facing
  * them at their hands' height ({@link GrabGeometry}, applied by {@code mixin.EntityMixin} on every side),
  * and the grabber is slowed. The grabber can then tear a limb off: the tear runs for
- * {@link GrabTuning#TEAR_SNAP_TICK} ticks, the limb goes at the snap ({@link PlayerLimbs#pullOff}). Or the
+ * {@link GrabTuning#TEAR_SNAP_TICK} ticks, the limb goes at the snap ({@link EntityLimbs#pullOff}). Or the
  * head: it goes at {@link GrabTuning#HEAD_SNAP_TICK}, stays in the hand while the spine comes out, and is
  * thrown at {@link GrabTuning#HEAD_THROW_TICK} (or when the grab ends before).
  * Let go on request, and whenever either is hurt or dies, leaves, changes world, stops riding, or the
  * grabber has no arm left. Clients learn each change ({@link GrabStatePayload}). Who may grab whom is
- * another mod's to say if it sets a rule ({@link LimbRules}), otherwise the server setting
- * {@code allow_grabbing}'s. Server thread only.
+ * another mod's to say if it sets a rule ({@link LimbRules}, players held only), otherwise the server
+ * setting {@code allow_grabbing}'s. Server thread only.
  */
 public final class Grabs {
 
@@ -58,7 +62,7 @@ public final class Grabs {
 
     private static final class Hold {
         final ServerPlayer grabber;
-        final ServerPlayer held;
+        final LivingEntity held;
         float grabberHealth;
         float heldHealth;
         int grabberHurtTime;
@@ -70,7 +74,7 @@ public final class Grabs {
         /** A head torn off, still in the grabber's hand (thrown at {@link GrabTuning#HEAD_THROW_TICK}). */
         boolean headInHand;
 
-        Hold(ServerPlayer grabber, ServerPlayer held) {
+        Hold(ServerPlayer grabber, LivingEntity held) {
             this.grabber = grabber;
             this.held = held;
             remember();
@@ -101,12 +105,17 @@ public final class Grabs {
         return mounting;
     }
 
+    /** Whether {@code entity} is held by a grabber (a mob held thinks of nothing else: {@code mixin.MobMixin}). */
+    public static boolean isHeld(Entity entity) {
+        return HELD.contains(entity.getUUID());
+    }
+
     public static void request(ServerPlayer player, GrabActionPayload action) {
         Hold hold = HOLDS.get(player.getUUID());
         switch (action.action()) {
             case GRAB -> {
                 Entity target = player.level().getEntity(action.target());
-                if (hold == null && target instanceof ServerPlayer victim && canGrab(player, victim)) grab(player, victim);
+                if (hold == null && target instanceof LivingEntity victim && LimbBodies.canBeGrabbed(victim) && canGrab(player, victim)) grab(player, victim);
             }
             case RELEASE -> {
                 if (hold != null) release(hold);
@@ -117,7 +126,7 @@ public final class Grabs {
         }
     }
 
-    private static boolean canGrab(ServerPlayer grabber, ServerPlayer victim) {
+    private static boolean canGrab(ServerPlayer grabber, LivingEntity victim) {
         if (grabber == victim || grabber.level() != victim.level() || !mayGrab(grabber, victim)) return false;
         if (!grabber.isAlive() || !victim.isAlive() || grabber.isSpectator() || victim.isSpectator()) return false;
         if (HELD.contains(grabber.getUUID()) || HELD.contains(victim.getUUID()) || HOLDS.containsKey(victim.getUUID())) return false;
@@ -127,7 +136,7 @@ public final class Grabs {
                 && grabber.hasLineOfSight(victim);
     }
 
-    private static void grab(ServerPlayer grabber, ServerPlayer victim) {
+    private static void grab(ServerPlayer grabber, LivingEntity victim) {
         boolean mounted;
         mounting = true;
         try {
@@ -152,8 +161,8 @@ public final class Grabs {
     }
 
     private static void tear(Hold hold, Limb limb) {
-        if (hold.tearing != null || PlayerLimbs.missing(hold.held).contains(limb)) return;
-        Set<Limb> grabberMissing = PlayerLimbs.missing(hold.grabber);
+        if (hold.tearing != null || EntityLimbs.missing(hold.held).contains(limb)) return;
+        Set<Limb> grabberMissing = EntityLimbs.missing(hold.grabber);
         Limb hand = GrabGeometry.nearestHand(grabberFrame(hold), heldFrame(hold), limb);
         if (grabberMissing.contains(hand)) hand = hand == Limb.RIGHT_ARM ? Limb.LEFT_ARM : Limb.RIGHT_ARM;
         if (grabberMissing.contains(hand)) return;
@@ -176,7 +185,7 @@ public final class Grabs {
             hold.tearTicks++;
             boolean head = hold.tearing.isHead();
             if (hold.tearTicks == (head ? GrabTuning.HEAD_SNAP_TICK : GrabTuning.TEAR_SNAP_TICK)) {
-                boolean torn = PlayerLimbs.pullOff(hold.held, hold.tearing, heldFrame(hold), carried(hold));
+                boolean torn = EntityLimbs.pullOff(hold.held, hold.tearing, heldFrame(hold), carried(hold), hold.grabber);
                 hold.headInHand = head && torn;
             }
             if (head && hold.tearTicks == GrabTuning.HEAD_THROW_TICK) throwHead(hold);
@@ -186,18 +195,19 @@ public final class Grabs {
 
     private static boolean stillHolds(Hold hold) {
         ServerPlayer grabber = hold.grabber;
-        ServerPlayer held = hold.held;
+        LivingEntity held = hold.held;
         return mayKeepHolding(grabber, held) && grabber.isAlive() && held.isAlive() && !grabber.isRemoved() && !held.isRemoved()
                 && !grabber.isSpectator() && !held.isSpectator() && held.getVehicle() == grabber && grabber.level() == held.level()
                 && hasArm(grabber) && !hold.hurt();
     }
 
-    private static boolean mayGrab(ServerPlayer grabber, ServerPlayer victim) {
-        return allowed(LimbRules.mayGrab(grabber, victim));
+    /** Another mod's rules are about players: a mob held is the server setting's alone. */
+    private static boolean mayGrab(ServerPlayer grabber, LivingEntity victim) {
+        return allowed(victim instanceof ServerPlayer player ? LimbRules.mayGrab(grabber, player) : LimbRules.Verdict.DEFAULT);
     }
 
-    private static boolean mayKeepHolding(ServerPlayer grabber, ServerPlayer held) {
-        return allowed(LimbRules.mayKeepHolding(grabber, held));
+    private static boolean mayKeepHolding(ServerPlayer grabber, LivingEntity held) {
+        return allowed(held instanceof ServerPlayer player ? LimbRules.mayKeepHolding(grabber, player) : LimbRules.Verdict.DEFAULT);
     }
 
     /** A rule's verdict, the server setting {@code allow_grabbing} deciding when the rule leaves it. */
@@ -208,14 +218,24 @@ public final class Grabs {
     /** The bodies' turns follow the grabber's facing: the held player faces them, the torn limb is found there. */
     private static void face(Hold hold) {
         hold.grabber.yBodyRot = hold.grabber.getYRot();
-        hold.held.yBodyRot = GrabGeometry.heldYaw(hold.grabber.getYRot());
+        float heldYaw = GrabGeometry.heldYaw(hold.grabber.getYRot());
+        hold.held.yBodyRot = heldYaw;
+        // A mob's turn is the server's to send (a player's own client turns them).
+        if (!(hold.held instanceof ServerPlayer)) {
+            hold.held.setYRot(heldYaw);
+            hold.held.setYHeadRot(heldYaw);
+        }
     }
 
-    /** The head in the grabber's hand goes, from where it is on the tear's timeline. */
+    /**
+     * The head in the grabber's hand goes, from where it is on the tear's timeline; a mob, its spine out,
+     * dies of it then (a player's fate is decided at the snap: {@link EntityLimbs#pullOff}).
+     */
     private static void throwHead(Hold hold) {
         if (!hold.headInHand) return;
         hold.headInHand = false;
         Dismemberment.throwHead(hold.held, heldFrame(hold), GrabGeometry.headPull(hold.tearTicks), carried(hold));
+        if (!(hold.held instanceof ServerPlayer)) Dismemberment.decapitated(hold.held, hold.grabber);
     }
 
     private static Vec3 carried(Hold hold) {
@@ -237,7 +257,7 @@ public final class Grabs {
     }
 
     /** {@code watcher} starts seeing {@code target}: if they hold someone or are held, the watcher learns it (not the tear under way). */
-    static void onStartTracking(ServerPlayer watcher, ServerPlayer target) {
+    static void onStartTracking(ServerPlayer watcher, LivingEntity target) {
         for (Hold hold : HOLDS.values()) {
             if (hold.grabber == target || hold.held == target) ModNetwork.sendToPlayer(watcher, hold.state(false));
         }
@@ -261,11 +281,11 @@ public final class Grabs {
     }
 
     private static BodyFrame heldFrame(Hold hold) {
-        return new BodyFrame(hold.held.position(), GrabGeometry.heldYaw(hold.grabber.getYRot()), hold.held.getScale());
+        return new BodyFrame(hold.held.position(), GrabGeometry.heldYaw(hold.grabber.getYRot()), LimbBodies.frameScale(hold.held));
     }
 
-    private static boolean hasArm(ServerPlayer player) {
-        Set<Limb> missing = PlayerLimbs.missing(player);
+    private static boolean hasArm(LivingEntity player) {
+        Set<Limb> missing = EntityLimbs.missing(player);
         return !missing.contains(Limb.RIGHT_ARM) || !missing.contains(Limb.LEFT_ARM);
     }
 
@@ -276,12 +296,12 @@ public final class Grabs {
         return Math.sqrt(x * x + y * y + z * z);
     }
 
-    /** To both players and everyone in their worlds (a superset of those who see them, as {@link PlayerLimbs} does). */
+    /** To both players and everyone in their worlds (a superset of those who see them, as {@link EntityLimbs} does). */
     private static void broadcast(Hold hold, ModPayload payload) {
         Set<ServerPlayer> to = new HashSet<>(hold.grabber.serverLevel().players());
-        to.addAll(hold.held.serverLevel().players());
+        if (hold.held.level() instanceof ServerLevel level) to.addAll(level.players());
         to.add(hold.grabber);
-        to.add(hold.held);
+        if (hold.held instanceof ServerPlayer heldPlayer) to.add(heldPlayer);
         for (ServerPlayer player : to) ModNetwork.sendToPlayer(player, payload);
     }
 

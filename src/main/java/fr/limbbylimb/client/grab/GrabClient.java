@@ -3,11 +3,13 @@ package fr.limbbylimb.client.grab;
 import fr.limbbylimb.client.ClientConfig;
 import fr.limbbylimb.client.Hud;
 import fr.limbbylimb.client.KeyBindings;
+import fr.limbbylimb.client.gore.TearEffects;
 import fr.limbbylimb.client.limb.LimbPresence;
 import fr.limbbylimb.grab.GrabGeometry;
 import fr.limbbylimb.grab.GrabTuning;
 import fr.limbbylimb.limb.BodyFrame;
 import fr.limbbylimb.limb.Limb;
+import fr.limbbylimb.limb.LimbBodies;
 import fr.limbbylimb.network.GrabActionPayload;
 import fr.limbbylimb.network.GrabStatePayload;
 import fr.limbbylimb.network.ModNetwork;
@@ -20,6 +22,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -153,7 +156,7 @@ public final class GrabClient {
             current = new Hold(state.grabber(), state.held(), state.fresh(), received());
             if (held != null) {
                 current.phaseSeed = (held.getUUID().hashCode() & 0xFFFF) / 997.0F;
-                current.liftFromYaw = held instanceof Player player ? player.yBodyRot : held.getYRot();
+                current.liftFromYaw = held instanceof LivingEntity living ? living.yBodyRot : held.getYRot();
                 if (grabber instanceof Player grabbing && state.fresh()) {
                     current.liftFrom = held.position().subtract(GrabGeometry.heldFeet(grabbing.position(), grabbing.getYRot(), grabbing.getScale()));
                 }
@@ -161,7 +164,7 @@ public final class GrabClient {
             HOLDS.put(state.grabber(), current);
             if (state.fresh() && held != null) {
                 play(held, SoundEvents.PLAYER_ATTACK_KNOCKBACK, 0.9F, 0.7F);
-                play(held, SoundEvents.PLAYER_HURT, 0.6F, 1.2F);
+                play(held, cry(held), 0.6F, 1.2F);
             }
         }
         if (state.tearing() != null && state.fresh()) {
@@ -189,11 +192,11 @@ public final class GrabClient {
         Entity grabber = mc.level.getEntity(hold.grabberId);
         Entity held = mc.level.getEntity(hold.heldId);
         if (grabber instanceof Player grabbing) {
-            GrabScene last = GrabScene.compute(hold, grabbing, held instanceof Player player ? player : null, 1.0F);
+            GrabScene last = GrabScene.compute(hold, grabbing, held instanceof LivingEntity living ? living : null, 1.0F);
             for (Limb arm : new Limb[] {Limb.RIGHT_ARM, Limb.LEFT_ARM}) hold.releasedHands[arm.ordinal()] = last.handModel[arm.ordinal()];
             hold.releasedYaw = last.heldFrame().bodyYaw();
-            if (held instanceof Player player) {
-                player.yBodyRot = player.yBodyRotO = hold.releasedYaw;
+            if (held instanceof LivingEntity living) {
+                living.yBodyRot = living.yBodyRotO = hold.releasedYaw;
             }
         }
         hold.tearing = null;
@@ -210,7 +213,7 @@ public final class GrabClient {
             if (holding(player) != null) {
                 ModNetwork.sendToServer(GrabActionPayload.release());
             } else if (heldBy(player) == null) {
-                Player target = target(mc, player);
+                LivingEntity target = target(mc, player);
                 if (target != null) ModNetwork.sendToServer(GrabActionPayload.grab(target.getId()));
                 else Hud.actionBar(player, Component.translatable("message.limbbylimb.grab.nobody"));
             }
@@ -225,7 +228,7 @@ public final class GrabClient {
 
     private static void openWheel(Minecraft minecraft, LocalPlayer player, Hold hold) {
         Entity held = minecraft.level.getEntity(hold.heldId);
-        if (!(held instanceof Player victim)) return;
+        if (!(held instanceof LivingEntity victim)) return;
         if (hold.tearing != null) return;
         boolean anyPart = false;
         for (Limb limb : Limb.values()) anyPart |= LimbPresence.isPresent(victim, limb);
@@ -261,7 +264,7 @@ public final class GrabClient {
             hold.swing(grabbing);
             // The bodies turn with the grabber's facing (as on the server): wounds and blood are placed from them.
             grabbing.yBodyRot = grabbing.getYRot();
-            if (mc.level.getEntity(hold.heldId) instanceof Player held) held.yBodyRot = GrabGeometry.heldYaw(grabbing.getYRot());
+            if (mc.level.getEntity(hold.heldId) instanceof LivingEntity held) held.yBodyRot = GrabGeometry.heldYaw(grabbing.getYRot());
             if (hold.tearing != null) {
                 boolean head = hold.tearing.isHead();
                 int afterSnap = head ? GrabTuning.HEAD_TOTAL_TICKS - GrabTuning.HEAD_SNAP_TICK : GrabTuning.TEAR_FOLLOW_TICKS + GrabTuning.TEAR_RETURN_TICKS;
@@ -280,7 +283,7 @@ public final class GrabClient {
     private static void strain(Minecraft mc, Hold hold) {
         Entity held = mc.level.getEntity(hold.heldId);
         if (held == null) return;
-        play(held, SoundEvents.PLAYER_HURT, 0.8F, 1.35F);
+        play(held, cry(held), 0.8F, 1.35F);
         play(held, ClientConfig.gore() ? SoundEvents.HONEY_BLOCK_SLIDE : SoundEvents.WOOL_HIT, 1.0F, 0.6F);
     }
 
@@ -331,12 +334,12 @@ public final class GrabClient {
         Hold hold = HOLDS.get(player.getId());
         if (hold == null || Minecraft.getInstance().level == null) return null;
         Entity held = Minecraft.getInstance().level.getEntity(hold.heldId);
-        return GrabScene.compute(hold, player, held instanceof Player victim ? victim : null, partialTick);
+        return GrabScene.compute(hold, player, held instanceof LivingEntity victim ? victim : null, partialTick);
     }
 
-    /** The scene {@code player} takes part in this frame as the one held (also while let go), or null. */
+    /** The scene {@code player} (or mob) takes part in this frame as the one held (also while let go), or null. */
     @Nullable
-    public static GrabScene asHeld(Player player, float partialTick) {
+    public static GrabScene asHeld(LivingEntity player, float partialTick) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return null;
         for (Hold hold : HOLDS.values()) {
@@ -372,21 +375,22 @@ public final class GrabClient {
     }
 
     /**
-     * Whom the grab key would take: the player under the crosshair, or else the nearest one in front,
-     * within reach ({@link GrabTuning#REACH}, the server checks it again).
+     * Whom the grab key would take: the player (or mob that can lose its limbs) under the crosshair, or
+     * else the nearest one in front, within reach ({@link GrabTuning#REACH}, the server checks it again).
      */
     @Nullable
-    static Player target(Minecraft mc, LocalPlayer player) {
+    static LivingEntity target(Minecraft mc, LocalPlayer player) {
         Vec3 eye = player.getEyePosition();
         double reach = GrabTuning.REACH * player.getScale();
-        if (mc.crosshairPickEntity instanceof Player picked && picked != player && distanceToBox(eye, picked.getBoundingBox()) <= reach) {
+        if (mc.crosshairPickEntity instanceof LivingEntity picked && picked != player && LimbBodies.canBeGrabbed(picked)
+                && distanceToBox(eye, picked.getBoundingBox()) <= reach) {
             return picked;
         }
         Vec3 look = player.getViewVector(1.0F);
-        Player best = null;
+        LivingEntity best = null;
         double bestDistance = Double.MAX_VALUE;
-        for (Player other : mc.level.players()) {
-            if (other == player || other.isSpectator() || !other.isAlive()) continue;
+        for (LivingEntity other : mc.level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(reach + 1.0))) {
+            if (other == player || other.isSpectator() || !other.isAlive() || !LimbBodies.canBeGrabbed(other)) continue;
             double distance = distanceToBox(eye, other.getBoundingBox());
             Vec3 towards = other.getBoundingBox().getCenter().subtract(eye).normalize();
             if (distance <= reach && towards.dot(look) > 0.8 && distance < bestDistance) {
@@ -402,6 +406,11 @@ public final class GrabClient {
         double y = Math.max(Math.max(box.minY - point.y, 0.0), point.y - box.maxY);
         double z = Math.max(Math.max(box.minZ - point.z, 0.0), point.z - box.maxZ);
         return Math.sqrt(x * x + y * y + z * z);
+    }
+
+    /** A held body's own cry (a player's for a player). */
+    private static SoundEvent cry(Entity held) {
+        return held instanceof LivingEntity living ? TearEffects.cry(living) : SoundEvents.PLAYER_HURT;
     }
 
     private static void play(Entity at, SoundEvent sound, float volume, float pitch) {

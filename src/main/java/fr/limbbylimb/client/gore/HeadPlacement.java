@@ -32,8 +32,9 @@ public record HeadPlacement(Vec3 center, Quaternionfc rotation, float scale) {
 
     /** A thrown head, where its entity is drawn at {@code partialTick}. */
     public static HeadPlacement of(SeveredLimb head, float partialTick) {
-        Vec3 at = head.getPosition(partialTick).add(head.drawnOffset(partialTick)).add(0.0, SeveredLimb.halfThickness(Limb.HEAD) - head.sink(partialTick), 0.0);
-        return new HeadPlacement(at, head.orientation(partialTick, new Quaternionf()), 1.0F);
+        float scale = head.scale();
+        Vec3 at = head.getPosition(partialTick).add(head.drawnOffset(partialTick)).add(0.0, SeveredLimb.halfThickness(Limb.HEAD) * scale - head.sink(partialTick), 0.0);
+        return new HeadPlacement(at, head.orientation(partialTick, new Quaternionf()), scale);
     }
 
     /**

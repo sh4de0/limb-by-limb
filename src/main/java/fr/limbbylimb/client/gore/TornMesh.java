@@ -1,6 +1,5 @@
 package fr.limbbylimb.client.gore;
 
-import fr.limbbylimb.client.gore.GoreFaces.SkinBox;
 import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.limb.SeveredLimb;
 import net.minecraft.core.Direction;
@@ -20,12 +19,13 @@ import java.util.Map;
  * from the pivot), as quads ready to draw: what stays on the body ({@link Part#STUMP}: the top of the
  * limb down to {@link Limb#tearY}) or the limb thrown off ({@link Part#SEVERED}: from there to the hand
  * or foot). For the head, in its own space (the neck at 0, the head above): the neck left on top of the
- * torso, and the head with the neck under it. Drawn by {@code mc26.Stumps} and {@code mc26.HeadRenderer}
- * or {@code mc26.SeveredLimbRenderer}; built once per limb, arm width, variant and gore setting, then cached.
+ * torso, and the head with the neck under it. Cut out of the body's own boxes ({@link BodyShape}: a
+ * player's, or a mob's). Drawn by {@code mc26.Stumps} and {@code mc26.HeadRenderer} or
+ * {@code mc26.SeveredLimbRenderer}; built once per limb, body shape, variant and gore setting, then cached.
  *
  * <p>Nothing is cut flat. The limb is split into columns half a pixel across; each ends at its own
- * length, so the tear is a ragged, stepped surface. The outer ring is the skin, wrapped in the player's
- * own skin texture, torn along a wavy edge with a few flaps hanging past it and a raw band along it;
+ * length, so the tear is a ragged, stepped surface. The outer ring is the skin, wrapped in the body's
+ * own texture, torn along a wavy edge with a few flaps hanging past it and a raw band along it;
  * inside, the flesh bulges past the skin, in bundles; the bone sticks out further, its end showing the
  * marrow, a splinter beside it; strands of sinew hang out, lumps of flesh cling to the edge. The outer
  * layer (sleeve or trouser leg) is a thin shell torn elsewhere than the skin, so the cloth looks ripped.
@@ -36,13 +36,14 @@ import java.util.Map;
  * short ragged collar with the hole the spine left at its back (sunk to just above the torso, so that the
  * outer layer's top never hides it); under a torn-off head, a longer piece, the windpipe sticking out at
  * its front and a socket at its back where the spine comes out ({@code SpineMesh}, drawn on its own). The
- * head itself is the vanilla head's box and its hat layer, in the player's skin.
+ * head itself is the vanilla head's box and its hat layer, in the player's skin, or a mob's whole head.
+ * A narrow neck (an armour stand's) has no hole for a spine.
  */
 public final class TornMesh {
 
     public enum Part { STUMP, SEVERED }
 
-    /** Which texture a quad is drawn with: the player's skin (its limb, or its outer layer) or the gore texture. */
+    /** Which texture a quad is drawn with: the body's (its limb, or its outer layer) or the gore texture. */
     public enum Layer { SKIN, SLEEVE, GORE }
 
     /**
@@ -51,9 +52,10 @@ public final class TornMesh {
      */
     public record Quad(float[][] corners, Vector3fc normal, int color) {}
 
-    private record Key(Limb limb, boolean slim, int seed, Part part, boolean gore) {}
+    private record Key(Limb limb, BodyShape shape, int seed, Part part, boolean gore) {}
 
-    /** Where the spine runs through the neck (model pixels): the columns it leaves a hole in. */
+    /** Where the spine runs through the neck (model pixels): the columns it leaves a hole in, if the neck is this wide. */
+    private static final float SPINE_HOLE_NECK = 3.0F;
     private static final float SPINE_HOLE_MIN_X = -1.0F;
     private static final float SPINE_HOLE_MAX_X = 1.0F;
     private static final float SPINE_HOLE_MIN_Z = -0.5F;
@@ -83,9 +85,9 @@ public final class TornMesh {
      * @param seed the variant: the same for every client (from the player's UUID), so that everyone sees
      *             the same tear
      */
-    public static TornMesh of(Limb limb, boolean slim, int seed, Part part, boolean gore) {
+    public static TornMesh of(Limb limb, BodyShape shape, int seed, Part part, boolean gore) {
         if (CACHE.size() > MAX_CACHED) CACHE.clear();
-        return CACHE.computeIfAbsent(new Key(limb, slim, seed, part, gore), key -> new Builder(key).build());
+        return CACHE.computeIfAbsent(new Key(limb, shape, seed, part, gore), key -> new Builder(key).build());
     }
 
     /**
@@ -94,12 +96,12 @@ public final class TornMesh {
      * splitting red around its middle as it stretches past {@link GoreTuning#NECK_SPLIT_LIFT}. Built each
      * frame (it changes with the pull).
      */
-    public static TornMesh stretchedNeck(Vector3fc offset, boolean gore) {
+    public static TornMesh stretchedNeck(Vector3fc offset, boolean gore, BodyShape shape) {
         TornMesh mesh = new TornMesh(new Vector3f());
         float lift = -offset.y();
         if (lift <= 1.0E-3F) return mesh;
-        float half = GoreTuning.NECK_WIDTH / 2.0F;
-        SkinBox chin = new SkinBox(-4.0F, -8.0F, -4.0F, 4.0F, 0.0F, 4.0F, 0, 0, 8.0F, 8.0F, 8.0F);
+        float half = shape.neckWidth() / 2.0F;
+        SkinMap chin = shape.head();
         float split = gore ? Math.min(0.4F, (lift - GoreTuning.NECK_SPLIT_LIFT) / lift) : 0.0F;
         for (Direction direction : new Direction[] {Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST}) {
             if (split <= 0) {
@@ -116,7 +118,7 @@ public final class TornMesh {
     }
 
     /** One side of the stretched neck, from {@code from} to {@code to} of the way up, sheared along with the head. */
-    private static void stretchedSide(TornMesh mesh, Direction direction, float half, float from, float to, Vector3fc offset, SkinBox chin,
+    private static void stretchedSide(TornMesh mesh, Direction direction, float half, float from, float to, Vector3fc offset, SkinMap chin,
                                       Layer layer, GoreMaterial material) {
         float[][] corners = GoreFaces.corners(direction, -half, half, offset.y() * to, offset.y() * from, -half, half);
         if (material != null) GoreFaces.goreUv(corners, direction, material, RandomSource.create(direction.ordinal()));
@@ -156,10 +158,6 @@ public final class TornMesh {
 
     private static final class Builder {
 
-        private static final float Z0 = -2.0F;
-        private static final float Z1 = 2.0F;
-        private static final int COLUMNS_Z = 8;
-
         private final Limb limb;
         private final Part part;
         private final boolean gore;
@@ -169,81 +167,91 @@ public final class TornMesh {
         private final RandomSource random;
         private final float x0;
         private final float x1;
+        private final float z0;
+        private final float z1;
         private final float top;
         private final float bottom;
         /** Nominal length of the piece, from its kept end to the tear. */
         private final float length;
-        private final SkinBox skin;
-        private final SkinBox sleeve;
+        private final SkinMap skin;
+        /** The outer layer, if the body has one on this limb. */
+        private final SkinMap sleeve;
         /** The side against the torso, never seen (stumps of arms only). */
         private final Side hidden;
         private final int columnsX;
+        private final int columnsZ;
+        /** Whether the neck is wide enough to have held a spine. */
+        private final boolean spineHole;
+        /** Where the limb gives way. */
+        private final float tearY;
         /** Each column's length, from the kept end. */
         private final float[][] columns;
         private final TornMesh mesh;
+        /** A mob's whole head, if the body is a mob's (else the head is cut from {@link #skin} and {@link #sleeve}). */
+        private final List<Quad> headModel;
 
         Builder(Key key) {
+            headModel = key.shape().headModel();
             limb = key.limb();
             part = key.part();
             gore = key.gore();
             random = RandomSource.create(key.seed() * 31L + limb.ordinal() * 2L + part.ordinal());
             head = limb.isHead();
             downward = (part == Part.STUMP) != head;
-            float width = head ? GoreTuning.NECK_WIDTH : limb.isArm() && key.slim() ? 3.0F : 4.0F;
-            x0 = head ? -width / 2.0F : limb.isArm() ? (limb.isRight() ? 1.0F - width : -1.0F) : -2.0F;
-            x1 = x0 + width;
+            BodyShape shape = key.shape();
+            float width;
             if (head) {
+                width = shape.neckWidth();
+                x0 = -width / 2.0F;
+                z0 = -width / 2.0F;
+                z1 = width / 2.0F;
                 // The torso's collar stands up from the torso's top; the head's neck hangs from inside the head.
                 top = -GoreTuning.NECK_INSIDE;
                 bottom = 0.0F;
+                tearY = limb.tearY();
                 length = part == Part.STUMP ? GoreTuning.NECK_STUMP : GoreTuning.NECK_INSIDE + limb.tearY();
-                skin = new SkinBox(-4.0F, -8.0F, -4.0F, 4.0F, 0.0F, 4.0F, 0, 0, 8.0F, 8.0F, 8.0F);
-                sleeve = new SkinBox(-4.5F, -8.5F, -4.5F, 4.5F, 0.5F, 4.5F, 32, 0, 8.0F, 8.0F, 8.0F);
+                skin = shape.head();
+                sleeve = shape.hat();
             } else {
-                top = limb.topY();
-                bottom = top + 12.0F;
-                length = part == Part.STUMP ? limb.tearY() - top : bottom - limb.tearY();
-                int[] skinUv = skinOrigin(limb, false);
-                int[] sleeveUv = skinOrigin(limb, true);
-                skin = new SkinBox(x0, top, Z0, x1, bottom, Z1, skinUv[0], skinUv[1], width, 12.0F, 4.0F);
-                sleeve = new SkinBox(x0 - SHELL, top - SHELL, Z0 - SHELL, x1 + SHELL, bottom + SHELL, Z1 + SHELL,
-                        sleeveUv[0], sleeveUv[1], width, 12.0F, 4.0F);
+                BodyShape.LimbBox box = shape.limb(limb);
+                x0 = box.x0();
+                width = box.x1() - box.x0();
+                z0 = box.z0();
+                z1 = box.z1();
+                top = box.top();
+                bottom = box.bottom();
+                tearY = box.tearY(limb);
+                length = part == Part.STUMP ? tearY - top : bottom - tearY;
+                skin = box.skin();
+                sleeve = box.outer();
             }
+            x1 = x0 + width;
+            spineHole = head && width >= SPINE_HOLE_NECK;
             hidden = part == Part.STUMP && limb.isArm() ? (limb.isRight() ? Side.X_MAX : Side.X_MIN) : null;
-            columnsX = Math.round(width / CELL);
-            columns = new float[columnsX][COLUMNS_Z];
+            columnsX = Math.max(1, Math.round(width / CELL));
+            columnsZ = Math.max(1, Math.round((z1 - z0) / CELL));
+            columns = new float[columnsX][columnsZ];
             Vector3f center;
             if (head) center = part == Part.SEVERED ? new Vector3f(SeveredLimb.HEAD_CENTER) : new Vector3f(0.0F, -length / 2.0F, 0.0F);
-            else center = new Vector3f((x0 + x1) / 2.0F, part == Part.STUMP ? (top + limb.tearY()) / 2.0F : (limb.tearY() + bottom) / 2.0F, 0.0F);
+            else center = new Vector3f((x0 + x1) / 2.0F, part == Part.STUMP ? (top + tearY) / 2.0F : (tearY + bottom) / 2.0F, (z0 + z1) / 2.0F);
             mesh = new TornMesh(center);
-        }
-
-        /** Where the limb's box (or its outer layer's) starts in the 64 by 64 skin. */
-        private static int[] skinOrigin(Limb limb, boolean outer) {
-            return switch (limb) {
-                case RIGHT_ARM -> outer ? new int[] {40, 32} : new int[] {40, 16};
-                case LEFT_ARM -> outer ? new int[] {48, 48} : new int[] {32, 48};
-                case RIGHT_LEG -> outer ? new int[] {0, 32} : new int[] {0, 16};
-                case LEFT_LEG -> outer ? new int[] {0, 48} : new int[] {16, 48};
-                case HEAD -> throw new IllegalArgumentException("the head is not a limb's box");
-            };
         }
 
         TornMesh build() {
             shapeColumns();
-            for (int i = 0; i < columnsX; i++) for (int k = 0; k < COLUMNS_Z; k++) column(i, k);
+            for (int i = 0; i < columnsX; i++) for (int k = 0; k < columnsZ; k++) column(i, k);
             if (head) {
                 // The neck's kept end is inside the head, or on the torso's top: never seen.
                 if (part == Part.SEVERED) headCube();
             } else {
                 // The kept end: the top of the shoulder, or the underside of the hand or foot (a leg stump's is under the body).
-                if (part == Part.SEVERED || limb.isArm()) face(Side.BASE, x0, x1, 0, 0, Z0, Z1, Look.SKIN, null, null, 1.0F);
-                sleeve();
+                if (part == Part.SEVERED || limb.isArm()) face(Side.BASE, x0, x1, 0, 0, z0, z1, Look.SKIN, null, null, 1.0F);
+                if (sleeve != null) sleeve();
             }
             if (gore) {
                 float boneEnd = head ? windpipe() : bone();
                 // Sinews hang: none stand up out of the collar on the torso.
-                if (!head || part == Part.SEVERED) sinews();
+                if ((!head || part == Part.SEVERED) && hasInside()) sinews();
                 chunks(boneEnd);
             }
             return mesh;
@@ -275,22 +283,22 @@ public final class TornMesh {
             // The neck's flesh stays about level with its skin: a collar, not a bulge.
             float past = head ? -CELL : CELL;
             for (int i = 1; i < columnsX - 1; i++) {
-                for (int k = 1; k < COLUMNS_Z - 1; k++) columns[i][k] = length + past + snap(random.nextFloat() * bulge);
+                for (int k = 1; k < columnsZ - 1; k++) columns[i][k] = length + past + snap(random.nextFloat() * bulge);
             }
-            if (gore) {
+            if (gore && hasInside()) {
                 for (int b = 0; b < GoreTuning.MUSCLE_BUNDLES; b++) {
                     int ci = 1 + random.nextInt(columnsX - 2);
-                    int ck = 1 + random.nextInt(COLUMNS_Z - 2);
+                    int ck = 1 + random.nextInt(columnsZ - 2);
                     float extra = snap(GoreTuning.BUNDLE_EXTRA * (0.5F + random.nextFloat()));
                     for (int i = ci; i <= Math.min(ci + 1, columnsX - 2); i++) {
-                        for (int k = ck; k <= Math.min(ck + 1, COLUMNS_Z - 2); k++) columns[i][k] += extra;
+                        for (int k = ck; k <= Math.min(ck + 1, columnsZ - 2); k++) columns[i][k] += extra;
                     }
                 }
             }
-            if (!head) return;
+            if (!spineHole) return;
             // The spine's way: the collar's hole, sunk to just above the torso; the neck's socket the spine comes out of.
             for (int i = 0; i < columnsX; i++) {
-                for (int k = 0; k < COLUMNS_Z; k++) {
+                for (int k = 0; k < columnsZ; k++) {
                     if (!isSpineHole(i, k)) continue;
                     columns[i][k] = part == Part.STUMP ? GoreTuning.NECK_HOLE_FLOOR : length - GoreTuning.NECK_SOCKET;
                 }
@@ -299,9 +307,9 @@ public final class TornMesh {
 
         /** Whether column {@code i}, {@code k} is where the spine ran (the head's neck only). */
         private boolean isSpineHole(int i, int k) {
-            if (!head) return false;
+            if (!spineHole) return false;
             float cx = x0 + (i + 0.5F) * CELL;
-            float cz = Z0 + (k + 0.5F) * CELL;
+            float cz = z0 + (k + 0.5F) * CELL;
             return cx > SPINE_HOLE_MIN_X && cx < SPINE_HOLE_MAX_X && cz > SPINE_HOLE_MIN_Z && cz < SPINE_HOLE_MAX_Z;
         }
 
@@ -309,19 +317,24 @@ public final class TornMesh {
         private List<int[]> ringOrder() {
             List<int[]> ring = new ArrayList<>();
             for (int i = 0; i < columnsX; i++) ring.add(new int[] {i, 0});
-            for (int k = 1; k < COLUMNS_Z; k++) ring.add(new int[] {columnsX - 1, k});
-            for (int i = columnsX - 2; i >= 0; i--) ring.add(new int[] {i, COLUMNS_Z - 1});
-            for (int k = COLUMNS_Z - 2; k >= 1; k--) ring.add(new int[] {0, k});
+            for (int k = 1; k < columnsZ; k++) ring.add(new int[] {columnsX - 1, k});
+            for (int i = columnsX - 2; i >= 0; i--) ring.add(new int[] {i, columnsZ - 1});
+            for (int k = columnsZ - 2; k >= 1; k--) ring.add(new int[] {0, k});
             return ring;
         }
 
+        /** Whether there are columns inside the ring (a limb at least a pixel and a half across each way). */
+        private boolean hasInside() {
+            return columnsX > 2 && columnsZ > 2;
+        }
+
         private boolean isRing(int i, int k) {
-            return i == 0 || k == 0 || i == columnsX - 1 || k == COLUMNS_Z - 1;
+            return i == 0 || k == 0 || i == columnsX - 1 || k == columnsZ - 1;
         }
 
         private void column(int i, int k) {
             float xa = x0 + i * CELL;
-            float za = Z0 + k * CELL;
+            float za = z0 + k * CELL;
             float xb = xa + CELL;
             float zb = za + CELL;
             float end = columns[i][k];
@@ -330,7 +343,7 @@ public final class TornMesh {
             side(Side.X_MIN, i == 0 ? -1 : columns[i - 1][k], xa, xb, za, zb, end, inside);
             side(Side.X_MAX, i == columnsX - 1 ? -1 : columns[i + 1][k], xa, xb, za, zb, end, inside);
             side(Side.Z_MIN, k == 0 ? -1 : columns[i][k - 1], xa, xb, za, zb, end, inside);
-            side(Side.Z_MAX, k == COLUMNS_Z - 1 ? -1 : columns[i][k + 1], xa, xb, za, zb, end, inside);
+            side(Side.Z_MAX, k == columnsZ - 1 ? -1 : columns[i][k + 1], xa, xb, za, zb, end, inside);
         }
 
         /**
@@ -357,12 +370,12 @@ public final class TornMesh {
 
         private void sleeve() {
             float[] alongX = cuts(x0, x1, 0);
-            float[] alongZ = cuts(Z0, Z1, SHELL);
+            float[] alongZ = cuts(z0, z1, SHELL);
             shellSide(Side.X_MIN, alongZ, x0 - SHELL, x0, true);
             shellSide(Side.X_MAX, alongZ, x1, x1 + SHELL, true);
-            shellSide(Side.Z_MIN, alongX, Z0 - SHELL, Z0, false);
-            shellSide(Side.Z_MAX, alongX, Z1, Z1 + SHELL, false);
-            face(Side.BASE, x0 - SHELL, x1 + SHELL, -SHELL, -SHELL, Z0 - SHELL, Z1 + SHELL, Look.SLEEVE, null, null, 1.0F);
+            shellSide(Side.Z_MIN, alongX, z0 - SHELL, z0, false);
+            shellSide(Side.Z_MAX, alongX, z1, z1 + SHELL, false);
+            face(Side.BASE, x0 - SHELL, x1 + SHELL, -SHELL, -SHELL, z0 - SHELL, z1 + SHELL, Look.SLEEVE, null, null, 1.0F);
         }
 
         /** Cuts {@code from}-{@code to} every half pixel, the two end pieces reaching {@code overhang} further (the shell's corners). */
@@ -416,13 +429,13 @@ public final class TornMesh {
         /** The skin's edge under the shell at {@code along} on {@code side}. */
         private float skinEndAt(Side side, float along) {
             boolean alongZ = side == Side.X_MIN || side == Side.X_MAX;
-            int count = alongZ ? COLUMNS_Z : columnsX;
-            int index = Mth.clamp((int) Math.floor((along - (alongZ ? Z0 : x0)) / CELL), 0, count - 1);
+            int count = alongZ ? columnsZ : columnsX;
+            int index = Mth.clamp((int) Math.floor((along - (alongZ ? z0 : x0)) / CELL), 0, count - 1);
             return switch (side) {
                 case X_MIN -> columns[0][index];
                 case X_MAX -> columns[columnsX - 1][index];
                 case Z_MIN -> columns[index][0];
-                default -> columns[index][COLUMNS_Z - 1];
+                default -> columns[index][columnsZ - 1];
             };
         }
 
@@ -430,18 +443,19 @@ public final class TornMesh {
 
         /** The bone, a little off the middle, sticking out past the flesh (or level with its longest bundle), a splinter beside it; returns where it ends. */
         private float bone() {
-            float side = limb.isArm() ? GoreTuning.BONE_SIDE_ARM : GoreTuning.BONE_SIDE_LEG;
+            // Never thicker than half a thin limb (an enderman's).
+            float side = Math.min(limb.isArm() ? GoreTuning.BONE_SIDE_ARM : GoreTuning.BONE_SIDE_LEG, Math.min(x1 - x0, z1 - z0) / 2.0F);
             // A quarter off the half-pixel grid, so that none of its faces lies in a column's.
             float xa = snap((x0 + x1 - side) / 2 + (random.nextInt(3) - 1) * CELL) + CELL / 2;
-            float za = snap((Z0 + Z1 - side) / 2 + (random.nextInt(3) - 1) * CELL) + CELL / 2;
+            float za = snap((z0 + z1 - side) / 2 + (random.nextInt(3) - 1) * CELL) + CELL / 2;
             float xb = xa + side;
             float zb = za + side;
             float around = Float.MAX_VALUE;
             float under = 0.0F;
             for (int i = 0; i < columnsX; i++) {
-                for (int k = 0; k < COLUMNS_Z; k++) {
+                for (int k = 0; k < columnsZ; k++) {
                     float cx = x0 + (i + 0.5F) * CELL;
-                    float cz = Z0 + (k + 0.5F) * CELL;
+                    float cz = z0 + (k + 0.5F) * CELL;
                     if (cx > xa - CELL && cx < xb + CELL && cz > za - CELL && cz < zb + CELL) {
                         around = Math.min(around, columns[i][k]);
                         under = Math.max(under, columns[i][k]);
@@ -458,13 +472,17 @@ public final class TornMesh {
             return end;
         }
 
-        /** The head: the vanilla head's box and its hat layer, every face in the player's skin. */
+        /** The head: a mob's model of it, or the vanilla head's box and its hat layer, every face in the player's skin. */
         private void headCube() {
+            if (headModel != null) {
+                mesh.quads.get(Layer.SKIN).addAll(headModel);
+                return;
+            }
             cube(skin, Layer.SKIN);
-            cube(sleeve, Layer.SLEEVE);
+            if (sleeve != null) cube(sleeve, Layer.SLEEVE);
         }
 
-        private void cube(SkinBox box, Layer layer) {
+        private void cube(SkinMap box, Layer layer) {
             for (Direction direction : Direction.values()) {
                 float[][] corners = GoreFaces.corners(direction, box.minX(), box.maxX(), box.minY(), box.maxY(), box.minZ(), box.maxZ());
                 GoreFaces.skinUv(corners, box, direction, Float.NaN);
@@ -477,7 +495,7 @@ public final class TornMesh {
         private float windpipe() {
             // A quarter off the half-pixel grid on every side, like the bone: no face in a column's plane.
             float xa = -0.75F;
-            float za = Z0 + CELL * 0.5F;
+            float za = z0 + CELL * 0.5F;
             float around = Float.MAX_VALUE;
             for (int i = 0; i < columnsX; i++) {
                 float cx = x0 + (i + 0.5F) * CELL;
@@ -496,9 +514,9 @@ public final class TornMesh {
         private void sinews() {
             for (int s = 0; s < GoreTuning.SINEWS; s++) {
                 int i = 1 + random.nextInt(columnsX - 2);
-                int k = 1 + random.nextInt(COLUMNS_Z - 2);
+                int k = 1 + random.nextInt(columnsZ - 2);
                 float xa = x0 + i * CELL + 0.0625F;
-                float za = Z0 + k * CELL + 0.0625F;
+                float za = z0 + k * CELL + 0.0625F;
                 float end = columns[i][k] + between(GoreTuning.SINEW_OUT_MIN, GoreTuning.SINEW_OUT_MAX);
                 box(xa, xa + 0.375F, columns[i][k] - CELL, end, za, za + 0.375F, GoreMaterial.SINEW, GoreMaterial.SINEW, 0.8F);
                 box(xa + 0.0625F, xa + 0.25F, end - 0.25F, end + between(0.5F, 1.0F), za + 0.125F, za + 0.3125F,
@@ -512,11 +530,11 @@ public final class TornMesh {
             for (int c = 0; c < GoreTuning.CHUNKS; c++) {
                 int[] cell = ring.get(random.nextInt(ring.size()));
                 boolean xEdge = cell[0] == 0 || cell[0] == columnsX - 1;
-                boolean zEdge = cell[1] == 0 || cell[1] == COLUMNS_Z - 1;
+                boolean zEdge = cell[1] == 0 || cell[1] == columnsZ - 1;
                 if (hidden != null && xEdge && (hidden == Side.X_MAX) == (cell[0] == columnsX - 1)) continue;
                 float size = between(GoreTuning.CHUNK_MIN, GoreTuning.CHUNK_MAX);
                 float cx = x0 + (cell[0] + 0.5F) * CELL;
-                float cz = Z0 + (cell[1] + 0.5F) * CELL;
+                float cz = z0 + (cell[1] + 0.5F) * CELL;
                 float out = size * 0.35F;
                 if (xEdge) cx += Math.signum(cx - (x0 + x1) / 2) * out;
                 if (zEdge) cz += Math.signum(cz) * out;

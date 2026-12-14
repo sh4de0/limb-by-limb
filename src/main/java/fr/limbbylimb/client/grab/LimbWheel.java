@@ -4,6 +4,7 @@ import fr.limbbylimb.LimbByLimb;
 import fr.limbbylimb.client.limb.LimbPresence;
 import fr.limbbylimb.limb.Limb;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.Nullable;
 
@@ -41,12 +42,12 @@ public final class LimbWheel {
     /** A quick click of the use button (let go within this) leaves the wheel open, to choose with a click. */
     private static final long QUICK_CLICK_MILLIS = 300;
 
-    private final Player held;
+    private final LivingEntity held;
     private final long openedAt = System.currentTimeMillis();
     @Nullable
     private Limb forced;
 
-    public LimbWheel(Player held) {
+    public LimbWheel(LivingEntity held) {
         this.held = held;
     }
 

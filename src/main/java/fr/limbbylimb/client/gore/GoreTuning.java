@@ -76,6 +76,10 @@ public final class GoreTuning {
     public static final double BURST_CONE = 0.9;
     /** Bits of flesh in the burst, which stay where they land. */
     public static final int BURST_BITS = 5;
+    /** A bone or a stick that breaks instead: shards out of the break, their speed along its way, and their spread. */
+    public static final int SHARDS = 14;
+    public static final double SHARD_SPEED = 0.12;
+    public static final double SHARD_SPREAD = 0.18;
     /** The body's jolt: lean away from the wound, then sway back (degrees, a damped swing). */
     public static final float JOLT_ROLL_DEGREES = 16.0F;
     public static final float JOLT_PITCH_DEGREES = 7.0F;

@@ -5,7 +5,9 @@ import fr.limbbylimb.client.grab.GrabClient;
 import fr.limbbylimb.client.grab.GrabScene;
 import fr.limbbylimb.client.grab.HeldFrame;
 import fr.limbbylimb.limb.BodyFrame;
+import fr.limbbylimb.limb.BodyKind;
 import fr.limbbylimb.limb.Limb;
+import fr.limbbylimb.limb.LimbBodies;
 import fr.limbbylimb.limb.LimbTuning;
 import fr.limbbylimb.limb.SeveredLimb;
 import net.minecraft.client.Minecraft;
@@ -15,7 +17,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
@@ -51,6 +53,8 @@ public final class Decapitations {
     /** One head, held or thrown. */
     private static final class Severed {
         final UUID owner;
+        /** What the body it came off is made of: flesh bleeds from the spine's end, bone does not. */
+        final BodyKind kind;
         /** The body it came off, where its spine lies at first when it is thrown off at once (null when held). */
         @Nullable
         final BodyFrame body;
@@ -67,8 +71,9 @@ public final class Decapitations {
         int age;
         int popped;
 
-        Severed(UUID owner, @Nullable BodyFrame body, boolean held) {
+        Severed(UUID owner, BodyKind kind, @Nullable BodyFrame body, boolean held) {
             this.owner = owner;
+            this.kind = kind;
             this.body = body;
             this.held = held;
         }
@@ -78,7 +83,7 @@ public final class Decapitations {
      * One head as a frame draws it: its placement, its spine's nodes and each vertebra's turn (world),
      * and for the automatic test, where the grabber's hand grips it and is aimed (null once thrown).
      */
-    public record DrawnHead(UUID owner, float time, HeadPlacement placement, Vec3[] nodes, Quaternionf[] turns,
+    public record DrawnHead(UUID owner, BodyKind kind, float time, HeadPlacement placement, Vec3[] nodes, Quaternionf[] turns,
                             @Nullable Vec3 grip, @Nullable Vec3 handTarget) {}
 
     private static final Map<UUID, Severed> HEADS = new HashMap<>();
@@ -88,14 +93,24 @@ public final class Decapitations {
 
     private Decapitations() {}
 
-    /** The server tore {@code lost} off {@code player}: if the head is among them, it is followed from now on. */
+    /**
+     * The server tore {@code lost} off {@code player} (or a mob): if the head is among them, it is followed
+     * from now on, but a body without a spine's (an armour stand's: its head is a severed limb like any).
+     */
     public static void onTorn(UUID player, Set<Limb> lost) {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null || !lost.contains(Limb.HEAD)) return;
-        Player owner = level.getPlayerByUUID(player);
+        LivingEntity owner = owner(level, player);
+        BodyKind kind = owner == null ? BodyKind.FLESH : TearEffects.kindOf(owner);
+        if (!kind.isAlive()) return;
         boolean held = owner != null && GrabClient.isTearingHead(owner);
-        BodyFrame body = owner == null || held ? null : new BodyFrame(owner.position(), owner.yBodyRot, owner.getScale());
-        HEADS.put(player, new Severed(player, body, held));
+        BodyFrame body = owner == null || held ? null : new BodyFrame(owner.position(), owner.yBodyRot, LimbBodies.frameScale(owner));
+        HEADS.put(player, new Severed(player, kind, body, held));
+    }
+
+    @Nullable
+    private static LivingEntity owner(ClientLevel level, UUID owner) {
+        return level.getEntity(owner) instanceof LivingEntity living ? living : null;
     }
 
     public static void tick(Minecraft mc) {
@@ -107,8 +122,8 @@ public final class Decapitations {
         ticks++;
         for (Entity entity : level.entitiesForRendering()) {
             // A head thrown before this client saw it torn off (joining, or coming closer): followed too.
-            if (entity instanceof SeveredLimb severed && severed.limb().isHead() && !HEADS.containsKey(severed.owner())) {
-                HEADS.put(severed.owner(), new Severed(severed.owner(), null, false));
+            if (entity instanceof SeveredLimb severed && severed.limb().isHead() && severed.bodyKind().isAlive() && !HEADS.containsKey(severed.owner())) {
+                HEADS.put(severed.owner(), new Severed(severed.owner(), severed.bodyKind(), null, false));
             }
         }
         for (Iterator<Severed> it = HEADS.values().iterator(); it.hasNext(); ) {
@@ -122,7 +137,7 @@ public final class Decapitations {
     private static boolean tick(ClientLevel level, Severed head) {
         SeveredLimb thrown = thrown(level, head);
         if (thrown == null && head.entityId >= 0) return false;
-        Player owner = level.getPlayerByUUID(head.owner);
+        LivingEntity owner = owner(level, head.owner);
         if (thrown != null && head.entityId < 0) {
             head.entityId = thrown.getId();
             // Both where the next frame starts from (partial tick 0): the hand's head, and the thrown one.
@@ -164,14 +179,14 @@ public final class Decapitations {
             head.spine.tick(level, skull, neck, channel);
         }
         sounds(level, head, owner);
-        if (ClientConfig.gore() && head.age < SpineTuning.DRIP_TICKS && RANDOM.nextFloat() < SpineTuning.DRIP_CHANCE) {
+        if (ClientConfig.gore() && head.kind.bleeds() && head.age < SpineTuning.DRIP_TICKS && RANDOM.nextFloat() < SpineTuning.DRIP_CHANCE) {
             Blood.drip(head.spine.end(), new Vec3((RANDOM.nextDouble() - 0.5) * 0.02, -0.02, (RANDOM.nextDouble() - 0.5) * 0.02));
         }
         return thrown != null || inHand || head.age < SpineTuning.LOST_TICKS;
     }
 
     /** Each vertebra coming out of the body cracks. */
-    private static void sounds(ClientLevel level, Severed head, @Nullable Player owner) {
+    private static void sounds(ClientLevel level, Severed head, @Nullable LivingEntity owner) {
         int out = head.spine.vertebraeOut();
         if (!head.held || out <= head.popped || owner == null) {
             head.popped = Math.max(head.popped, out);
@@ -180,7 +195,7 @@ public final class Decapitations {
         head.popped = out;
         Vec3 at = owner.position().add(0.0, owner.getBbHeight() * 0.85, 0.0);
         float pitch = 1.3F + RANDOM.nextFloat() * 0.4F;
-        if (ClientConfig.gore()) {
+        if (ClientConfig.gore() || !head.kind.bleeds()) {
             level.playLocalSound(at.x, at.y, at.z, SoundEvents.BONE_BLOCK_BREAK, SoundSource.PLAYERS, SpineTuning.POP_VOLUME, pitch, false);
             level.playLocalSound(at.x, at.y, at.z, SoundEvents.SLIME_SQUISH_SMALL, SoundSource.PLAYERS, SpineTuning.POP_VOLUME * 0.6F, 0.6F, false);
         } else {
@@ -241,7 +256,7 @@ public final class Decapitations {
                 placement = placement(head, thrown, partialTick);
                 sink = thrown.sink(partialTick);
             } else {
-                Player owner = level.getPlayerByUUID(head.owner);
+                LivingEntity owner = owner(level, head.owner);
                 GrabScene scene = owner == null ? null : GrabClient.asHeld(owner, partialTick);
                 if (scene != null && scene.heldHead() != null) {
                     placement = scene.heldHead();
@@ -256,7 +271,7 @@ public final class Decapitations {
             Vec3[] nodes = head.spine.drawn(partialTick, placement.toWorld(SPINE_ROOT), channel);
             // A thrown head sinking away at the end of its time takes its spine down with it.
             if (sink > 0) for (int i = 0; i < nodes.length; i++) nodes[i] = nodes[i].subtract(0.0, sink, 0.0);
-            DrawnHead frame = new DrawnHead(head.owner, time, placement, nodes, Spine.turns(nodes, placement.direction(BACK)), grip, handTarget);
+            DrawnHead frame = new DrawnHead(head.owner, head.kind, time, placement, nodes, Spine.turns(nodes, placement.direction(BACK)), grip, handTarget);
             drawn.add(frame);
             if (recording) RECORDED.add(frame);
         }

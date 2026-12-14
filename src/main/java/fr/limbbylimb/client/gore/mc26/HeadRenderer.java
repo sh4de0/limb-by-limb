@@ -22,7 +22,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3fc;
 
 /**
- * Draws the torn-off heads and their spines (26.x), after the world's entities
+ * Draws the torn-off heads and their spines (26.x), in their body's texture and shape ({@link BodyLooks}), after the world's entities
  * ({@code ClientEvents.onWorldEntitiesSubmitted}), in world - camera coordinates, from
  * {@link Decapitations#drawn}: each head as its {@link HeadPlacement} puts it, in the grabber's hand or
  * thrown (its {@link SeveredLimb} draws only its shadow), and each vertebra turned as its link of the
@@ -38,14 +38,15 @@ public final class HeadRenderer {
         if (level == null) return;
         Vec3 camera = mc.gameRenderer.mainCamera().position();
         float partialTick = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
-        boolean gore = ClientConfig.gore();
         int overlay = OverlayTexture.NO_OVERLAY;
         for (Decapitations.DrawnHead head : Decapitations.drawn(partialTick)) {
-            Identifier skin = SeveredLimbRenderer.skinOf(head.owner()).body().texturePath();
+            boolean gore = ClientConfig.gore() && head.kind().bleeds();
+            BodyLooks.Look look = BodyLooks.of(head.owner());
+            Identifier skin = look.texture();
             int seed = head.owner().hashCode();
             HeadPlacement placement = head.placement();
             int light = LightCoordsUtil.getLightCoords(level, BlockPos.containing(placement.center()));
-            TornMesh mesh = TornMesh.of(Limb.HEAD, false, seed, TornMesh.Part.SEVERED, gore);
+            TornMesh mesh = TornMesh.of(Limb.HEAD, look.shape(), seed, TornMesh.Part.SEVERED, gore);
             poseStack.pushPose();
             Vec3 at = placement.center().subtract(camera);
             poseStack.translate(at.x, at.y, at.z);
@@ -68,7 +69,7 @@ public final class HeadRenderer {
                 poseStack.translate(v.x, v.y, v.z);
                 poseStack.rotate(head.turns()[i]);
                 poseStack.scale(scale, scale, scale);
-                GoreQuads.submit(collector, poseStack, vertebrae, SpineMesh.of(i, seed, gore),
+                GoreQuads.submit(collector, poseStack, vertebrae, SpineMesh.of(i, seed, gore, look.shape()),
                         LightCoordsUtil.getLightCoords(level, BlockPos.containing(middle)), overlay);
                 poseStack.popPose();
             }

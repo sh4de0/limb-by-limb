@@ -24,4 +24,9 @@ public final class HandicapTuning {
     public static final double CRAWL_SPEED = 0.05;
     /** ...or with one. */
     public static final double ONE_ARM_CRAWL_SPEED = 0.025;
+    /**
+     * A player's walking speed: a mob without legs crawls at its speed times the crawl's share of this
+     * (about a quarter on both arms), the way a player crawls at a quarter of their walk.
+     */
+    public static final double WALK_SPEED = 0.2159;
 }

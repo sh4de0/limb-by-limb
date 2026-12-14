@@ -8,7 +8,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.LivingEntity;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -21,7 +21,7 @@ public final class LimbWheelScreen extends Screen {
 
     private final LimbWheel wheel;
 
-    public LimbWheelScreen(Player held) {
+    public LimbWheelScreen(LivingEntity held) {
         super(Component.translatable("gui.limbbylimb.wheel.title"));
         this.wheel = new LimbWheel(held);
     }

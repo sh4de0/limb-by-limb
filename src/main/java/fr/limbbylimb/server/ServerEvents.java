@@ -5,6 +5,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 
 /**
  * The server-side loader events, whatever the loader: its glue ({@code fr.limbbylimb.platform.<loader>})
@@ -22,7 +23,7 @@ public final class ServerEvents {
 
     /** The player has joined: its client is ready to receive the mod's packets. */
     public static void onLoggedIn(ServerPlayer player) {
-        PlayerLimbs.onJoined(player);
+        EntityLimbs.onJoined(player);
     }
 
     /**
@@ -30,25 +31,26 @@ public final class ServerEvents {
      * ({@code fromEnd}, the same player going on).
      */
     public static void onRespawned(ServerPlayer player, boolean fromEnd) {
-        PlayerLimbs.onRespawned(player, fromEnd);
+        EntityLimbs.onRespawned(player, fromEnd);
     }
 
     /** {@code watcher} starts seeing {@code target} (it comes into range, or joins): send it the target's state. */
     public static void onStartTracking(ServerPlayer watcher, Entity target) {
-        if (target instanceof ServerPlayer player) {
-            PlayerLimbs.onStartTracking(watcher, player);
-            Grabs.onStartTracking(watcher, player);
+        if (target instanceof LivingEntity living) {
+            EntityLimbs.onStartTracking(watcher, living);
+            Grabs.onStartTracking(watcher, living);
         }
     }
 
     /** The end of a server tick (mixin.MinecraftServerMixin): the mechanics that run on their own. */
     public static void onServerTickEnd(MinecraftServer server) {
         Grabs.tick(server);
+        EntityLimbs.tick();
     }
 
     /** Forget what was kept for this player. */
     public static void onLoggedOut(ServerPlayer player) {
         Grabs.letGo(player);
-        PlayerLimbs.forget(player);
+        EntityLimbs.forget(player);
     }
 }
