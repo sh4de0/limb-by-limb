@@ -1,31 +1,104 @@
 package fr.limbbylimb.client.gore.mc1;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import fr.limbbylimb.client.ClientConfig;
 import fr.limbbylimb.client.gore.BodyShape;
 import fr.limbbylimb.client.gore.StumpRenderer;
+import fr.limbbylimb.client.grab.mc1.GrabPose;
 import fr.limbbylimb.client.mob.mc1.MobLimbs;
 import fr.limbbylimb.client.mob.mc1.MobParts;
+import fr.limbbylimb.client.pose.LimbPose;
+import fr.limbbylimb.client.pose.mc1.LimbPoses;
+import fr.limbbylimb.client.render.mc1.BufferTarget;
 import fr.limbbylimb.client.render.mc1.EntityFrame;
+import fr.limbbylimb.limb.Limb;
+import fr.limbbylimb.mixin.client.mc1.gore.AgeableListModelAccessor;
+import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.PlayerModelPart;
+
+//? if >=1.20.2 {
+import net.minecraft.client.resources.PlayerSkin;
+//?}
 
 /**
  * The stumps of a body's missing limbs (1.x), drawn by {@link StumpRenderer} from the body's
  * {@link EntityFrame}, into the entity's buffers ({@code mixin.client.mc1.LivingEntityRendererMixin}) once
  * vanilla has posed its model. Players ({@link #submit}), in the third person and in the first-person
- * body; mobs built like them ({@link #submitMob}), whose bone or wood shows no gore. Not drawn yet before
- * 26.1. Twin of {@code mc26.Stumps}.
+ * body; mobs built like them ({@link #submitMob}), whose bone or wood shows no gore. Twin of
+ * {@code mc26.Stumps}.
  */
 public final class Stumps {
 
     private Stumps() {}
 
     public static void submit(EntityFrame frame, PlayerModel<?> model, PoseStack poseStack, MultiBufferSource buffers, int light) {
+        LimbPose pose = LimbPoses.of(frame);
+        if (pose == null || frame.entity().isInvisible() || !(frame.entity() instanceof AbstractClientPlayer player)) return;
+        StumpRenderer.Body body = new StumpRenderer.Body(null, model.body, limb -> part(model, limb), BodyShape.player(slim(player)), texture(player),
+                limb -> player.isModelPartShown(outerLayer(limb)), ClientConfig.gore(), pose.variantSeed(), light,
+                LivingEntityRenderer.getOverlayCoords(player, 0.0F));
+        StumpRenderer.draw(body, pose.changesModel(), pose::isPresent, GrabPose.headPull(frame), poseStack, new BufferTarget(buffers));
     }
 
     /** A mob's stumps, its model's parts {@code parts}, its look {@code shape} and {@code texture}. */
     public static void submitMob(EntityFrame frame, MobLimbs limbs, MobParts parts, BodyShape shape, ResourceLocation texture,
                                  PoseStack poseStack, MultiBufferSource buffers, int light) {
+        if (frame.entity().isInvisible()) return;
+        StumpRenderer.Body body = new StumpRenderer.Body(parts.root(), parts.body(), parts::part, shape, texture, limb -> false,
+                ClientConfig.gore() && limbs.kind().bleeds(), limbs.variantSeed(), light, LivingEntityRenderer.getOverlayCoords(frame.entity(), 0.0F));
+        poseStack.pushPose();
+        if (parts.humanoid() != null && parts.humanoid().young) babyBody(parts.humanoid(), poseStack);
+        StumpRenderer.draw(body, limbs.changesModel(), limbs::isPresent, GrabPose.headPull(frame), poseStack, new BufferTarget(buffers));
+        poseStack.popPose();
+    }
+
+    /** A young model's body is drawn smaller and lower ({@code AgeableListModel.renderToBuffer}): its stumps with it. */
+    private static void babyBody(HumanoidModel<?> model, PoseStack poseStack) {
+        AgeableListModelAccessor baby = (AgeableListModelAccessor) model;
+        float scale = 1.0F / baby.limbbylimb$babyBodyScale();
+        poseStack.scale(scale, scale, scale);
+        poseStack.translate(0.0F, baby.limbbylimb$bodyYOffset() / 16.0F, 0.0F);
+    }
+
+    private static ResourceLocation texture(AbstractClientPlayer player) {
+        //? if >=1.20.2 {
+        return player.getSkin().texture();
+        //?} else {
+        /*return player.getSkinTextureLocation();
+        *///?}
+    }
+
+    private static boolean slim(AbstractClientPlayer player) {
+        //? if >=1.20.2 {
+        return player.getSkin().model() == PlayerSkin.Model.SLIM;
+        //?} else {
+        /*return "slim".equals(player.getModelName());
+        *///?}
+    }
+
+    private static PlayerModelPart outerLayer(Limb limb) {
+        return switch (limb) {
+            case RIGHT_ARM -> PlayerModelPart.RIGHT_SLEEVE;
+            case LEFT_ARM -> PlayerModelPart.LEFT_SLEEVE;
+            case RIGHT_LEG -> PlayerModelPart.RIGHT_PANTS_LEG;
+            case LEFT_LEG -> PlayerModelPart.LEFT_PANTS_LEG;
+            case HEAD -> PlayerModelPart.HAT;
+        };
+    }
+
+    private static ModelPart part(PlayerModel<?> model, Limb limb) {
+        return switch (limb) {
+            case RIGHT_ARM -> model.rightArm;
+            case LEFT_ARM -> model.leftArm;
+            case RIGHT_LEG -> model.rightLeg;
+            case LEFT_LEG -> model.leftLeg;
+            case HEAD -> model.head;
+        };
     }
 }

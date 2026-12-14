@@ -17,23 +17,14 @@ import java.util.UUID;
 
 /**
  * Draws a {@link SeveredLimb} (26.x), but a head with a spine ({@link HeadRenderer} does, with it): its
- * state taken once per frame, drawn by {@link SeveredLimbDrawing}, with the entity's shadow.
+ * state taken once per frame, drawn by {@link SeveredLimbDrawing}, with the entity's shadow. Twin of
+ * {@code mc1.SeveredLimbRenderer}.
  */
 public final class SeveredLimbRenderer extends EntityRenderer<SeveredLimb, SeveredLimbRenderState> {
 
-    private static final float SHADOW_RADIUS = 0.25F;
-    /**
-     * Limbs lying on the ground all rest at the same height: two lying across each other would have their
-     * faces in the same planes and flicker (z-fighting), as would the face they lie on with the ground.
-     * Each is drawn a little above it, by a step of its own (from its entity id): at most 0.14 pixel.
-     */
-    private static final float LIFT = 0.001F;
-    private static final float LIFT_STEP = 0.001F;
-    private static final int LIFT_STEPS = 8;
-
     public SeveredLimbRenderer(EntityRendererProvider.Context context) {
         super(context);
-        shadowRadius = SHADOW_RADIUS;
+        shadowRadius = SeveredLimbDrawing.SHADOW_RADIUS;
     }
 
     @Override
@@ -59,7 +50,7 @@ public final class SeveredLimbRenderer extends EntityRenderer<SeveredLimb, Sever
         state.scale = severed.scale();
         severed.orientation(partialTick, state.orientation);
         state.sink = severed.sink(partialTick);
-        state.lift = LIFT + Math.floorMod(severed.getId(), LIFT_STEPS) * LIFT_STEP;
+        state.lift = SeveredLimbDrawing.lift(severed.getId());
     }
 
     @Override

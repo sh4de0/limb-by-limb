@@ -23,7 +23,7 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 //? if >=26.1 {
 /*import fr.limbbylimb.client.gore.mc26.SeveredLimbRenderer;
 *///?} else {
-import net.minecraft.client.renderer.entity.NoopRenderer;
+import fr.limbbylimb.client.gore.mc1.SeveredLimbRenderer;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 //?}
 import net.neoforged.neoforge.common.NeoForge;
@@ -41,13 +41,8 @@ final class NeoForgeClient {
         ModNetwork.setClientTransport(new ClientTransport());
         container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> new SettingsScreen(parent));
         modBus.addListener((FMLClientSetupEvent event) -> LimbByLimbClient.init());
-        //? if >=26.1 {
-        /*modBus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
-                event.registerEntityRenderer(ModContent.severedLimb(), SeveredLimbRenderer::new));
-        *///?} else {
         modBus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
-                event.registerEntityRenderer(ModContent.severedLimb(), NoopRenderer::new));
-        //?}
+                event.registerEntityRenderer(ModContent.severedLimb(), SeveredLimbRenderer::new));
         modBus.addListener((RegisterKeyMappingsEvent event) -> {
             //? if >=26.1 {
             /*event.registerCategory(KeyBindings.CATEGORY);

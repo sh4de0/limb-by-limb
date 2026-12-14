@@ -8,6 +8,7 @@
     "client.mc1.EntityRendererMixin",
     "client.mc1.LevelRendererMixin",
     "client.mc1.LivingEntityRendererMixin",
+    "client.mc1.gore.AgeableListModelAccessor",
     "client.mc1.mob.HierarchicalModelMixin",
     "client.mc1.mob.RenderLayerMixin",
     "client.mc1.pose.AgeableListModelMixin",

@@ -136,10 +136,8 @@ public final class DevAutoTest {
         /*all.addAll(BodySteps.steps(mc));
         *///?}
         all.addAll(LimbSteps.steps(mc));
-        //? if >=26.1 {
-        /*all.addAll(DismemberSteps.steps(mc));
+        all.addAll(DismemberSteps.steps(mc));
         all.addAll(DecapitationSteps.steps(mc));
-        *///?}
         all.addAll(HandicapSteps.steps(mc));
         //? if >=26.1 {
         /*all.addAll(MobSteps.steps(mc));

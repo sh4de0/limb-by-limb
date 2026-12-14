@@ -5,12 +5,12 @@ import fr.limbbylimb.client.ClientEvents;
 import fr.limbbylimb.client.KeyBindings;
 import fr.limbbylimb.client.LimbByLimbClient;
 import fr.limbbylimb.client.config.SettingsScreen;
+import fr.limbbylimb.client.gore.mc1.SeveredLimbRenderer;
 import fr.limbbylimb.network.ModNetwork;
 import fr.limbbylimb.network.ModPayload;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.renderer.entity.NoopRenderer;
 import net.minecraftforge.client.ConfigScreenHandler;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -36,7 +36,7 @@ final class ForgeClient {
                 () -> new ConfigScreenHandler.ConfigScreenFactory((minecraft, parent) -> new SettingsScreen(parent)));
         modBus.addListener((FMLClientSetupEvent event) -> LimbByLimbClient.init());
         modBus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
-                event.registerEntityRenderer(ModContent.severedLimb(), NoopRenderer::new));
+                event.registerEntityRenderer(ModContent.severedLimb(), SeveredLimbRenderer::new));
         modBus.addListener((RegisterKeyMappingsEvent event) -> {
             for (KeyMapping key : KeyBindings.ALL) event.register(key);
         });

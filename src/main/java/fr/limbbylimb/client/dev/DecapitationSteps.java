@@ -3,6 +3,11 @@ package fr.limbbylimb.client.dev;
 import fr.limbbylimb.client.camera.VictimCamera;
 import fr.limbbylimb.client.limb.LimbPresence;
 import fr.limbbylimb.client.dev.DevAutoTest.Step;
+//? if >=26.1 {
+/*import fr.limbbylimb.client.dev.mc26.TestMannequin;
+*///?} else {
+import fr.limbbylimb.client.dev.mc1.TestMannequin;
+//?}
 import fr.limbbylimb.client.gore.Blood;
 import fr.limbbylimb.client.gore.Decapitations;
 import fr.limbbylimb.client.grab.GrabClient;
@@ -47,7 +52,7 @@ final class DecapitationSteps {
     private static final double Z = 40.5;
     private static final double MANNEQUIN_Z = Z + 1.9;
     private static final double MANNEQUIN_LIFT = 0.6;
-    private static final String MANNEQUIN = "@e[type=minecraft:mannequin,tag=limbbylimb_decap]";
+    private static final String MANNEQUIN_TAG = "limbbylimb_decap";
     private static final int ZOOMED_FOV = 30;
     private static final int ROUND_TRIP = 5;
 
@@ -125,8 +130,7 @@ final class DecapitationSteps {
             serverSettings = DismemberSteps.read(DismemberSteps.serverSettingsFile());
             DismemberSteps.write(DismemberSteps.serverSettingsFile(), withSetting(serverSettings, "decapitation_kills", "false"));
             DevGame.command(mc, "kill @e[type=limbbylimb:severed_limb]");
-            DevGame.command(mc, format("summon minecraft:mannequin %.2f %.2f %.2f {NoGravity:1b,immovable:1b,Rotation:[180f,0f],Tags:[\"limbbylimb_decap\"]}",
-                    X, Y + MANNEQUIN_LIFT, MANNEQUIN_Z));
+            TestMannequin.summon(mc, X, Y + MANNEQUIN_LIFT, MANNEQUIN_Z, MANNEQUIN_TAG);
             checkSpines();
             DevAutoTest.watch(DecapitationSteps::checkSpineFrames);
             view(mc, 0, 3.8, 1.0);
@@ -211,7 +215,7 @@ final class DecapitationSteps {
             reportSpines();
             DevAutoTest.watch(() -> {});
             DevGame.command(mc, "limb @s head restore");
-            DevGame.command(mc, "kill " + MANNEQUIN);
+            TestMannequin.remove(mc, MANNEQUIN_TAG);
             DevGame.command(mc, "kill @e[type=limbbylimb:severed_limb]");
             mc.options.fov().set(fov);
             DevGame.hideHud(mc, false);
