@@ -137,9 +137,7 @@ public final class DevAutoTest {
         all.addAll(DismemberSteps.steps(mc));
         all.addAll(DecapitationSteps.steps(mc));
         all.addAll(HandicapSteps.steps(mc));
-        //? if >=26.1 {
-        /*all.addAll(MobSteps.steps(mc));
-        *///?}
+        all.addAll(MobSteps.steps(mc));
         all.addAll(SettingsScreenSteps.steps(mc));
         all.add(endStep(mc));
         return all.toArray(new Step[0]);
