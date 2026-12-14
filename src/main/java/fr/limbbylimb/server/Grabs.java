@@ -1,0 +1,308 @@
+package fr.limbbylimb.server;
+
+import fr.limbbylimb.LimbByLimb;
+import fr.limbbylimb.api.LimbRules;
+import fr.limbbylimb.grab.GrabGeometry;
+import fr.limbbylimb.grab.GrabTuning;
+import fr.limbbylimb.limb.BodyFrame;
+import fr.limbbylimb.limb.Limb;
+import fr.limbbylimb.network.GrabActionPayload;
+import fr.limbbylimb.network.GrabStatePayload;
+import fr.limbbylimb.network.ModNetwork;
+import fr.limbbylimb.network.ModPayload;
+import net.minecraft.network.protocol.game.ClientboundSetPassengersPacket;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Players grabbing players (server, which decides everything). A player close enough to another, in
+ * sight, with at least one arm, grabs them: the one held becomes the grabber's passenger, placed facing
+ * them at their hands' height ({@link GrabGeometry}, applied by {@code mixin.EntityMixin} on every side),
+ * and the grabber is slowed. The grabber can then tear a limb off: the tear runs for
+ * {@link GrabTuning#TEAR_SNAP_TICK} ticks, the limb goes at the snap ({@link PlayerLimbs#pullOff}). Or the
+ * head: it goes at {@link GrabTuning#HEAD_SNAP_TICK}, stays in the hand while the spine comes out, and is
+ * thrown at {@link GrabTuning#HEAD_THROW_TICK} (or when the grab ends before).
+ * Let go on request, and whenever either is hurt or dies, leaves, changes world, stops riding, or the
+ * grabber has no arm left. Clients learn each change ({@link GrabStatePayload}). Who may grab whom is
+ * another mod's to say if it sets a rule ({@link LimbRules}), otherwise the server setting
+ * {@code allow_grabbing}'s. Server thread only.
+ */
+public final class Grabs {
+
+    private static final ResourceLocation HOLDING_MODIFIER = LimbByLimb.id("holding");
+    //? if <1.20.5 {
+    /*private static final UUID HOLDING_MODIFIER_UUID = UUID.nameUUIDFromBytes(HOLDING_MODIFIER.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    *///?}
+    /** Room for the latency between what the grabber saw and the server (blocks). */
+    private static final double REACH_SLACK = 0.5;
+
+    /** By the grabber's UUID. */
+    private static final Map<UUID, Hold> HOLDS = new HashMap<>();
+    private static final Set<UUID> HELD = new HashSet<>();
+    private static boolean mounting;
+
+    private static final class Hold {
+        final ServerPlayer grabber;
+        final ServerPlayer held;
+        float grabberHealth;
+        float heldHealth;
+        int grabberHurtTime;
+        int heldHurtTime;
+        @Nullable
+        Limb tearing;
+        Limb hand = Limb.RIGHT_ARM;
+        int tearTicks;
+        /** A head torn off, still in the grabber's hand (thrown at {@link GrabTuning#HEAD_THROW_TICK}). */
+        boolean headInHand;
+
+        Hold(ServerPlayer grabber, ServerPlayer held) {
+            this.grabber = grabber;
+            this.held = held;
+            remember();
+        }
+
+        void remember() {
+            grabberHealth = grabber.getHealth();
+            heldHealth = held.getHealth();
+            grabberHurtTime = grabber.hurtTime;
+            heldHurtTime = held.hurtTime;
+        }
+
+        boolean hurt() {
+            return grabber.getHealth() < grabberHealth || held.getHealth() < heldHealth
+                    || grabber.hurtTime > grabberHurtTime || held.hurtTime > heldHurtTime;
+        }
+
+        GrabStatePayload state(boolean fresh) {
+            GrabGeometry.setLongArms(ServerConfig.grabLongArms());
+            return new GrabStatePayload(grabber.getId(), held.getId(), fresh ? tearing : null, fresh ? hand : null, fresh, GrabGeometry.longArms());
+        }
+    }
+
+    private Grabs() {}
+
+    /** True only while the server mounts a held player on their grabber: a player may then carry another ({@code mixin.mc26.EntityMixin}). */
+    public static boolean isMounting() {
+        return mounting;
+    }
+
+    public static void request(ServerPlayer player, GrabActionPayload action) {
+        Hold hold = HOLDS.get(player.getUUID());
+        switch (action.action()) {
+            case GRAB -> {
+                Entity target = player.level().getEntity(action.target());
+                if (hold == null && target instanceof ServerPlayer victim && canGrab(player, victim)) grab(player, victim);
+            }
+            case RELEASE -> {
+                if (hold != null) release(hold);
+            }
+            case TEAR -> {
+                if (hold != null && action.limb() != null) tear(hold, action.limb());
+            }
+        }
+    }
+
+    private static boolean canGrab(ServerPlayer grabber, ServerPlayer victim) {
+        if (grabber == victim || grabber.level() != victim.level() || !mayGrab(grabber, victim)) return false;
+        if (!grabber.isAlive() || !victim.isAlive() || grabber.isSpectator() || victim.isSpectator()) return false;
+        if (HELD.contains(grabber.getUUID()) || HELD.contains(victim.getUUID()) || HOLDS.containsKey(victim.getUUID())) return false;
+        if (grabber.isPassenger() || grabber.isVehicle() || victim.isPassenger() || victim.isVehicle()) return false;
+        if (!hasArm(grabber)) return false;
+        return distanceToBox(grabber.getEyePosition(), victim.getBoundingBox()) <= GrabTuning.REACH * grabber.getScale() + REACH_SLACK
+                && grabber.hasLineOfSight(victim);
+    }
+
+    private static void grab(ServerPlayer grabber, ServerPlayer victim) {
+        boolean mounted;
+        mounting = true;
+        try {
+            //? if >=26.1 {
+            /*mounted = victim.startRiding(grabber, true, false);
+            *///?} else {
+            mounted = victim.startRiding(grabber, true);
+            //?}
+        } finally {
+            mounting = false;
+        }
+        if (!mounted) return;
+        Hold hold = new Hold(grabber, victim);
+        HOLDS.put(grabber.getUUID(), hold);
+        HELD.add(victim.getUUID());
+        slow(grabber, true);
+        face(hold);
+        // The hold first: a client never sees a player riding another without knowing it is held.
+        broadcast(hold, hold.state(true));
+        // The grabber's own client is not among those tracking the grabber: it must learn of its passenger too.
+        grabber.connection.send(new ClientboundSetPassengersPacket(grabber));
+    }
+
+    private static void tear(Hold hold, Limb limb) {
+        if (hold.tearing != null || PlayerLimbs.missing(hold.held).contains(limb)) return;
+        Set<Limb> grabberMissing = PlayerLimbs.missing(hold.grabber);
+        Limb hand = GrabGeometry.nearestHand(grabberFrame(hold), heldFrame(hold), limb);
+        if (grabberMissing.contains(hand)) hand = hand == Limb.RIGHT_ARM ? Limb.LEFT_ARM : Limb.RIGHT_ARM;
+        if (grabberMissing.contains(hand)) return;
+        hold.tearing = limb;
+        hold.hand = hand;
+        hold.tearTicks = 0;
+        broadcast(hold, hold.state(true));
+    }
+
+    /** Once per server tick: lets go of the holds that must end, advances the tears. */
+    public static void tick(MinecraftServer server) {
+        for (Hold hold : new ArrayList<>(HOLDS.values())) {
+            if (!stillHolds(hold)) {
+                release(hold);
+                continue;
+            }
+            hold.remember();
+            face(hold);
+            if (hold.tearing == null) continue;
+            hold.tearTicks++;
+            boolean head = hold.tearing.isHead();
+            if (hold.tearTicks == (head ? GrabTuning.HEAD_SNAP_TICK : GrabTuning.TEAR_SNAP_TICK)) {
+                boolean torn = PlayerLimbs.pullOff(hold.held, hold.tearing, heldFrame(hold), carried(hold));
+                hold.headInHand = head && torn;
+            }
+            if (head && hold.tearTicks == GrabTuning.HEAD_THROW_TICK) throwHead(hold);
+            if (hold.tearTicks >= (head ? GrabTuning.HEAD_TOTAL_TICKS : GrabTuning.TEAR_TOTAL_TICKS)) hold.tearing = null;
+        }
+    }
+
+    private static boolean stillHolds(Hold hold) {
+        ServerPlayer grabber = hold.grabber;
+        ServerPlayer held = hold.held;
+        return mayKeepHolding(grabber, held) && grabber.isAlive() && held.isAlive() && !grabber.isRemoved() && !held.isRemoved()
+                && !grabber.isSpectator() && !held.isSpectator() && held.getVehicle() == grabber && grabber.level() == held.level()
+                && hasArm(grabber) && !hold.hurt();
+    }
+
+    private static boolean mayGrab(ServerPlayer grabber, ServerPlayer victim) {
+        return allowed(LimbRules.mayGrab(grabber, victim));
+    }
+
+    private static boolean mayKeepHolding(ServerPlayer grabber, ServerPlayer held) {
+        return allowed(LimbRules.mayKeepHolding(grabber, held));
+    }
+
+    /** A rule's verdict, the server setting {@code allow_grabbing} deciding when the rule leaves it. */
+    private static boolean allowed(LimbRules.Verdict verdict) {
+        return verdict == LimbRules.Verdict.ALLOW || verdict == LimbRules.Verdict.DEFAULT && ServerConfig.allowGrabbing();
+    }
+
+    /** The bodies' turns follow the grabber's facing: the held player faces them, the torn limb is found there. */
+    private static void face(Hold hold) {
+        hold.grabber.yBodyRot = hold.grabber.getYRot();
+        hold.held.yBodyRot = GrabGeometry.heldYaw(hold.grabber.getYRot());
+    }
+
+    /** The head in the grabber's hand goes, from where it is on the tear's timeline. */
+    private static void throwHead(Hold hold) {
+        if (!hold.headInHand) return;
+        hold.headInHand = false;
+        Dismemberment.throwHead(hold.held, heldFrame(hold), GrabGeometry.headPull(hold.tearTicks), carried(hold));
+    }
+
+    private static Vec3 carried(Hold hold) {
+        return hold.grabber.position().subtract(hold.grabber.xo, hold.grabber.yo, hold.grabber.zo);
+    }
+
+    private static void release(Hold hold) {
+        // A head still in hand falls from it.
+        throwHead(hold);
+        HOLDS.remove(hold.grabber.getUUID());
+        HELD.remove(hold.held.getUUID());
+        slow(hold.grabber, false);
+        // The held player is let down where they were held (mixin.EntityMixin, dismount place).
+        if (hold.held.getVehicle() == hold.grabber) {
+            hold.held.stopRiding();
+            hold.grabber.connection.send(new ClientboundSetPassengersPacket(hold.grabber));
+        }
+        broadcast(hold, GrabStatePayload.released(hold.grabber.getId()));
+    }
+
+    /** {@code watcher} starts seeing {@code target}: if they hold someone or are held, the watcher learns it (not the tear under way). */
+    static void onStartTracking(ServerPlayer watcher, ServerPlayer target) {
+        for (Hold hold : HOLDS.values()) {
+            if (hold.grabber == target || hold.held == target) ModNetwork.sendToPlayer(watcher, hold.state(false));
+        }
+    }
+
+    /** Is a limb or the head being torn off {@code player}, held (until the tear's last tick)? */
+    public static boolean isBeingTorn(ServerPlayer player) {
+        for (Hold hold : HOLDS.values()) if (hold.held == player && hold.tearing != null) return true;
+        return false;
+    }
+
+    /** Ends any hold {@code player} is part of, as grabber or held. */
+    public static void letGo(ServerPlayer player) {
+        for (Hold hold : new ArrayList<>(HOLDS.values())) {
+            if (hold.grabber == player || hold.held == player) release(hold);
+        }
+    }
+
+    private static BodyFrame grabberFrame(Hold hold) {
+        return new BodyFrame(hold.grabber.position(), hold.grabber.getYRot(), hold.grabber.getScale());
+    }
+
+    private static BodyFrame heldFrame(Hold hold) {
+        return new BodyFrame(hold.held.position(), GrabGeometry.heldYaw(hold.grabber.getYRot()), hold.held.getScale());
+    }
+
+    private static boolean hasArm(ServerPlayer player) {
+        Set<Limb> missing = PlayerLimbs.missing(player);
+        return !missing.contains(Limb.RIGHT_ARM) || !missing.contains(Limb.LEFT_ARM);
+    }
+
+    private static double distanceToBox(Vec3 point, AABB box) {
+        double x = Math.max(Math.max(box.minX - point.x, 0.0), point.x - box.maxX);
+        double y = Math.max(Math.max(box.minY - point.y, 0.0), point.y - box.maxY);
+        double z = Math.max(Math.max(box.minZ - point.z, 0.0), point.z - box.maxZ);
+        return Math.sqrt(x * x + y * y + z * z);
+    }
+
+    /** To both players and everyone in their worlds (a superset of those who see them, as {@link PlayerLimbs} does). */
+    private static void broadcast(Hold hold, ModPayload payload) {
+        Set<ServerPlayer> to = new HashSet<>(hold.grabber.serverLevel().players());
+        to.addAll(hold.held.serverLevel().players());
+        to.add(hold.grabber);
+        to.add(hold.held);
+        for (ServerPlayer player : to) ModNetwork.sendToPlayer(player, payload);
+    }
+
+    /** Holding someone slows the grabber down and shortens their jumps (synced to their client like any attribute). */
+    private static void slow(ServerPlayer grabber, boolean on) {
+        //? if >=1.20.5 {
+        modify(grabber.getAttribute(Attributes.MOVEMENT_SPEED), on, GrabTuning.HOLDING_SPEED);
+        modify(grabber.getAttribute(Attributes.JUMP_STRENGTH), on, GrabTuning.HOLDING_JUMP);
+        //?} else {
+        /*modify(grabber.getAttribute(Attributes.MOVEMENT_SPEED), on, GrabTuning.HOLDING_SPEED);
+        *///?}
+    }
+
+    private static void modify(@Nullable AttributeInstance attribute, boolean on, double factor) {
+        if (attribute == null) return;
+        //? if >=1.20.5 {
+        attribute.removeModifier(HOLDING_MODIFIER);
+        if (on) attribute.addTransientModifier(new AttributeModifier(HOLDING_MODIFIER, factor - 1.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        //?} else {
+        /*attribute.removeModifier(HOLDING_MODIFIER_UUID);
+        if (on) attribute.addTransientModifier(new AttributeModifier(HOLDING_MODIFIER_UUID, HOLDING_MODIFIER.toString(), factor - 1.0, AttributeModifier.Operation.MULTIPLY_TOTAL));
+        *///?}
+    }
+}

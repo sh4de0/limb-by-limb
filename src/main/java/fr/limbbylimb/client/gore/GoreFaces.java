@@ -1,0 +1,99 @@
+package fr.limbbylimb.client.gore;
+
+import net.minecraft.core.Direction;
+import net.minecraft.util.RandomSource;
+
+/**
+ * The faces of the boxes the gore meshes are made of ({@link TornMesh}, {@link SpineMesh}): their
+ * corners in the order of vanilla's {@code ModelPart.Cube}, and their texture coordinates, on the
+ * player's skin (laid out as vanilla lays out a box) or on a patch of a {@link GoreMaterial}. Model
+ * pixels, y down; texture coordinates from 0 to 1.
+ */
+final class GoreFaces {
+
+    static final float SKIN_TEXTURE_SIZE = 64.0F;
+
+    private GoreFaces() {}
+
+    /** The texture coordinates on the player's skin of a box, as vanilla's box lays them out. */
+    record SkinBox(float minX, float minY, float minZ, float maxX, float maxY, float maxZ,
+                   float u, float v, float width, float height, float depth) {
+
+        /** Texels of the point x, y, z of the face looking {@code direction}. */
+        float[] uv(Direction direction, float x, float y, float z) {
+            float fx = (x - minX) / (maxX - minX);
+            float fy = (y - minY) / (maxY - minY);
+            float fz = (z - minZ) / (maxZ - minZ);
+            float u1 = u + depth;
+            float u2 = u1 + width;
+            float v1 = v + depth;
+            return switch (direction) {
+                case DOWN -> new float[] {u1 + fx * width, v1 - fz * depth};
+                case UP -> new float[] {u2 + fx * width, v1 - fz * depth};
+                case WEST -> new float[] {u1 - fz * depth, v1 + fy * height};
+                case NORTH -> new float[] {u1 + fx * width, v1 + fy * height};
+                case EAST -> new float[] {u2 + fz * depth, v1 + fy * height};
+                case SOUTH -> new float[] {u2 + depth + width - fx * width, v1 + fy * height};
+            };
+        }
+    }
+
+    /** The four corners of a box's face looking {@code direction}: {x, y, z, u, v}, u and v left to fill. */
+    static float[][] corners(Direction direction, float xa, float xb, float ya, float yb, float za, float zb) {
+        float[][] positions = switch (direction) {
+            case DOWN -> new float[][] {{xb, ya, zb}, {xa, ya, zb}, {xa, ya, za}, {xb, ya, za}};
+            case UP -> new float[][] {{xb, yb, za}, {xa, yb, za}, {xa, yb, zb}, {xb, yb, zb}};
+            case WEST -> new float[][] {{xa, ya, za}, {xa, ya, zb}, {xa, yb, zb}, {xa, yb, za}};
+            case NORTH -> new float[][] {{xb, ya, za}, {xa, ya, za}, {xa, yb, za}, {xb, yb, za}};
+            case EAST -> new float[][] {{xb, ya, zb}, {xb, ya, za}, {xb, yb, za}, {xb, yb, zb}};
+            case SOUTH -> new float[][] {{xa, ya, zb}, {xb, ya, zb}, {xb, yb, zb}, {xa, yb, zb}};
+        };
+        float[][] corners = new float[4][];
+        for (int i = 0; i < 4; i++) corners[i] = new float[] {positions[i][0], positions[i][1], positions[i][2], 0, 0};
+        return corners;
+    }
+
+    /** The skin's texels at each corner, seen from {@code direction}; at height {@code y} if it is a number (a texel row). */
+    static void skinUv(float[][] corners, SkinBox box, Direction direction, float y) {
+        for (float[] corner : corners) {
+            float[] texel = box.uv(direction, corner[0], Float.isNaN(y) ? corner[1] : y, corner[2]);
+            corner[3] = texel[0] / SKIN_TEXTURE_SIZE;
+            corner[4] = texel[1] / SKIN_TEXTURE_SIZE;
+        }
+    }
+
+    /** A random patch of the material's tile at the gore texture's density (the whole tile for the marrow). */
+    static void goreUv(float[][] corners, Direction direction, GoreMaterial material, RandomSource random) {
+        int s = direction.getAxis() == Direction.Axis.X ? 2 : 0;
+        int t = direction.getAxis() == Direction.Axis.Y ? 2 : 1;
+        float sMin = Float.MAX_VALUE;
+        float sMax = -Float.MAX_VALUE;
+        float tMin = Float.MAX_VALUE;
+        float tMax = -Float.MAX_VALUE;
+        for (float[] corner : corners) {
+            sMin = Math.min(sMin, corner[s]);
+            sMax = Math.max(sMax, corner[s]);
+            tMin = Math.min(tMin, corner[t]);
+            tMax = Math.max(tMax, corner[t]);
+        }
+        float texelsS = Math.max((sMax - sMin) * GoreTuning.GORE_TEXELS_PER_PIXEL, 1.0E-3F);
+        float texelsT = Math.max((tMax - tMin) * GoreTuning.GORE_TEXELS_PER_PIXEL, 1.0E-3F);
+        boolean whole = material == GoreMaterial.MARROW;
+        float scaleS = whole ? material.width() / texelsS : Math.min(1.0F, material.width() / texelsS);
+        float scaleT = whole ? material.height() / texelsT : Math.min(1.0F, material.height() / texelsT);
+        float offsetS = random.nextFloat() * (material.width() - texelsS * scaleS);
+        float offsetT = random.nextFloat() * (material.height() - texelsT * scaleT);
+        for (float[] corner : corners) {
+            float u = material.u() + offsetS + (corner[s] - sMin) * GoreTuning.GORE_TEXELS_PER_PIXEL * scaleS;
+            float v = material.v() + offsetT + (corner[t] - tMin) * GoreTuning.GORE_TEXELS_PER_PIXEL * scaleT;
+            corner[3] = u / GoreMaterial.TEXTURE_SIZE;
+            corner[4] = v / GoreMaterial.TEXTURE_SIZE;
+        }
+    }
+
+    /** An opaque grey (ARGB) of {@code shade} (0 to 1). */
+    static int grey(float shade) {
+        int grey = Math.round(Math.min(1.0F, Math.max(0.0F, shade)) * 255.0F);
+        return 0xFF000000 | grey << 16 | grey << 8 | grey;
+    }
+}

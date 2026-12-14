@@ -1,0 +1,106 @@
+package fr.limbbylimb.client.grab.mc26;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import fr.limbbylimb.client.grab.LimbWheel;
+import fr.limbbylimb.limb.Limb;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * The limb wheel on screen (26.x; twin of {@code mc1.LimbWheelScreen}): opened while holding the use
+ * button with someone held, it frees the cursor over the game, which keeps running behind it. Letting
+ * the button go over a sector, or clicking one, tears that limb off; in the middle, or with Escape,
+ * nothing (a quick click leaves it open, to choose with a click). Layout and choice: {@link LimbWheel}.
+ */
+public final class LimbWheelScreen extends Screen {
+
+    private final LimbWheel wheel;
+
+    public LimbWheelScreen(Player held) {
+        super(Component.translatable("gui.limbbylimb.wheel.title"));
+        this.wheel = new LimbWheel(held);
+    }
+
+    /** For the automatic test. */
+    public LimbWheel wheel() {
+        return wheel;
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    @Override
+    public void tick() {
+        if (minecraft.player == null || wheel.isStale(minecraft.player)) onClose();
+    }
+
+    @Override
+    public void extractBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        // The game stays in view: no blur, no darkening.
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        int cx = width / 2;
+        int cy = height / 2;
+        Limb hovered = hoveredAt(mouseX, mouseY);
+        int r = LimbWheel.RADIUS;
+        for (int i = 0; i < wheel.sectorCount(); i++) {
+            Limb limb = wheel.sector(i);
+            int color = !wheel.isAvailable(limb) ? LimbWheel.COLOR_MISSING : limb == hovered ? LimbWheel.COLOR_HOVERED : LimbWheel.COLOR_IDLE;
+            graphics.blit(RenderPipelines.GUI_TEXTURED, LimbWheel.texture(i), cx - r, cy - r, 0.0F, 0.0F, 2 * r, 2 * r,
+                    LimbWheel.TEXTURE_SIZE, LimbWheel.TEXTURE_SIZE, LimbWheel.TEXTURE_SIZE, LimbWheel.TEXTURE_SIZE, color);
+        }
+        for (int i = 0; i < wheel.sectorCount(); i++) {
+            Limb limb = wheel.sector(i);
+            float angle = LimbWheel.sectorAngle(i);
+            int x = cx + Math.round(Mth.cos(angle) * LimbWheel.LABEL_RADIUS);
+            int y = cy + Math.round(Mth.sin(angle) * LimbWheel.LABEL_RADIUS) - font.lineHeight / 2;
+            graphics.centeredText(font, Component.translatable(LimbWheel.labelKey(limb)), x, y,
+                    wheel.isAvailable(limb) ? LimbWheel.TEXT : LimbWheel.TEXT_MISSING);
+        }
+        Component middle = hovered == null ? Component.translatable("gui.limbbylimb.wheel.cancel") : Component.translatable("gui.limbbylimb.wheel.tear");
+        graphics.centeredText(font, middle, cx, cy - font.lineHeight / 2, LimbWheel.TEXT);
+        graphics.centeredText(font, title, cx, cy - r - 8 - font.lineHeight, LimbWheel.TEXT);
+        graphics.centeredText(font, Component.translatable("gui.limbbylimb.wheel.hint"), cx, cy + r + 8, LimbWheel.TEXT_MISSING);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
+            Limb limb = hoveredAt(event.x(), event.y());
+            if (wheel.closesOnRelease(limb)) confirm(limb);
+            return true;
+        }
+        return super.mouseReleased(event);
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+            Limb limb = hoveredAt(event.x(), event.y());
+            if (limb != null) confirm(limb);
+            return true;
+        }
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    /** Chooses {@code limb} (null: nothing) and closes. */
+    public void confirm(@Nullable Limb limb) {
+        wheel.choose(limb);
+        onClose();
+    }
+
+    @Nullable
+    private Limb hoveredAt(double mouseX, double mouseY) {
+        return wheel.hovered(mouseX - width / 2.0, mouseY - height / 2.0);
+    }
+}

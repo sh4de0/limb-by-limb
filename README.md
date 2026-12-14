@@ -1,0 +1,165 @@
+# Limb by Limb
+
+Realistic dismemberment for Minecraft. Grab another player, lift them off the ground, pick a limb on a
+wheel and tear it off: the hand takes hold, pulls, and the limb snaps, leaving a torn stump behind.
+The head comes last, spine and all.
+
+**Status: in development.** This version is built and tested for **Minecraft 26.3 with Fabric**
+(Fabric Loader 0.20.1, Fabric API 0.167). The other targets of the source tree (NeoForge 26.3, NeoForge
+and Fabric 1.21.1 and 1.20.1) are not maintained yet.
+
+| Minecraft | NeoForge | Fabric |
+|---|---|---|
+| 26.3 | 26.3.0.118 | Loader 0.20.1, Fabric API 0.167 |
+| 1.21.1 | 21.1.250 | Loader 0.16.14, Fabric API 0.116 |
+| 1.20.1 | 47.1.106 (also loads on Forge 1.20.1) | Loader 0.16.14, Fabric API 0.92 |
+
+The mod works client and server side, and its networking is optional: a client with the mod can
+join a server without it, and the other way around.
+
+## Limbs
+
+Each arm and leg is a limb of its own, which the server can take away: a missing limb is not drawn
+(nor its sleeve, armour or held item). The head can be taken too. Operators (permission level 2) can
+take limbs away and give them back with a command:
+
+```
+/limb <targets> <right_arm|left_arm|right_leg|left_leg|head|all> <remove|restore>
+```
+
+`all` means the four limbs, not the head: the head is taken and given back on its own. Losing your head
+does nothing more for now: you live on without it, until you respawn.
+
+A player joins whole, gets every limb back on respawning after death, and keeps their state when
+changing dimension; nothing is saved across reconnections. The state is sent to the players with the
+mod, and needs the mod on the server: on a server without it, everyone keeps all four limbs. A player
+without legs lies down and crawls (vanilla's crawling pose, seen by everyone), pulling themselves
+forward with their arms.
+
+### Moving with missing limbs
+
+Missing legs change how you move:
+
+- **One leg**: you hop on the foot left, small hops relaunched each time you land while a movement key
+  is held, at half your usual speed (walking or sprinting). Your jump is weaker (about 0.8 block), gets
+  no sprint boost, and holding the jump key does not jump again: press it again.
+- **No legs**: you crawl on your arms, at 1 block per second with both, half that with one. No jumping.
+- **No limbs at all**: the movement keys do nothing and you cannot jump; looking around turns your body
+  on the spot.
+
+Losing arms alone changes nothing in how you move. None of this applies while flying, swimming, riding,
+gliding, climbing a ladder or levitating, and a push (a hit, an explosion) slides you along as usual.
+
+### Tearing a limb off
+
+A limb taken away is torn off:
+
+- **The stump** stays on the shoulder or hip: a few ragged pixels of the limb, nothing cut flat. The
+  skin and the sleeve or trouser leg (in the player's own skin) tear at their own uneven edges, flaps
+  hanging; the flesh bulges past them in lumps and strands, and the bone sticks out, splintered, its
+  marrow showing. Each limb of each player tears in its own way, the same for everyone who sees it.
+- **The tear** itself: tearing and cracking sounds, the body jolting away from the wound, a burst of
+  blood and bits of flesh, then the wound spurting with each heartbeat and dripping for a while. Blood
+  that lands leaves splatters on the ground and on walls, which fade after about 40 seconds.
+- **The severed limb** is thrown off the body, in its owner's skin, with the same torn end. It tumbles,
+  bounces and comes to rest on its side, dripping as it goes, lies there for a minute, then sinks into
+  the ground. Everyone sees the same limb (it is an entity of the server).
+
+### Tearing the head off
+
+A head taken away comes off at the neck, **the whole spine coming out of the body with it**:
+
+- **The neck** left on the torso is a short ragged collar of skin and flesh, the hole the spine left at
+  its back. The torn-off head has the rest of the neck under it, the windpipe sticking out at the front.
+  No helmet, hat or worn block stays on a missing head, and a player's name floats lower.
+- **The spine** hangs from the head: twelve vertebrae, each with its disc, its spinous and transverse
+  processes, shreds of flesh, the spinal cord hanging out at the bottom. It is not stiff: each vertebra
+  turns against the next, so it bends, swings with the head, whips out after it and lies on the ground
+  as it fell. It drips blood.
+- With the command, the head flies up out of the neck, the spine whipping out after it, and lands
+  somewhere near, where it lies and sinks away like a severed limb.
+
+## Grabbing a player
+
+Close enough to another player (about an arm's length) and facing them, press **G** to grab them
+(Options > Controls > Limb by Limb). You lift them off the ground and hold them in front of you, your
+hands gripping their ribs: they face you, legs dangling and kicking, arms thrashing, swinging as you
+move. While you hold someone you move more slowly and jump lower. Press **G** again to let go: they
+drop where you held them. The one held cannot get away by sneaking.
+
+**Tearing a limb off**: while holding someone, hold the **use button** (right click) to open the limb
+wheel, laid out the way you see them (their head on top, their right arm on your left). Point the mouse
+at a limb and let go of the button to tear it off, or click a sector; let go in the middle (or press
+Escape) to cancel. A quick right click leaves the wheel open: then click a limb. Your hand nearest that
+limb leaves their body, grips it, pushes it in, then pulls: the limb stretches, the body is dragged,
+twisted and shaking, and the limb gives way about 0.85 seconds after you chose it, torn off as above and
+flung away in the pull's direction, while your hand carries on and comes back to hold them. Both
+players' views shake a little while pulling. Everyone with the mod sees the same thing.
+
+**Tearing the head off** (the head sector): your hand grips the top of their head, pushes it down, then
+pulls it up: the neck stretches and splits, the body hanging from the head. About a second after you
+chose it, the neck gives way and the head comes off in your hand, and you pull the spine out of their
+body, vertebra by vertebra, each one cracking as it comes out, while the headless body goes limp. You
+hold the head up a moment, the spine dangling under it, then toss it away: it lands with its spine.
+
+While holding someone, your arms grow long (setting `grab_long_arms`), so that the one held is about a
+block away and seen whole.
+
+The grab ends when you let go, when either of you is hurt or dies, leaves or changes dimension, or when
+you have no arm left. Grabbing needs the mod on the server; the server setting `allow_grabbing` turns it
+off.
+
+## First-person body
+
+In first person, looking down shows your own body: the same player model as in third person, with your
+skin, armour and animations. The vanilla hands stay as they are; the model's arm is hidden while the
+vanilla view draws that hand. Press **B** to hide or show the body.
+
+## Settings
+
+Each side has a small settings file in the game's `config` folder, written with its defaults and a
+line of explanation the first time the game starts. Edits apply within a second, without restarting.
+
+`config/limbbylimb-client.properties`, each player's own:
+
+| Setting | Default | |
+|---|---|---|
+| `gore` | `true` | Blood, flesh and bone where a limb is torn off. `false`: no red anywhere, no blood at all; the stump and the severed limb keep their ragged shape, in the skin's own colours. |
+
+`config/limbbylimb-server.properties`, the server's (in single player, the integrated server's):
+
+| Setting | Default | |
+|---|---|---|
+| `severed_limb_seconds` | `60` | How long a torn-off limb lies on the ground before it sinks away (1 to 3600). |
+| `allow_grabbing` | `true` | Whether players can grab each other and tear limbs off the one they hold. |
+| `grab_long_arms` | `true` | Whether a grabber's arms grow long while holding someone, who is then held about a block away and seen whole. |
+
+A setting added by a newer version of the mod is appended to an existing file, with its default.
+
+## For other mods
+
+Other mods can set who may grab whom and react to a decapitation (`fr.limbbylimb.api.LimbRules`), or
+move the player their own way (`fr.limbbylimb.api.client.ClientLimbHooks`: this mod's movement
+handicaps then stand aside, and that mod applies its own). Nothing outside
+`fr.limbbylimb.api` is meant to be called from another mod.
+
+## Building
+
+Requires a Java 25 runtime for Gradle (the toolchains are fetched automatically).
+
+```
+gradlew :26.3-fabric:build         # jar in versions/26.3-fabric/build/libs/
+gradlew :26.3-fabric:runClient     # development client
+gradlew :26.3-fabric:runAutotest   # automatic test (log and screenshots in run-26.3-fabric/)
+gradlew :26.3-fabric:runClient2    # second development client ("Temoin"), to join the first over LAN
+```
+
+Two-client test of the limbs over LAN: start `runAutotest` with `LIMBBYLIMB_AUTOTEST_LAN=host`, wait
+for "waiting for Temoin" in its log, then `runClient2` with `LIMBBYLIMB_AUTOTEST_LAN=guest`. Each
+writes its own result (`run-26.3-fabric/logs/latest.log`, `run-client2-26.3-fabric/logs/latest.log`).
+The same with `grab-host` and `grab-guest` tests grabbing and tearing limbs off a real player
+(screenshots `limbbylimb-grab-*`).
+
+## License
+
+All rights reserved. See [LICENSE](LICENSE).

@@ -1,0 +1,368 @@
+package fr.limbbylimb.client.dev;
+
+import fr.limbbylimb.client.limb.LimbPresence;
+import fr.limbbylimb.client.dev.DevAutoTest.Step;
+import fr.limbbylimb.client.gore.Blood;
+import fr.limbbylimb.client.gore.Decapitations;
+import fr.limbbylimb.client.grab.GrabClient;
+import fr.limbbylimb.grab.GrabTuning;
+import fr.limbbylimb.limb.Limb;
+import fr.limbbylimb.limb.LimbTuning;
+import fr.limbbylimb.limb.SeveredLimb;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.ChatVisiblity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.Supplier;
+
+/**
+ * Tearing the head off, up close. On one client (the full test): the torn neck on a mannequin's torso
+ * (its head taken away on this client only, as the server would say), from the front, the back and from
+ * above, into the hole the spine left; the local player's head torn off by the command (third person:
+ * the head flies up, the spine whipping out of the body after it), then lying on the ground with its
+ * spine, up close from both sides; the same with gore off (no blood, the same shapes). Over LAN, in the
+ * grab test ({@link GrabSteps}): the host grabs the guest by the head with the wheel, pulls it off, the
+ * spine coming out of the body vertebra by vertebra, holds it up and throws it; both sides film the same
+ * moments and check the snap, the spine coming out and the head thrown. Every frame of every head and
+ * spine is checked ({@link SpineFrameCheck}). Screenshots {@code decap-*} and {@code grab-*-head-*}.
+ */
+final class DecapitationSteps {
+
+    private static final double X = 150.5;
+    private static final double Y = -60.0;
+    private static final double Z = 40.5;
+    private static final double MANNEQUIN_Z = Z + 1.9;
+    private static final double MANNEQUIN_LIFT = 0.6;
+    private static final String MANNEQUIN = "@e[type=minecraft:mannequin,tag=limbbylimb_decap]";
+    private static final int ZOOMED_FOV = 30;
+    private static final int ROUND_TRIP = 5;
+
+    private static final int SPINE_FALL_TICKS = 20;
+    private static final int SPINE_STILL_TICKS = 40;
+    private static final double SPINE_STILL_TRAVEL = 0.1;
+    private static final double SPINE_STILL_MOTION = 0.001;
+
+    private static SpineFrameCheck spineCheck = new SpineFrameCheck();
+    private static boolean measuringSpine;
+    private static double spineTravel;
+
+    /** Every head and spine drawn from now on is checked, until {@link #reportSpines}. */
+    static void checkSpines() {
+        spineCheck = new SpineFrameCheck();
+        Decapitations.recordFrames(true);
+    }
+
+    /** Checks the frames drawn since the last call. */
+    static void checkSpineFrames() {
+        spineCheck.check(DevAutoTest.stepName());
+        Minecraft mc = Minecraft.getInstance();
+        if (measuringSpine && mc.player != null) spineTravel += Math.max(0.0, Decapitations.spineMotion(mc.player.getUUID()));
+    }
+
+    /**
+     * Once the head lies still, its spine has {@link #SPINE_FALL_TICKS} to come down on the ground, then
+     * moves, all told over {@link #SPINE_STILL_TICKS}, no more than {@link #SPINE_STILL_TRAVEL}, and hardly
+     * at all at the end ({@link #SPINE_STILL_MOTION}): a spine that keeps creeping round would go on.
+     */
+    private static List<Step> spineSettles(Minecraft mc, String name) {
+        List<Step> steps = new ArrayList<>();
+        steps.add(new Step(name, SPINE_FALL_TICKS, () -> DevAutoTest.waitUntil("the head at rest", 120,
+                () -> head(mc, mc.player) != null && head(mc, mc.player).isResting())));
+        steps.add(new Step(name + "-measure", SPINE_STILL_TICKS, () -> {
+            spineTravel = 0.0;
+            measuringSpine = true;
+        }));
+        steps.add(new Step(name + "-still", 0, () -> {
+            measuringSpine = false;
+            double motion = Decapitations.spineMotion(mc.player.getUUID());
+            DevAutoTest.log(format("%s: the spine moved %.4f blocks in %d ticks at rest, %.5f in the last", name, spineTravel, SPINE_STILL_TICKS, motion));
+            if (spineTravel > SPINE_STILL_TRAVEL || motion > SPINE_STILL_MOTION) {
+                DevAutoTest.fail(format("the spine keeps moving at rest (%.4f blocks in %d ticks, %.5f in the last)", spineTravel, SPINE_STILL_TICKS, motion));
+            }
+        }));
+        return steps;
+    }
+
+    static void reportSpines() {
+        spineCheck.report();
+        Decapitations.recordFrames(false);
+    }
+    private static int fov;
+    private static String clientSettings = "";
+    private static int drops;
+
+    private DecapitationSteps() {}
+
+    static List<Step> steps(Minecraft mc) {
+        List<Step> steps = new ArrayList<>();
+        steps.add(new Step("decap", 20, () -> {
+            mc.options.chatVisibility().set(ChatVisiblity.HIDDEN);
+            fov = mc.options.fov().get();
+            mc.options.fov().set(ZOOMED_FOV);
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            DevGame.hideHud(mc, true);
+            DevGame.command(mc, "kill @e[type=limbbylimb:severed_limb]");
+            DevGame.command(mc, format("summon minecraft:mannequin %.2f %.2f %.2f {NoGravity:1b,immovable:1b,Rotation:[180f,0f],Tags:[\"limbbylimb_decap\"]}",
+                    X, Y + MANNEQUIN_LIFT, MANNEQUIN_Z));
+            checkSpines();
+            DevAutoTest.watch(DecapitationSteps::checkSpineFrames);
+            view(mc, 0, 3.8, 1.0);
+        }));
+        steps.add(new Step("decap-neck", 10, () -> {
+            LivingEntity mannequin = mannequin(mc);
+            if (mannequin == null) {
+                DevAutoTest.fail("no mannequin to take the head off");
+                return;
+            }
+            LimbPresence.set(mannequin.getUUID(), EnumSet.of(Limb.HEAD));
+        }));
+        steps.addAll(neckShots(mc, "decap-neck"));
+
+        // The local player's head, off by the command: the head flies, the spine whips out after it.
+        steps.add(new Step("decap-player", ROUND_TRIP, () -> {
+            mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+            mc.options.fov().set(55);
+            DevGame.command(mc, format("tp @s %.2f %.2f %.2f 0 10", X - 6.0, Y, Z));
+            DevGame.command(mc, "limb @s head remove");
+            DevAutoTest.waitUntil("the head torn off", 40, () -> !LimbPresence.isPresent(mc.player, Limb.HEAD));
+        }));
+        steps.add(new Step("decap-player-burst", 2, () -> DevAutoTest.shot(mc, "decap-player-burst")));
+        steps.add(new Step("decap-player-flying", 0, () -> {
+            DevAutoTest.shot(mc, "decap-player-flying");
+            if (head(mc, mc.player) == null) DevAutoTest.fail("no head thrown off the player");
+            if (!Decapitations.isFollowed(mc.player.getUUID())) DevAutoTest.fail("no spine hanging from the thrown head");
+            if (!LimbPresence.isPresent(mc.player, Limb.RIGHT_ARM)) DevAutoTest.fail("the head command took an arm too");
+            DevAutoTest.waitUntil("the head at rest", 120, () -> head(mc, mc.player) != null && head(mc, mc.player).isResting());
+        }));
+        steps.add(new Step("decap-player-rest", 30, () -> DevAutoTest.shot(mc, "decap-player-headless")));
+        steps.add(new Step("decap-head", 5, () -> lookAtHead(mc, 45)));
+        steps.add(new Step("decap-head-shot", 2, () -> DevAutoTest.shot(mc, "decap-head")));
+        steps.add(new Step("decap-head-other-side", 5, () -> lookAtHead(mc, 225)));
+        steps.add(new Step("decap-head-other-side-shot", 0, () -> DevAutoTest.shot(mc, "decap-head-other-side")));
+        // Left alone on the ground, the spine settles and lies still; again once the block under the head is gone.
+        steps.addAll(spineSettles(mc, "decap-spine-landed"));
+        steps.add(new Step("decap-spine-drop", 0, () -> {
+            SeveredLimb head = head(mc, mc.player);
+            if (head == null) {
+                DevAutoTest.fail("no head on the ground to drop");
+                return;
+            }
+            int x = (int) Math.floor(head.getX());
+            int y = (int) Math.floor(head.getY()) - 1;
+            int z = (int) Math.floor(head.getZ());
+            DevGame.command(mc, format("fill %d %d %d %d %d %d minecraft:air", x - 1, y, z - 1, x + 1, y, z + 1));
+            DevAutoTest.waitUntil("the head falling", 20, () -> head(mc, mc.player) != null && !head(mc, mc.player).isResting());
+        }));
+        steps.addAll(spineSettles(mc, "decap-spine-dropped"));
+
+        // Gore off: the same tear, the same shapes, no blood.
+        steps.add(new Step("decap-gore-off", 30, () -> {
+            DevGame.command(mc, "limb @s head restore");
+            DevGame.command(mc, "kill @e[type=limbbylimb:severed_limb]");
+            clientSettings = DismemberSteps.read(DismemberSteps.clientSettingsFile());
+            DismemberSteps.write(DismemberSteps.clientSettingsFile(), clientSettings.replace("gore=true", "gore=false"));
+        }));
+        steps.add(new Step("decap-gore-off-tear", ROUND_TRIP, () -> {
+            if (!LimbPresence.isPresent(mc.player, Limb.HEAD)) DevAutoTest.fail("the head did not come back");
+            Blood.clear();
+            drops = Blood.drops().size();
+            DevGame.command(mc, format("tp @s %.2f %.2f %.2f 0 10", X - 6.0, Y, Z + 4.0));
+            DevGame.command(mc, "limb @s head remove");
+            DevAutoTest.waitUntil("the head at rest, gore off", 140, () -> head(mc, mc.player) != null && head(mc, mc.player).isResting());
+        }));
+        steps.add(new Step("decap-gore-off-head", 25, () -> {
+            if (Blood.drops().size() > drops) DevAutoTest.fail("blood with gore off");
+            lookAtHead(mc, 45);
+        }));
+        steps.add(new Step("decap-gore-off-head-shot", 0, () -> {
+            DevAutoTest.shot(mc, "decap-gore-off-head");
+            mc.options.fov().set(ZOOMED_FOV);
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            view(mc, 0, 3.8, 1.0);
+        }));
+        steps.add(new Step("decap-gore-off-neck", 3, () -> {}));
+        steps.add(new Step("decap-gore-off-neck-shot", 0, () -> DevAutoTest.shot(mc, "decap-gore-off-neck")));
+        steps.add(new Step("decap-gore-on", 30, () -> DismemberSteps.write(DismemberSteps.clientSettingsFile(), clientSettings)));
+
+        steps.add(new Step("decap-end", ROUND_TRIP, () -> {
+            reportSpines();
+            DevAutoTest.watch(() -> {});
+            DevGame.command(mc, "limb @s head restore");
+            DevGame.command(mc, "kill " + MANNEQUIN);
+            DevGame.command(mc, "kill @e[type=limbbylimb:severed_limb]");
+            mc.options.fov().set(fov);
+            DevGame.hideHud(mc, false);
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            mc.options.chatVisibility().set(ChatVisiblity.FULL);
+        }));
+        return steps;
+    }
+
+    /**
+     * The mannequin's torn neck: the whole body from the front and the back, then close, from above, into
+     * the hole (a camera of the test's own, the player standing aside: the player's eyes cannot be there).
+     */
+    private static List<Step> neckShots(Minecraft mc, String name) {
+        List<Step> steps = new ArrayList<>();
+        Vec3 neck = new Vec3(X, Y + MANNEQUIN_LIFT + 1.45, MANNEQUIN_Z);
+        for (String view : new String[] {"front", "back", "above", "above-back"}) {
+            steps.add(new Step(name + "-" + view, 3, () -> {
+                switch (view) {
+                    case "back" -> view(mc, 180, 3.8, 1.0);
+                    case "above", "above-back" -> {
+                        mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+                        DevGame.command(mc, format("tp @s %.2f %.2f %.2f 0 0", X - 4.0, Y, MANNEQUIN_Z));
+                        double back = view.equals("above") ? -0.45 : 0.45;
+                        DevCamera.lookAt(neck.add(0.0, 0.7, back), neck);
+                    }
+                    default -> view(mc, 0, 3.8, 1.0);
+                }
+            }));
+            steps.add(new Step(name + "-" + view + "-shot", 0, () -> {
+                DevAutoTest.shot(mc, name + "-" + view);
+                DevCamera.lookAt(null, Vec3.ZERO);
+                mc.options.setCameraType(CameraType.FIRST_PERSON);
+            }));
+        }
+        return steps;
+    }
+
+    // --- Over LAN, in the grab test ---
+
+    /** The head torn off the held guest, filmed on either side at the same moments of the grab's clock. */
+    static void grab(List<Step> steps, Minecraft mc, String side, Supplier<Player> grabber, boolean host) {
+        String name = "grab-" + side + "-head";
+        if (host) {
+            steps.add(new Step(name + "-wheel", 3, () -> DevAutoTest.press(mc.options.keyUse)));
+            steps.add(new Step(name + "-wheel-hover", 2, () -> GrabSteps.hover(mc, Limb.HEAD)));
+            steps.add(new Step(name + "-wheel-shot", 0, () -> DevAutoTest.shot(mc, name + "-wheel")));
+            steps.add(new Step(name + "-choose", 0, () -> GrabSteps.choose(mc, Limb.HEAD)));
+        }
+        steps.add(new Step(name + "-start", 0, () -> DevAutoTest.waitUntil("the head tear to start", host ? 60 : 20 * 180,
+                () -> GrabSteps.timing(grabber.get(), GrabClient.Timing::sinceTear) >= 0 && tearing(grabber.get()) == Limb.HEAD)));
+        GrabSteps.at(steps, name + "-reach", grabber, GrabClient.Timing::sinceTear, 3.0F, () -> DevAutoTest.shot(mc, name + "-reach"));
+        GrabSteps.at(steps, name + "-windup", grabber, GrabClient.Timing::sinceTear, 7.0F, () -> DevAutoTest.shot(mc, name + "-windup"));
+        GrabSteps.at(steps, name + "-tension", grabber, GrabClient.Timing::sinceTear, 16.0F, () -> {
+            DevAutoTest.shot(mc, name + "-tension");
+            GrabSteps.filmFromFront();
+        });
+        steps.add(new Step(name + "-tension-front", 0, () -> DevAutoTest.shot(mc, name + "-tension-front")));
+        GrabSteps.at(steps, name + "-snap", grabber, GrabClient.Timing::sinceSnap, 1.0F, () -> {
+            DevAutoTest.shot(mc, name + "-snap");
+            checkSnap(mc, grabber.get());
+        });
+        GrabSteps.at(steps, name + "-spine", grabber, GrabClient.Timing::sinceSnap, 6.0F, () -> {
+            DevAutoTest.shot(mc, name + "-spine");
+            checkSpineComingOut(mc, grabber.get(), 1, LimbTuning.SPINE_VERTEBRAE - 1);
+            GrabSteps.filmFromSide(mc);
+        });
+        steps.add(new Step(name + "-spine-side", 0, () -> DevAutoTest.shot(mc, name + "-spine-side")));
+        GrabSteps.at(steps, name + "-out", grabber, GrabClient.Timing::sinceSnap, 16.0F, () -> {
+            DevAutoTest.shot(mc, name + "-out");
+            checkSpineComingOut(mc, grabber.get(), LimbTuning.SPINE_VERTEBRAE, LimbTuning.SPINE_VERTEBRAE);
+            GrabSteps.firstPerson(mc);
+        });
+        steps.add(new Step(name + "-out-first-person", 0, () -> {
+            DevAutoTest.shot(mc, name + "-out-first-person");
+            GrabSteps.filmFromSide(mc);
+            GrabSteps.filmFromFront();
+        }));
+        steps.add(new Step(name + "-out-front", 0, () -> DevAutoTest.shot(mc, name + "-out-front")));
+        float thrown = GrabTuning.HEAD_THROW_TICK - GrabTuning.HEAD_SNAP_TICK;
+        GrabSteps.at(steps, name + "-thrown", grabber, GrabClient.Timing::sinceSnap, thrown + 4.0F, () -> {
+            DevAutoTest.shot(mc, name + "-thrown");
+            checkThrown(mc, grabber.get());
+            GrabSteps.filmFromSide(mc);
+        });
+        steps.add(new Step(name + "-landed", 30, () -> {}));
+        steps.add(new Step(name + "-landed-shot", 0, () -> DevAutoTest.shot(mc, name + "-landed")));
+    }
+
+    /** The snap of the head came when it should, and the head is gone from the body but in the hand. */
+    private static void checkSnap(Minecraft mc, @Nullable Player grabber) {
+        Player held = grabber == mc.player ? GrabSteps.other(mc) : mc.player;
+        GrabClient.Timing timing = grabber == null ? null : GrabClient.timing(grabber);
+        if (held == null || timing == null) {
+            DevAutoTest.fail("the grab ended before the head's snap");
+            return;
+        }
+        DevAutoTest.log(format("snap of the head %.0f ticks into the tear (the server's: %d)", timing.snapAfter(), GrabTuning.HEAD_SNAP_TICK));
+        if (Math.abs(timing.snapAfter() - GrabTuning.HEAD_SNAP_TICK) > 2) DevAutoTest.fail("the head did not go at the snap");
+        if (LimbPresence.isPresent(held, Limb.HEAD)) DevAutoTest.fail("the head is still on after the snap");
+        if (head(mc, held) != null) DevAutoTest.fail("the head was thrown at the snap instead of staying in the hand");
+        if (!Decapitations.isFollowed(held.getUUID())) DevAutoTest.fail("no spine following the torn-off head");
+    }
+
+    /** Between {@code least} and {@code most} vertebrae out of the body. */
+    private static void checkSpineComingOut(Minecraft mc, @Nullable Player grabber, int least, int most) {
+        Player held = grabber == mc.player ? GrabSteps.other(mc) : mc.player;
+        int out = held == null ? -1 : Decapitations.vertebraeOut(held.getUUID());
+        DevAutoTest.log(format("vertebrae out of the body: %d", out));
+        if (out < least || out > most) DevAutoTest.fail(format("%d vertebrae out of the body, %d to %d expected", out, least, most));
+    }
+
+    /** The head was thrown, the spine with it, from near the grabber's hand. */
+    private static void checkThrown(Minecraft mc, @Nullable Player grabber) {
+        Player held = grabber == mc.player ? GrabSteps.other(mc) : mc.player;
+        SeveredLimb head = held == null ? null : head(mc, held);
+        if (head == null || grabber == null) {
+            DevAutoTest.fail("no thrown head");
+            return;
+        }
+        DevAutoTest.log(format("the thrown head %.2f blocks from the grabber, moving %s", head.distanceTo(grabber), head.getDeltaMovement()));
+        if (head.distanceTo(grabber) > 6.0) DevAutoTest.fail("the head was thrown from far off the grabber");
+        if (!Decapitations.isFollowed(held.getUUID())) DevAutoTest.fail("the thrown head has no spine");
+    }
+
+    @Nullable
+    private static Limb tearing(@Nullable Player grabber) {
+        GrabClient.Timing timing = grabber == null ? null : GrabClient.timing(grabber);
+        return timing == null ? null : timing.tearing();
+    }
+
+    /** {@code owner}'s thrown head, if any. */
+    @Nullable
+    private static SeveredLimb head(Minecraft mc, Player owner) {
+        for (Entity entity : mc.level.entitiesForRendering()) {
+            if (entity instanceof SeveredLimb severed && severed.limb().isHead() && severed.owner().equals(owner.getUUID())) return severed;
+        }
+        return null;
+    }
+
+    /** The player's own head on the ground, close, from {@code bearing}, first person. */
+    private static void lookAtHead(Minecraft mc, float bearing) {
+        SeveredLimb head = head(mc, mc.player);
+        if (head == null) {
+            DevAutoTest.fail("no head on the ground to look at");
+            return;
+        }
+        DevAutoTest.log(format("head at rest at %.2f %.2f %.2f", head.getX(), head.getY(), head.getZ()));
+        mc.options.setCameraType(CameraType.FIRST_PERSON);
+        mc.options.fov().set(ZOOMED_FOV + 15);
+        DismemberSteps.look(mc, head.position(), bearing, 1.6, 0.15);
+    }
+
+    private static LivingEntity mannequin(Minecraft mc) {
+        for (Entity entity : mc.level.entitiesForRendering()) {
+            if (entity instanceof LivingEntity living && entity != mc.player && entity.distanceToSqr(X, Y + MANNEQUIN_LIFT, MANNEQUIN_Z) < 4) return living;
+        }
+        return null;
+    }
+
+    private static void view(Minecraft mc, float bearing, double distance, double height) {
+        DismemberSteps.look(mc, new Vec3(X, Y, MANNEQUIN_Z), bearing + 180, distance, MANNEQUIN_LIFT + height);
+    }
+
+    private static String format(String pattern, Object... values) {
+        return String.format(Locale.ROOT, pattern, values);
+    }
+}

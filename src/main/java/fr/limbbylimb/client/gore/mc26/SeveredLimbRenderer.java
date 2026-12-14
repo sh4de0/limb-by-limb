@@ -1,0 +1,94 @@
+package fr.limbbylimb.client.gore.mc26;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import fr.limbbylimb.client.ClientConfig;
+import fr.limbbylimb.client.gore.GoreMaterial;
+import fr.limbbylimb.client.gore.TornMesh;
+import fr.limbbylimb.limb.Limb;
+import fr.limbbylimb.limb.SeveredLimb;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.DefaultPlayerSkin;
+import net.minecraft.world.entity.player.PlayerModelType;
+import net.minecraft.world.entity.player.PlayerSkin;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3fc;
+
+import java.util.UUID;
+
+/**
+ * Draws a {@link SeveredLimb} (26.x), but a head ({@link HeadRenderer} does, with its spine): the limb from its torn end ({@link TornMesh.Part#SEVERED}) to the
+ * hand or foot, in its owner's skin (the default skin for their UUID if this client does not know them),
+ * outer layer included, turned as the entity says and sunk into the ground at the end of its time.
+ */
+public final class SeveredLimbRenderer extends EntityRenderer<SeveredLimb, SeveredLimbRenderState> {
+
+    private static final float SHADOW_RADIUS = 0.25F;
+
+    public SeveredLimbRenderer(EntityRendererProvider.Context context) {
+        super(context);
+        shadowRadius = SHADOW_RADIUS;
+    }
+
+    @Override
+    public SeveredLimbRenderState createRenderState() {
+        return new SeveredLimbRenderState();
+    }
+
+    @Override
+    public void extractRenderState(SeveredLimb severed, SeveredLimbRenderState state, float partialTick) {
+        super.extractRenderState(severed, state, partialTick);
+        Vec3 offset = severed.drawnOffset(partialTick);
+        state.x += offset.x;
+        state.y += offset.y;
+        state.z += offset.z;
+        UUID owner = severed.owner();
+        PlayerSkin skin = skinOf(owner);
+        state.limb = severed.limb();
+        state.skin = skin.body().texturePath();
+        state.slim = skin.model() == PlayerModelType.SLIM;
+        state.seed = owner.hashCode();
+        state.gore = ClientConfig.gore();
+        severed.orientation(partialTick, state.orientation);
+        state.sink = severed.sink(partialTick);
+    }
+
+    /** {@code owner}'s skin, or the default one for their UUID if this client does not know them. */
+    static PlayerSkin skinOf(UUID owner) {
+        ClientPacketListener connection = Minecraft.getInstance().getConnection();
+        PlayerInfo info = connection == null ? null : connection.getPlayerInfo(owner);
+        return info != null ? info.getSkin() : DefaultPlayerSkin.get(owner);
+    }
+
+    @Override
+    public void submit(SeveredLimbRenderState state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
+        // A head is drawn with its spine, from where it came out of the hand (HeadRenderer): here only its shadow.
+        if (state.limb.isHead()) {
+            super.submit(state, poseStack, collector, camera);
+            return;
+        }
+        TornMesh mesh = TornMesh.of(state.limb, state.slim, state.seed, TornMesh.Part.SEVERED, state.gore);
+        poseStack.pushPose();
+        poseStack.translate(0.0F, SeveredLimb.halfThickness(state.limb) - state.sink, 0.0F);
+        poseStack.rotate(state.orientation);
+        // Model space, as the living entity renderer turns it: x and y flipped, the player's scale.
+        poseStack.scale(-Limb.PIXEL * 16.0F, -Limb.PIXEL * 16.0F, Limb.PIXEL * 16.0F);
+        Vector3fc center = mesh.center();
+        poseStack.translate(-center.x() / 16.0F, -center.y() / 16.0F, -center.z() / 16.0F);
+        int overlay = OverlayTexture.NO_OVERLAY;
+        GoreQuads.submit(collector, poseStack, RenderTypes.entityTranslucent(state.skin), mesh.quads(TornMesh.Layer.SKIN), state.lightCoords, overlay);
+        GoreQuads.submit(collector, poseStack, RenderTypes.entityTranslucent(state.skin), mesh.quads(TornMesh.Layer.SLEEVE), state.lightCoords, overlay);
+        if (state.gore) {
+            GoreQuads.submit(collector, poseStack, RenderTypes.entityCutout(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.GORE), state.lightCoords, overlay);
+        }
+        poseStack.popPose();
+        super.submit(state, poseStack, collector, camera);
+    }
+}

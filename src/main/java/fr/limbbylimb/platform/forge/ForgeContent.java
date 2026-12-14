@@ -1,0 +1,24 @@
+package fr.limbbylimb.platform.forge;
+
+import fr.limbbylimb.ModContent;
+import fr.limbbylimb.LimbByLimb;
+import fr.limbbylimb.limb.SeveredLimb;
+import net.minecraft.world.entity.EntityType;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
+
+/** Forge's API (NeoForge 1.20.1): registers the {@link ModContent}. */
+final class ForgeContent {
+
+    private ForgeContent() {}
+
+    static void register(IEventBus modBus) {
+        DeferredRegister<EntityType<?>> entities = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, LimbByLimb.MOD_ID);
+        RegistryObject<EntityType<SeveredLimb>> severedLimb = entities.register(ModContent.SEVERED_LIMB,
+                () -> ModContent.severedLimbType().build(ModContent.SEVERED_LIMB));
+        ModContent.bind(severedLimb);
+        entities.register(modBus);
+    }
+}

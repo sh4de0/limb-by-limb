@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "${id}",
+  "version": "${version}",
+  "name": "${name}",
+  "description": "Limb by Limb: realistic dismemberment. Grab a player, tear off the limb you pick, and fight on with what is left.",
+  "authors": ["sh4de0"],
+  "license": "${license}",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["fr.limbbylimb.platform.fabric.LimbByLimbFabric"],
+    "client": ["fr.limbbylimb.platform.fabric.LimbByLimbFabricClient"]
+  },
+  "mixins": ["${id}.mixins.json", "${id}-${generation}.mixins.json"],
+  "accessWidener": "${id}.accesswidener",
+  "depends": {
+    "fabricloader": ">=${fabric_loader}",
+    "minecraft": "${mc_compat}",
+    "java": ">=${java}",
+    "fabric-api": "*"
+  }
+}

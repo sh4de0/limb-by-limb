@@ -1,0 +1,417 @@
+package fr.limbbylimb.client.grab;
+
+import fr.limbbylimb.client.ClientConfig;
+import fr.limbbylimb.client.Hud;
+import fr.limbbylimb.client.KeyBindings;
+import fr.limbbylimb.client.limb.LimbPresence;
+import fr.limbbylimb.grab.GrabGeometry;
+import fr.limbbylimb.grab.GrabTuning;
+import fr.limbbylimb.limb.BodyFrame;
+import fr.limbbylimb.limb.Limb;
+import fr.limbbylimb.network.GrabActionPayload;
+import fr.limbbylimb.network.GrabStatePayload;
+import fr.limbbylimb.network.ModNetwork;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Vector3f;
+
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+//? if >=26.1 {
+/*import fr.limbbylimb.client.grab.mc26.LimbWheelScreen;
+*///?} else {
+import fr.limbbylimb.client.grab.mc1.LimbWheelScreen;
+//?}
+
+/**
+ * The grabs this client knows of, as the server said ({@link GrabStatePayload}), and the local player's
+ * part in them: the grab key ({@link KeyBindings#GRAB}: grab the player in front, or let go), holding
+ * the use button while holding someone to open the limb wheel ({@link LimbWheelScreen}). Keeps the
+ * clock every grab is animated by (client ticks: the start of a grab, of a tear and its snap are the
+ * moments this client heard of them, so each client plays the same animation at the same pace), and
+ * each held body's swing. Decides only: {@link GrabScene} works out each frame. Game thread only.
+ */
+public final class GrabClient {
+
+    /** By the grabber's entity id. */
+    private static final Map<Integer, Hold> HOLDS = new HashMap<>();
+    private static long ticks;
+    @Nullable
+    private static ClientLevel level;
+    private static boolean toldHeld;
+
+    /** One grab as this client sees it. Read by {@link GrabScene}. */
+    static final class Hold {
+        final int grabberId;
+        final int heldId;
+        /** Whether this client saw it begin (else it caught up with one under way: no lift). */
+        final boolean fresh;
+        final float start;
+        /** Where the held player stood, from where they are held at the start (world), and their body's turn. */
+        Vec3 liftFrom = Vec3.ZERO;
+        float liftFromYaw;
+        /** Picks the held player's struggle, the same on every client. */
+        float phaseSeed;
+        @Nullable
+        Limb tearing;
+        Limb hand = Limb.RIGHT_ARM;
+        float tearStart;
+        float snapAt = Float.NaN;
+        float releasedAt = Float.NaN;
+        float releasedYaw;
+        final Vector3f[] releasedHands = new Vector3f[Limb.values().length];
+        private float roll;
+        private float pitch;
+        private float previousRoll;
+        private float previousPitch;
+        private float rollSpeed;
+        private float pitchSpeed;
+        @Nullable
+        private Vec3 lastMotion;
+
+        Hold(int grabberId, int heldId, boolean fresh, float start) {
+            this.grabberId = grabberId;
+            this.heldId = heldId;
+            this.fresh = fresh;
+            this.start = start;
+        }
+
+        boolean isReleased() {
+            return !Float.isNaN(releasedAt);
+        }
+
+        float swingRoll(float partialTick) {
+            return Mth.lerp(partialTick, previousRoll, roll);
+        }
+
+        float swingPitch(float partialTick) {
+            return Mth.lerp(partialTick, previousPitch, pitch);
+        }
+
+        /** The body hangs from the hands like a pendulum: the grabber's change of speed swings it (a damped spring). */
+        void swing(Player grabber) {
+            previousRoll = roll;
+            previousPitch = pitch;
+            Vec3 motion = grabber.position().subtract(grabber.xo, grabber.yo, grabber.zo);
+            Vec3 change = lastMotion == null ? Vec3.ZERO : motion.subtract(lastMotion);
+            lastMotion = motion;
+            BodyFrame frame = new BodyFrame(grabber.position(), grabber.getYRot(), 1.0F);
+            rollSpeed += (float) change.dot(frame.right()) * GrabAnimationTuning.SWING_GAIN;
+            pitchSpeed += (float) change.dot(frame.forward()) * GrabAnimationTuning.SWING_GAIN;
+            rollSpeed += -GrabAnimationTuning.SWING_STIFFNESS * roll - GrabAnimationTuning.SWING_DAMPING * rollSpeed;
+            pitchSpeed += -GrabAnimationTuning.SWING_STIFFNESS * pitch - GrabAnimationTuning.SWING_DAMPING * pitchSpeed;
+            roll = Mth.clamp(roll + rollSpeed, -GrabAnimationTuning.SWING_MAX, GrabAnimationTuning.SWING_MAX);
+            pitch = Mth.clamp(pitch + pitchSpeed, -GrabAnimationTuning.SWING_MAX, GrabAnimationTuning.SWING_MAX);
+        }
+    }
+
+    private GrabClient() {}
+
+    /**
+     * When a packet handled now takes effect on the grabs' clock: packets are handled during a tick,
+     * before {@link #tick} counts it, so the frames that follow already read one tick more. Stamping
+     * {@code ticks} would start every animation a tick in (a grab's arms jumping to a sixth of the way).
+     */
+    private static float received() {
+        return ticks + 1;
+    }
+
+    /** The grabs' clock: client ticks, plus the frame's partial tick. */
+    static float time(float partialTick) {
+        return ticks + partialTick;
+    }
+
+    // --- From the server ---
+
+    public static void onState(GrabStatePayload state) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        GrabGeometry.setLongArms(state.longArms());
+        Hold current = HOLDS.get(state.grabber());
+        if (!state.holds()) {
+            if (current != null && !current.isReleased()) release(current, mc);
+            return;
+        }
+        Entity grabber = mc.level.getEntity(state.grabber());
+        Entity held = mc.level.getEntity(state.held());
+        if (current == null || current.isReleased() || current.heldId != state.held()) {
+            current = new Hold(state.grabber(), state.held(), state.fresh(), received());
+            if (held != null) {
+                current.phaseSeed = (held.getUUID().hashCode() & 0xFFFF) / 997.0F;
+                current.liftFromYaw = held instanceof Player player ? player.yBodyRot : held.getYRot();
+                if (grabber instanceof Player grabbing && state.fresh()) {
+                    current.liftFrom = held.position().subtract(GrabGeometry.heldFeet(grabbing.position(), grabbing.getYRot(), grabbing.getScale()));
+                }
+            }
+            HOLDS.put(state.grabber(), current);
+            if (state.fresh() && held != null) {
+                play(held, SoundEvents.PLAYER_ATTACK_KNOCKBACK, 0.9F, 0.7F);
+                play(held, SoundEvents.PLAYER_HURT, 0.6F, 1.2F);
+            }
+        }
+        if (state.tearing() != null && state.fresh()) {
+            current.tearing = state.tearing();
+            current.hand = state.hand() != null ? state.hand() : Limb.RIGHT_ARM;
+            current.tearStart = received();
+            current.snapAt = Float.NaN;
+        }
+    }
+
+    /** The server took {@code limbs} off {@code player}: a tear under way on them snaps now. */
+    public static void onTorn(UUID player, Set<Limb> limbs) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        for (Hold hold : HOLDS.values()) {
+            Entity held = mc.level.getEntity(hold.heldId);
+            if (held != null && held.getUUID().equals(player) && hold.tearing != null && limbs.contains(hold.tearing) && Float.isNaN(hold.snapAt)) {
+                hold.snapAt = received();
+            }
+        }
+    }
+
+    /** Let go: the grabber's arms and the held player's limbs blend back from where they were. */
+    private static void release(Hold hold, Minecraft mc) {
+        Entity grabber = mc.level.getEntity(hold.grabberId);
+        Entity held = mc.level.getEntity(hold.heldId);
+        if (grabber instanceof Player grabbing) {
+            GrabScene last = GrabScene.compute(hold, grabbing, held instanceof Player player ? player : null, 1.0F);
+            for (Limb arm : new Limb[] {Limb.RIGHT_ARM, Limb.LEFT_ARM}) hold.releasedHands[arm.ordinal()] = last.handModel[arm.ordinal()];
+            hold.releasedYaw = last.heldFrame().bodyYaw();
+            if (held instanceof Player player) {
+                player.yBodyRot = player.yBodyRotO = hold.releasedYaw;
+            }
+        }
+        hold.tearing = null;
+        hold.releasedAt = received();
+    }
+
+    // --- Each tick ---
+
+    /** The start of a client tick, before vanilla reads its keys: the grab key and the wheel. */
+    public static void tickInput(Minecraft mc) {
+        LocalPlayer player = mc.player;
+        if (player == null) return;
+        while (KeyBindings.GRAB.consumeClick()) {
+            if (holding(player) != null) {
+                ModNetwork.sendToServer(GrabActionPayload.release());
+            } else if (heldBy(player) == null) {
+                Player target = target(mc, player);
+                if (target != null) ModNetwork.sendToServer(GrabActionPayload.grab(target.getId()));
+                else Hud.actionBar(player, Component.translatable("message.limbbylimb.grab.nobody"));
+            }
+        }
+        Hold hold = holding(player);
+        if (hold == null) return;
+        // Both hands are taken: the use button opens the wheel instead.
+        boolean asked = false;
+        while (mc.options.keyUse.consumeClick()) asked = true;
+        if (asked) openWheel(mc, player, hold);
+    }
+
+    private static void openWheel(Minecraft minecraft, LocalPlayer player, Hold hold) {
+        Entity held = minecraft.level.getEntity(hold.heldId);
+        if (!(held instanceof Player victim)) return;
+        if (hold.tearing != null) return;
+        boolean anyPart = false;
+        for (Limb limb : Limb.values()) anyPart |= LimbPresence.isPresent(victim, limb);
+        if (!anyPart) {
+            Hud.actionBar(player, Component.translatable("message.limbbylimb.grab.no_limbs"));
+            return;
+        }
+        minecraft.setScreen(new LimbWheelScreen(victim));
+    }
+
+    /** The wheel chose {@code limb} of the held player. */
+    public static void tear(Limb limb) {
+        ModNetwork.sendToServer(GrabActionPayload.tear(limb));
+    }
+
+    /** The end of a client tick: the clock, the bodies' turns and swing, the end of tears and releases. */
+    public static void tick(Minecraft mc) {
+        if (mc.level != level) {
+            HOLDS.clear();
+            level = mc.level;
+        }
+        if (mc.level == null || mc.isPaused()) return;
+        ticks++;
+        for (Iterator<Hold> it = HOLDS.values().iterator(); it.hasNext(); ) {
+            Hold hold = it.next();
+            float now = ticks;
+            Entity grabber = mc.level.getEntity(hold.grabberId);
+            if (!(grabber instanceof Player grabbing) || hold.isReleased() && now - hold.releasedAt > GrabAnimationTuning.RELEASE_TICKS) {
+                it.remove();
+                continue;
+            }
+            if (hold.isReleased()) continue;
+            hold.swing(grabbing);
+            // The bodies turn with the grabber's facing (as on the server): wounds and blood are placed from them.
+            grabbing.yBodyRot = grabbing.getYRot();
+            if (mc.level.getEntity(hold.heldId) instanceof Player held) held.yBodyRot = GrabGeometry.heldYaw(grabbing.getYRot());
+            if (hold.tearing != null) {
+                boolean head = hold.tearing.isHead();
+                int afterSnap = head ? GrabTuning.HEAD_TOTAL_TICKS - GrabTuning.HEAD_SNAP_TICK : GrabTuning.TEAR_FOLLOW_TICKS + GrabTuning.TEAR_RETURN_TICKS;
+                int snapTick = head ? GrabTuning.HEAD_SNAP_TICK : GrabTuning.TEAR_SNAP_TICK;
+                int strainTick = head ? GrabTuning.HEAD_REACH_TICKS + GrabTuning.HEAD_WINDUP_TICKS : GrabTuning.TEAR_REACH_TICKS + GrabTuning.TEAR_WINDUP_TICKS;
+                boolean snapDone = !Float.isNaN(hold.snapAt) && now - hold.snapAt >= afterSnap;
+                boolean snapMissed = Float.isNaN(hold.snapAt) && now - hold.tearStart > snapTick + GrabAnimationTuning.SNAP_WAIT_TICKS;
+                if (snapDone || snapMissed) hold.tearing = null;
+                else if (now - hold.tearStart == strainTick) strain(mc, hold);
+            }
+        }
+        tellHeld(mc);
+    }
+
+    /** The pull begins: the held player cries out, the limb creaks. */
+    private static void strain(Minecraft mc, Hold hold) {
+        Entity held = mc.level.getEntity(hold.heldId);
+        if (held == null) return;
+        play(held, SoundEvents.PLAYER_HURT, 0.8F, 1.35F);
+        play(held, ClientConfig.gore() ? SoundEvents.HONEY_BLOCK_SLIDE : SoundEvents.WOOL_HIT, 1.0F, 0.6F);
+    }
+
+    /** Replaces vanilla's "press sneak to dismount" (sneaking does not let go here) with who holds the local player. */
+    private static void tellHeld(Minecraft mc) {
+        LocalPlayer player = mc.player;
+        Hold hold = player == null ? null : heldBy(player);
+        boolean riding = hold != null && player.getVehicle() != null && player.getVehicle().getId() == hold.grabberId;
+        if (riding && !toldHeld) {
+            Hud.actionBar(player, Component.translatable("message.limbbylimb.grab.held", player.getVehicle().getDisplayName()));
+        }
+        toldHeld = riding;
+    }
+
+    // --- Questions ---
+
+    /** The grab {@code grabber} is holding someone in (not let go), or null. */
+    @Nullable
+    static Hold holding(Entity grabber) {
+        Hold hold = HOLDS.get(grabber.getId());
+        return hold != null && !hold.isReleased() ? hold : null;
+    }
+
+    /** The grab {@code held} is held in (not let go), or null. */
+    @Nullable
+    static Hold heldBy(Entity held) {
+        for (Hold hold : HOLDS.values()) if (hold.heldId == held.getId() && !hold.isReleased()) return hold;
+        return null;
+    }
+
+    public static boolean isHolding(Entity player) {
+        return holding(player) != null;
+    }
+
+    public static boolean isHeld(Entity player) {
+        return heldBy(player) != null;
+    }
+
+    /** Whether {@code player} is held by someone tearing their head off. */
+    public static boolean isTearingHead(Entity player) {
+        Hold hold = heldBy(player);
+        return hold != null && hold.tearing == Limb.HEAD;
+    }
+
+    /** The scene {@code player} takes part in this frame as grabber (also while letting go), or null. */
+    @Nullable
+    public static GrabScene asGrabber(Player player, float partialTick) {
+        Hold hold = HOLDS.get(player.getId());
+        if (hold == null || Minecraft.getInstance().level == null) return null;
+        Entity held = Minecraft.getInstance().level.getEntity(hold.heldId);
+        return GrabScene.compute(hold, player, held instanceof Player victim ? victim : null, partialTick);
+    }
+
+    /** The scene {@code player} takes part in this frame as the one held (also while let go), or null. */
+    @Nullable
+    public static GrabScene asHeld(Player player, float partialTick) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return null;
+        for (Hold hold : HOLDS.values()) {
+            if (hold.heldId != player.getId()) continue;
+            if (mc.level.getEntity(hold.grabberId) instanceof Player grabber) return GrabScene.compute(hold, grabber, player, partialTick);
+        }
+        return null;
+    }
+
+    /**
+     * For the automatic test: where the grab of {@code grabber} is, in ticks of this client's clock since
+     * it began, since its tear began and since the tear snapped (NaN when it did not), and the limb being
+     * torn; null when {@code grabber} holds nobody.
+     */
+    public record Timing(float sinceGrab, float sinceTear, float sinceSnap, @Nullable Limb tearing, float snapAfter) {}
+
+    @Nullable
+    public static Timing timing(Entity grabber) {
+        Hold hold = holding(grabber);
+        if (hold == null) return null;
+        float now = ticks;
+        return new Timing(now - hold.start, hold.tearing == null ? Float.NaN : now - hold.tearStart, now - hold.snapAt, hold.tearing,
+                hold.snapAt - hold.tearStart);
+    }
+
+    /** The local player's view roll from a grab they are in (degrees). */
+    public static float cameraRoll(float partialTick) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) return 0.0F;
+        GrabScene scene = asGrabber(mc.player, partialTick);
+        if (scene == null) scene = asHeld(mc.player, partialTick);
+        return scene == null ? 0.0F : scene.cameraRoll();
+    }
+
+    /**
+     * Whom the grab key would take: the player under the crosshair, or else the nearest one in front,
+     * within reach ({@link GrabTuning#REACH}, the server checks it again).
+     */
+    @Nullable
+    static Player target(Minecraft mc, LocalPlayer player) {
+        Vec3 eye = player.getEyePosition();
+        double reach = GrabTuning.REACH * player.getScale();
+        if (mc.crosshairPickEntity instanceof Player picked && picked != player && distanceToBox(eye, picked.getBoundingBox()) <= reach) {
+            return picked;
+        }
+        Vec3 look = player.getViewVector(1.0F);
+        Player best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (Player other : mc.level.players()) {
+            if (other == player || other.isSpectator() || !other.isAlive()) continue;
+            double distance = distanceToBox(eye, other.getBoundingBox());
+            Vec3 towards = other.getBoundingBox().getCenter().subtract(eye).normalize();
+            if (distance <= reach && towards.dot(look) > 0.8 && distance < bestDistance) {
+                best = other;
+                bestDistance = distance;
+            }
+        }
+        return best;
+    }
+
+    private static double distanceToBox(Vec3 point, AABB box) {
+        double x = Math.max(Math.max(box.minX - point.x, 0.0), point.x - box.maxX);
+        double y = Math.max(Math.max(box.minY - point.y, 0.0), point.y - box.maxY);
+        double z = Math.max(Math.max(box.minZ - point.z, 0.0), point.z - box.maxZ);
+        return Math.sqrt(x * x + y * y + z * z);
+    }
+
+    private static void play(Entity at, SoundEvent sound, float volume, float pitch) {
+        at.level().playLocalSound(at.getX(), at.getY() + 1.0, at.getZ(), sound, SoundSource.PLAYERS, volume, pitch, false);
+    }
+
+    /** Leaving the world. */
+    public static void clear() {
+        HOLDS.clear();
+        level = null;
+        toldHeld = false;
+    }
+}

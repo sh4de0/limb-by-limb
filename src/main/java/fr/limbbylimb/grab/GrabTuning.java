@@ -1,0 +1,80 @@
+package fr.limbbylimb.grab;
+
+/**
+ * The settings of grabbing a player and tearing a limb off, shared by the server (which decides) and
+ * the clients (which animate it from the same numbers). Distances in blocks at scale 1, times in ticks.
+ */
+public final class GrabTuning {
+
+    /** How far a player can be grabbed: from the grabber's eyes to the nearest point of the target's box (about an arm's length). */
+    public static final double REACH = 1.4;
+    /** The held player's feet, ahead of the grabber's (blocks, along the grabber's facing). */
+    public static final double HOLD_FORWARD = 0.5;
+    /** The held player's feet, above the grabber's: lifted off the ground, their ribs at the grabber's hands. */
+    public static final double HOLD_HEIGHT = 0.42;
+    /**
+     * With long arms ({@link GrabGeometry#longArms}): the held player's feet this far ahead, so that their
+     * body is about this far in front of the grabber's eyes and seen whole, and this much higher.
+     */
+    public static final double LONG_ARMS_HOLD_FORWARD = 1.5;
+    public static final double LONG_ARMS_HOLD_HEIGHT = 0.7;
+    /** With long arms, how long the grabber's arms grow while holding someone (multiplier of each segment). */
+    public static final float ARM_LENGTH_FACTOR = 3.1F;
+    /** The grabber's movement speed while holding someone (multiplier). */
+    public static final double HOLDING_SPEED = 0.55;
+    /** The grabber's jump strength while holding someone (multiplier). */
+    public static final double HOLDING_JUMP = 0.65;
+
+    // --- Tearing a limb off, ticks from the request ---
+
+    /** The tearing hand lets go of the body and grips the limb. */
+    public static final int TEAR_REACH_TICKS = 5;
+    /** Anticipation: the hand pushes the limb in a little before pulling. */
+    public static final int TEAR_WINDUP_TICKS = 4;
+    /** Tension: the hand pulls, the limb stretches and the body is dragged and twisted, shaking. */
+    public static final int TEAR_TENSION_TICKS = 8;
+    /** The limb gives way: the server takes it off then. */
+    public static final int TEAR_SNAP_TICK = TEAR_REACH_TICKS + TEAR_WINDUP_TICKS + TEAR_TENSION_TICKS;
+    /** After the snap, the hand carries on with the pull, then comes back to the body. */
+    public static final int TEAR_FOLLOW_TICKS = 4;
+    public static final int TEAR_RETURN_TICKS = 6;
+    /** From the request to the hand back on the body. */
+    public static final int TEAR_TOTAL_TICKS = TEAR_SNAP_TICK + TEAR_FOLLOW_TICKS + TEAR_RETURN_TICKS;
+
+    // --- Tearing the head off, ticks from the request: the spine comes out with it ---
+
+    /** The hand lets go of the body and grips the top of the head. */
+    public static final int HEAD_REACH_TICKS = 5;
+    /** Anticipation: the head pushed down into the neck. */
+    public static final int HEAD_WINDUP_TICKS = 4;
+    /** Tension: the head pulled up, the neck stretching, the body hanging from it. */
+    public static final int HEAD_TENSION_TICKS = 10;
+    /** The neck gives way: the server takes the head off then (the head stays in the hand). */
+    public static final int HEAD_SNAP_TICK = HEAD_REACH_TICKS + HEAD_WINDUP_TICKS + HEAD_TENSION_TICKS;
+    /** The spine is pulled out of the body, vertebra by vertebra. */
+    public static final int SPINE_PULL_TICKS = 14;
+    /** The head held up, the spine dangling under it, then thrown away: the server throws it then. */
+    public static final int HEAD_SHOW_TICKS = 5;
+    public static final int HEAD_THROW_TICK = HEAD_SNAP_TICK + SPINE_PULL_TICKS + HEAD_SHOW_TICKS;
+    /** After the throw, the hand carries on, then comes back to the body. */
+    public static final int HEAD_FOLLOW_TICKS = 3;
+    public static final int HEAD_RETURN_TICKS = 7;
+    /** From the request to the hand back on the body. */
+    public static final int HEAD_TOTAL_TICKS = HEAD_THROW_TICK + HEAD_FOLLOW_TICKS + HEAD_RETURN_TICKS;
+
+    /** How far the head is pushed down before the pull, and lifted at the snap (model pixels along the pull). */
+    public static final float HEAD_WINDUP_PUSH = 0.5F;
+    public static final float HEAD_TENSION_LIFT = 1.6F;
+    /** Past the snap, how much further the head goes than the spine is long: slack, so that it hangs a little. */
+    public static final float SPINE_SLACK = 1.5F;
+    /** How fast the thrown head flies off (blocks per tick) and up. */
+    public static final double HEAD_THROW_SPEED = 0.3;
+    public static final double HEAD_THROW_UP = 0.2;
+
+    /** How fast the torn-off limb flies off in the pull's direction (blocks per tick). */
+    public static final double TEAR_THROW_SPEED = 0.42;
+    /** And up, so that it arcs before landing. */
+    public static final double TEAR_THROW_UP = 0.12;
+
+    private GrabTuning() {}
+}

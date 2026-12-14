@@ -1,0 +1,301 @@
+package fr.limbbylimb.client.gore;
+
+import fr.limbbylimb.client.ClientConfig;
+import fr.limbbylimb.client.grab.GrabClient;
+import fr.limbbylimb.client.grab.GrabScene;
+import fr.limbbylimb.client.grab.HeldFrame;
+import fr.limbbylimb.limb.BodyFrame;
+import fr.limbbylimb.limb.Limb;
+import fr.limbbylimb.limb.LimbTuning;
+import fr.limbbylimb.limb.SeveredLimb;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+import org.joml.Vector3fc;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * The heads torn off that this client sees, each with the spine it pulled out ({@link Spine}), by its
+ * owner's UUID. A head torn off by a grabber is held in their hand ({@link GrabScene#heldHead}) while
+ * the spine comes out of the body, vertebra by vertebra, cracking; the head the server then throws (a
+ * {@link SeveredLimb}) starts from where the hand held it and goes its own way over a few ticks, the
+ * spine hanging from it all along. A head torn off by the limb command is thrown at once, its spine
+ * whipping out of the body after it. With gore on, the spine drips. Ticked at the end of each client
+ * tick ({@code ClientEvents}), after the grabs; drawn by {@code mc26.HeadRenderer} from {@link #drawn}.
+ */
+public final class Decapitations {
+
+    /** Where the spine leaves the head (its own pixels): the socket at the back of its neck. */
+    private static final Vector3fc SPINE_ROOT = new Vector3f(0.0F, Limb.HEAD.tearY() - GoreTuning.NECK_SOCKET, LimbTuning.SPINE_DEPTH);
+    private static final Vector3fc BACK = new Vector3f(0.0F, 0.0F, 1.0F);
+    /** Down the neck, out of the head (the head's own space, y down). */
+    private static final Vector3fc NECK = new Vector3f(0.0F, 1.0F, 0.0F);
+    private static final RandomSource RANDOM = RandomSource.create();
+
+    /** One head, held or thrown. */
+    private static final class Severed {
+        final UUID owner;
+        /** The body it came off, where its spine lies at first when it is thrown off at once (null when held). */
+        @Nullable
+        final BodyFrame body;
+        final boolean held;
+        @Nullable
+        Spine spine;
+        int entityId = -1;
+        @Nullable
+        HeadPlacement lastHeld;
+        /** From the thrown head to where the hand held it when it showed up, and since when (ticks of {@link #ticks}). */
+        Vec3 handoffOffset = Vec3.ZERO;
+        Quaternionf handoffTurn = new Quaternionf();
+        float handoffStart = Float.NaN;
+        int age;
+        int popped;
+
+        Severed(UUID owner, @Nullable BodyFrame body, boolean held) {
+            this.owner = owner;
+            this.body = body;
+            this.held = held;
+        }
+    }
+
+    /**
+     * One head as a frame draws it: its placement, its spine's nodes and each vertebra's turn (world),
+     * and for the automatic test, where the grabber's hand grips it and is aimed (null once thrown).
+     */
+    public record DrawnHead(UUID owner, float time, HeadPlacement placement, Vec3[] nodes, Quaternionf[] turns,
+                            @Nullable Vec3 grip, @Nullable Vec3 handTarget) {}
+
+    private static final Map<UUID, Severed> HEADS = new HashMap<>();
+    private static long ticks;
+    private static boolean recording;
+    private static final List<DrawnHead> RECORDED = new ArrayList<>();
+
+    private Decapitations() {}
+
+    /** The server tore {@code lost} off {@code player}: if the head is among them, it is followed from now on. */
+    public static void onTorn(UUID player, Set<Limb> lost) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null || !lost.contains(Limb.HEAD)) return;
+        Player owner = level.getPlayerByUUID(player);
+        boolean held = owner != null && GrabClient.isTearingHead(owner);
+        BodyFrame body = owner == null || held ? null : new BodyFrame(owner.position(), owner.yBodyRot, owner.getScale());
+        HEADS.put(player, new Severed(player, body, held));
+    }
+
+    public static void tick(Minecraft mc) {
+        ClientLevel level = mc.level;
+        if (level == null) {
+            clear();
+            return;
+        }
+        ticks++;
+        for (Entity entity : level.entitiesForRendering()) {
+            // A head thrown before this client saw it torn off (joining, or coming closer): followed too.
+            if (entity instanceof SeveredLimb severed && severed.limb().isHead() && !HEADS.containsKey(severed.owner())) {
+                HEADS.put(severed.owner(), new Severed(severed.owner(), null, false));
+            }
+        }
+        for (Iterator<Severed> it = HEADS.values().iterator(); it.hasNext(); ) {
+            Severed head = it.next();
+            head.age++;
+            if (!tick(level, head)) it.remove();
+        }
+    }
+
+    /** One head's tick; false once it is gone. */
+    private static boolean tick(ClientLevel level, Severed head) {
+        SeveredLimb thrown = thrown(level, head);
+        if (thrown == null && head.entityId >= 0) return false;
+        Player owner = level.getPlayerByUUID(head.owner);
+        if (thrown != null && head.entityId < 0) {
+            head.entityId = thrown.getId();
+            // Both where the next frame starts from (partial tick 0): the hand's head, and the thrown one.
+            GrabScene scene = head.held && owner != null ? GrabClient.asHeld(owner, 0.0F) : null;
+            HeadPlacement lastInHand = scene != null && scene.heldHead() != null ? scene.heldHead() : head.lastHeld;
+            if (lastInHand != null) {
+                HeadPlacement own = HeadPlacement.of(thrown, 0.0F);
+                head.handoffOffset = own.offsetTo(lastInHand);
+                head.handoffTurn = own.turnTo(lastInHand);
+                head.handoffStart = ticks - 1;
+            }
+        }
+        HeadPlacement placement = null;
+        HeadPlacement before = null;
+        Spine.Channel channel = null;
+        boolean inHand = false;
+        if (thrown != null) {
+            placement = placement(head, thrown, 1.0F);
+            before = placement(head, thrown, 0.0F);
+        } else if (head.held && owner != null) {
+            GrabScene scene = GrabClient.asHeld(owner, 1.0F);
+            inHand = scene != null && scene.heldHead() != null;
+            if (inHand) {
+                head.lastHeld = scene.heldHead();
+                channel = channel(scene.heldFrame());
+                GrabScene earlier = GrabClient.asHeld(owner, 0.0F);
+                before = earlier != null ? earlier.heldHead() : null;
+            }
+            placement = head.lastHeld;
+        }
+        if (placement == null) return head.age < SpineTuning.LOST_TICKS;
+        Vec3 skull = placement.toWorld(SPINE_ROOT);
+        Vector3f down = placement.direction(NECK).normalize();
+        Vec3 neck = new Vec3(down.x, down.y, down.z);
+        if (head.spine == null) {
+            Vec3 previousSkull = before != null ? before.toWorld(SPINE_ROOT) : skull;
+            head.spine = new Spine(level, skull, previousSkull, neck, placement.scale(), channel, laid(head));
+        } else {
+            head.spine.tick(level, skull, neck, channel);
+        }
+        sounds(level, head, owner);
+        if (ClientConfig.gore() && head.age < SpineTuning.DRIP_TICKS && RANDOM.nextFloat() < SpineTuning.DRIP_CHANCE) {
+            Blood.drip(head.spine.end(), new Vec3((RANDOM.nextDouble() - 0.5) * 0.02, -0.02, (RANDOM.nextDouble() - 0.5) * 0.02));
+        }
+        return thrown != null || inHand || head.age < SpineTuning.LOST_TICKS;
+    }
+
+    /** Each vertebra coming out of the body cracks. */
+    private static void sounds(ClientLevel level, Severed head, @Nullable Player owner) {
+        int out = head.spine.vertebraeOut();
+        if (!head.held || out <= head.popped || owner == null) {
+            head.popped = Math.max(head.popped, out);
+            return;
+        }
+        head.popped = out;
+        Vec3 at = owner.position().add(0.0, owner.getBbHeight() * 0.85, 0.0);
+        float pitch = 1.3F + RANDOM.nextFloat() * 0.4F;
+        if (ClientConfig.gore()) {
+            level.playLocalSound(at.x, at.y, at.z, SoundEvents.BONE_BLOCK_BREAK, SoundSource.PLAYERS, SpineTuning.POP_VOLUME, pitch, false);
+            level.playLocalSound(at.x, at.y, at.z, SoundEvents.SLIME_SQUISH_SMALL, SoundSource.PLAYERS, SpineTuning.POP_VOLUME * 0.6F, 0.6F, false);
+        } else {
+            level.playLocalSound(at.x, at.y, at.z, SoundEvents.WOOL_HIT, SoundSource.PLAYERS, SpineTuning.POP_VOLUME, pitch, false);
+        }
+    }
+
+    @Nullable
+    private static SeveredLimb thrown(ClientLevel level, Severed head) {
+        if (head.entityId >= 0) return level.getEntity(head.entityId) instanceof SeveredLimb severed ? severed : null;
+        for (Entity entity : level.entitiesForRendering()) {
+            if (entity instanceof SeveredLimb severed && severed.limb().isHead() && severed.owner().equals(head.owner)) return severed;
+        }
+        return null;
+    }
+
+    /** A thrown head: where its entity is, coming from where the hand held it. */
+    private static HeadPlacement placement(Severed head, SeveredLimb thrown, float partialTick) {
+        HeadPlacement own = HeadPlacement.of(thrown, partialTick);
+        if (Float.isNaN(head.handoffStart)) return own;
+        float t = (ticks - 1 + partialTick - head.handoffStart) / SpineTuning.HANDOFF_TICKS;
+        float x = Mth.clamp(t, 0.0F, 1.0F);
+        float weight = 1.0F - x * x * (3.0F - 2.0F * x);
+        return weight <= 0 ? own : own.shifted(head.handoffOffset, head.handoffTurn, weight);
+    }
+
+    /** The spine's way through a held body: from the hole at the top of its neck down the back of the torso. */
+    private static Spine.Channel channel(HeldFrame frame) {
+        return depth -> frame.toWorld(new Vector3f(0.0F, -GoreTuning.NECK_HOLE_FLOOR + depth, LimbTuning.SPINE_DEPTH));
+    }
+
+    /** Where a spine thrown out at once lies at first: still along the body it came out of (null: hanging down). */
+    @Nullable
+    private static Vec3[] laid(Severed head) {
+        if (head.body == null || head.held) return null;
+        Vec3[] nodes = new Vec3[Spine.NODES - 1];
+        for (int i = 1; i < Spine.NODES; i++) {
+            nodes[i - 1] = head.body.toWorld(new Vector3f(0.0F, -GoreTuning.NECK_HOLE_FLOOR + i * LimbTuning.SPINE_PITCH, LimbTuning.SPINE_DEPTH));
+        }
+        return nodes;
+    }
+
+    /** The heads and spines a frame draws, at {@code partialTick}. */
+    public static List<DrawnHead> drawn(float partialTick) {
+        List<DrawnHead> drawn = new ArrayList<>();
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null) return drawn;
+        float time = ticks - 1 + partialTick;
+        for (Severed head : HEADS.values()) {
+            if (head.spine == null) continue;
+            SeveredLimb thrown = head.entityId >= 0 && level.getEntity(head.entityId) instanceof SeveredLimb severed ? severed : null;
+            HeadPlacement placement;
+            Spine.Channel channel = null;
+            Vec3 grip = null;
+            Vec3 handTarget = null;
+            float sink = 0.0F;
+            if (thrown != null) {
+                placement = placement(head, thrown, partialTick);
+                sink = thrown.sink(partialTick);
+            } else {
+                Player owner = level.getPlayerByUUID(head.owner);
+                GrabScene scene = owner == null ? null : GrabClient.asHeld(owner, partialTick);
+                if (scene != null && scene.heldHead() != null) {
+                    placement = scene.heldHead();
+                    channel = channel(scene.heldFrame());
+                    grip = scene.headGrip();
+                    handTarget = scene.tearingHandTarget();
+                } else {
+                    placement = head.lastHeld;
+                }
+            }
+            if (placement == null) continue;
+            Vec3[] nodes = head.spine.drawn(partialTick, placement.toWorld(SPINE_ROOT), channel);
+            // A thrown head sinking away at the end of its time takes its spine down with it.
+            if (sink > 0) for (int i = 0; i < nodes.length; i++) nodes[i] = nodes[i].subtract(0.0, sink, 0.0);
+            DrawnHead frame = new DrawnHead(head.owner, time, placement, nodes, Spine.turns(nodes, placement.direction(BACK)), grip, handTarget);
+            drawn.add(frame);
+            if (recording) RECORDED.add(frame);
+        }
+        return drawn;
+    }
+
+    /** Whether the head of {@code owner} is followed here (held or thrown), for the automatic test. */
+    public static boolean isFollowed(UUID owner) {
+        Severed head = HEADS.get(owner);
+        return head != null && head.spine != null;
+    }
+
+    /** How many of the spine's vertebrae of {@code owner}'s head are out of the body (-1: none followed), for the automatic test. */
+    public static int vertebraeOut(UUID owner) {
+        Severed head = HEADS.get(owner);
+        return head == null || head.spine == null ? -1 : head.spine.vertebraeOut();
+    }
+
+    /** How far the spine of {@code owner}'s head moved in the last tick (blocks, -1: none followed), for the automatic test. */
+    public static double spineMotion(UUID owner) {
+        Severed head = HEADS.get(owner);
+        return head == null || head.spine == null ? -1.0 : head.spine.motion();
+    }
+
+    /** For the automatic test: keeps every drawn head from now on, until {@link #drainFrames}. */
+    public static void recordFrames(boolean on) {
+        recording = on;
+        RECORDED.clear();
+    }
+
+    public static List<DrawnHead> drainFrames() {
+        List<DrawnHead> frames = new ArrayList<>(RECORDED);
+        RECORDED.clear();
+        return frames;
+    }
+
+    /** Leaving the world. */
+    public static void clear() {
+        HEADS.clear();
+        RECORDED.clear();
+    }
+}

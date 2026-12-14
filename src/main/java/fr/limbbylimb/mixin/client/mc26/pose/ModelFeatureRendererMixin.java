@@ -1,0 +1,43 @@
+package fr.limbbylimb.mixin.client.mc26.pose;
+
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import fr.limbbylimb.client.pose.mc26.BentLimbs;
+import fr.limbbylimb.client.pose.mc26.LimbPose;
+import fr.limbbylimb.limb.Limb;
+import net.minecraft.client.model.Model;
+import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+
+/**
+ * Client side, every loader (26.x): a player model with posed limbs is drawn by vanilla without them,
+ * then they are drawn bent at the elbow or knee ({@link BentLimbs}). Where every entity model is drawn,
+ * right after it was posed.
+ */
+@Mixin(ModelFeatureRenderer.class)
+public abstract class ModelFeatureRendererMixin {
+
+    @WrapOperation(method = "prepareModel", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/model/Model;renderToBuffer(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;III)V"))
+    private void limbbylimb$bentLimbs(Model<?> model, PoseStack poseStack, VertexConsumer buffer, int light, int overlay, int color,
+                                    Operation<Void> original, @Local(argsOnly = true) ModelFeatureRenderer.Submit<?> submit) {
+        if (!(model instanceof PlayerModel player) || !(submit.state() instanceof AvatarRenderState state) || !LimbPose.of(state).changesModel()) {
+            original.call(model, poseStack, buffer, light, overlay, color);
+            return;
+        }
+        LimbPose pose = LimbPose.of(state);
+        boolean[] hidden = new boolean[Limb.values().length];
+        boolean bent = BentLimbs.hideBent(player, pose, hidden);
+        try {
+            original.call(model, poseStack, buffer, light, overlay, color);
+        } finally {
+            if (bent) BentLimbs.drawBent(player, pose, hidden, poseStack, buffer, light, overlay, color);
+        }
+    }
+}

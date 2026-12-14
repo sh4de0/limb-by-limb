@@ -1,0 +1,54 @@
+package fr.limbbylimb.platform.forge;
+
+import fr.limbbylimb.LimbByLimb;
+import fr.limbbylimb.server.ServerEvents;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.fml.loading.FMLEnvironment;
+import net.minecraftforge.fml.loading.FMLPaths;
+
+/**
+ * Entry point for NeoForge 1.20.1 (47.1), which still has Forge's API: the same jar loads on Forge
+ * 1.20.1. Wires the loader's events and networking to the mod's own classes, and nothing more.
+ */
+@Mod(LimbByLimb.MOD_ID)
+public final class LimbByLimbForge {
+
+    public LimbByLimbForge() {
+        IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
+        LimbByLimb.setDevelopment(!FMLEnvironment.production);
+        LimbByLimb.setConfigDirectory(FMLPaths.CONFIGDIR.get());
+        ForgeContent.register(modBus);
+        ForgeNetwork.register();
+        IEventBus game = MinecraftForge.EVENT_BUS;
+        game.addListener((RegisterCommandsEvent event) -> ServerEvents.onRegisterCommands(event.getDispatcher()));
+        game.addListener(LimbByLimbForge::onLoggedIn);
+        game.addListener(LimbByLimbForge::onRespawned);
+        game.addListener(LimbByLimbForge::onStartTracking);
+        game.addListener(LimbByLimbForge::onLoggedOut);
+        // The client class is only loaded if this line runs: nothing leaks onto a dedicated server.
+        if (FMLEnvironment.dist == Dist.CLIENT) ForgeClient.init(modBus);
+    }
+
+    private static void onLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) ServerEvents.onLoggedIn(player);
+    }
+
+    private static void onRespawned(PlayerEvent.PlayerRespawnEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) ServerEvents.onRespawned(player, event.isEndConquered());
+    }
+
+    private static void onStartTracking(PlayerEvent.StartTracking event) {
+        if (event.getEntity() instanceof ServerPlayer watcher) ServerEvents.onStartTracking(watcher, event.getTarget());
+    }
+
+    private static void onLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) ServerEvents.onLoggedOut(player);
+    }
+}

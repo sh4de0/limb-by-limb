@@ -1,0 +1,17 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "fr.limbbylimb.mixin",
+  "compatibilityLevel": "JAVA_${java}",
+  "mixins": [
+    "EntityMixin",
+    "MinecraftServerMixin",
+    "PlayerMixin"
+  ],
+  "client": [
+    "client.LivingEntityMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

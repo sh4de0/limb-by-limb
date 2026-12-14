@@ -1,0 +1,157 @@
+package fr.limbbylimb.client.grab.mc26;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import fr.limbbylimb.client.grab.GrabClient;
+import fr.limbbylimb.client.grab.GrabScene;
+import fr.limbbylimb.client.grab.HeldFrame;
+import fr.limbbylimb.limb.Limb;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Avatar;
+import net.minecraft.world.entity.player.Player;
+import org.jetbrains.annotations.Nullable;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+import org.joml.Vector3fc;
+
+/**
+ * A grab as one frame draws it (26.x), carried by each player's render state ({@link Holder}, added by
+ * {@code mixin.client.mc26.pose.AvatarRenderStateMixin}): taken at extraction from {@link GrabClient}
+ * ({@link #extract}, before {@code LimbPose}, which takes the grabber's hands from here), then applied
+ * where the model is placed ({@link #tilt}) and posed ({@link #poseHeld}). The grabber's body faces
+ * where they look; the held player is moved to where they hang, facing the grabber, tilted and posed.
+ */
+public final class GrabPose {
+
+    /** What the player's render state carries. */
+    public interface Holder {
+        GrabPose limbbylimb$grabPose();
+    }
+
+    @Nullable
+    private GrabScene asGrabber;
+    @Nullable
+    private GrabScene asHeld;
+
+    public static GrabPose of(AvatarRenderState state) {
+        return ((Holder) state).limbbylimb$grabPose();
+    }
+
+    /** {@code state} has just been extracted for {@code avatar}, at {@code partialTick}: takes the grab it is in, and places it. */
+    public static void extract(Avatar avatar, AvatarRenderState state, float partialTick) {
+        GrabPose pose = of(state);
+        pose.asGrabber = null;
+        pose.asHeld = null;
+        if (!(avatar instanceof Player player)) return;
+        // Only a grab mounts a player on another: never drawn sitting.
+        if (player.getVehicle() instanceof Player) state.isPassenger = false;
+        GrabScene grabbing = GrabClient.asGrabber(player, partialTick);
+        GrabScene held = GrabClient.asHeld(player, partialTick);
+        if (grabbing == null && held == null) return;
+        float headYaw = state.bodyRot + state.yRot;
+
+        if (grabbing != null) {
+            pose.asGrabber = grabbing;
+            // The body turns to face what the hands hold (and back, as they let go).
+            float hands = Math.max(grabbing.handWeight(Limb.RIGHT_ARM), grabbing.handWeight(Limb.LEFT_ARM));
+            state.bodyRot = Mth.rotLerp(hands, state.bodyRot, GrabScene.viewYaw(player, partialTick));
+        }
+
+        if (held != null) {
+            pose.asHeld = held;
+            if (held.holdsBody()) {
+                HeldFrame frame = held.heldFrame();
+                state.x = frame.feet().x;
+                state.y = frame.feet().y;
+                state.z = frame.feet().z;
+                state.bodyRot = frame.bodyYaw();
+                // Hanging, not sitting.
+                state.isPassenger = false;
+            }
+        }
+        state.yRot = Mth.clamp(Mth.wrapDegrees(headYaw - state.bodyRot), -75.0F, 75.0F);
+    }
+
+    /** Where {@code arm} of this grabber's hand goes this frame (world), if the grab moves it. */
+    @Nullable
+    public Vec3 handTarget(Limb arm) {
+        return asGrabber == null || asGrabber.handWeight(arm) <= 0 ? null : asGrabber.handTarget(arm);
+    }
+
+    /** How long this grabber's arms are drawn (multiplier of each segment). */
+    public float armScale() {
+        return asGrabber == null ? 1.0F : asGrabber.armScale();
+    }
+
+    public float handWeight(Limb arm) {
+        return asGrabber == null ? 0.0F : asGrabber.handWeight(arm);
+    }
+
+    /**
+     * After vanilla turned the model by its body's yaw ({@code LivingEntityRenderer.setupRotations}), after
+     * the tear's jolt: the held player's swing and lean, about the grip, as {@link HeldFrame#tilt} has it.
+     */
+    public static void tilt(AvatarRenderState state, PoseStack poseStack) {
+        GrabScene held = of(state).asHeld;
+        if (held == null || !held.holdsBody()) return;
+        HeldFrame frame = held.heldFrame();
+        float pivot = frame.tiltPivot();
+        poseStack.translate(0.0F, pivot, 0.0F);
+        poseStack.rotateDegrees(Axis.ZP, frame.tiltRollPitch()[0]);
+        poseStack.rotateDegrees(Axis.XP, frame.tiltRollPitch()[1]);
+        poseStack.translate(0.0F, -pivot, 0.0F);
+    }
+
+    /**
+     * At the end of vanilla's {@code PlayerModel.setupAnim}, before the limbs' own pose: the held player's limbs
+     * dangle, thrash, and the torn one is pulled and stretched (blended with vanilla's as they are let go);
+     * a head being torn off is pulled up off the neck.
+     */
+    public static void poseHeld(PlayerModel model, AvatarRenderState state) {
+        GrabScene held = of(state).asHeld;
+        if (held == null || held.heldWeight() <= 0) return;
+        float weight = held.heldWeight();
+        for (Limb limb : Limb.LIMBS) {
+            Vector3fc rotation = held.rotation(limb);
+            if (rotation == null) continue;
+            ModelPart part = part(model, limb);
+            part.xRot = Mth.lerp(weight, part.xRot, rotation.x());
+            part.yRot = Mth.lerp(weight, part.yRot, rotation.y());
+            part.zRot = Mth.lerp(weight, part.zRot, rotation.z());
+            part.yScale = Mth.lerp(weight, part.yScale, held.stretch(limb));
+        }
+        Vector3fc pulled = held.headOffset();
+        if (pulled != null) {
+            // The head pulled up off the neck, turned as the hand holds it (its hat layer with it, a child).
+            float w = held.headWeight() * weight;
+            ModelPart head = model.head;
+            Quaternionf own = new Quaternionf().rotationZYX(head.zRot, head.yRot, head.xRot);
+            Vector3f angles = own.slerp(held.headTurn(), w).getEulerAnglesZYX(new Vector3f());
+            head.setRotation(angles.x, angles.y, angles.z);
+            head.setPos(head.x + pulled.x() * w, head.y + pulled.y() * w, head.z + pulled.z() * w);
+        }
+    }
+
+    /** How far the held player's head is pulled up off the neck, still on, as drawn (model pixels); null when it is not pulled up. */
+    @Nullable
+    public static Vector3f headPull(AvatarRenderState state) {
+        GrabScene held = of(state).asHeld;
+        Vector3fc pulled = held == null ? null : held.headOffset();
+        if (pulled == null || pulled.y() >= 0) return null;
+        return new Vector3f(pulled).mul(held.headWeight() * held.heldWeight());
+    }
+
+    private static ModelPart part(PlayerModel model, Limb limb) {
+        return switch (limb) {
+            case RIGHT_ARM -> model.rightArm;
+            case LEFT_ARM -> model.leftArm;
+            case RIGHT_LEG -> model.rightLeg;
+            case LEFT_LEG -> model.leftLeg;
+            case HEAD -> model.head;
+        };
+    }
+}

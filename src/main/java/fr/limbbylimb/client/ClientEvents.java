@@ -1,0 +1,78 @@
+package fr.limbbylimb.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import fr.limbbylimb.client.body.BodyView;
+import fr.limbbylimb.client.limb.LimbPresence;
+import fr.limbbylimb.client.gore.Blood;
+import fr.limbbylimb.client.gore.Decapitations;
+import fr.limbbylimb.client.gore.TearEffects;
+import fr.limbbylimb.client.grab.GrabClient;
+import fr.limbbylimb.client.dev.DevAutoTest;
+import net.minecraft.client.Minecraft;
+
+//? if >=26.1 {
+/*import fr.limbbylimb.client.gore.mc26.BloodRenderer;
+import fr.limbbylimb.client.gore.mc26.HeadRenderer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+*///?} else {
+import net.minecraft.client.Camera;
+import org.jetbrains.annotations.Nullable;
+//?}
+
+/**
+ * Every client hook of the mod, whatever the loader: ticks, world rendering, logout. Called by the
+ * loader's glue ({@code fr.limbbylimb.platform.<loader>}) and by the client mixins
+ * ({@code fr.limbbylimb.mixin.client}). It only dispatches to the other classes.
+ *
+ * <p>The rendering hooks differ by generation: before 26.1 the game draws as it goes (into
+ * {@code MultiBufferSource}s), since it first describes the frame to a {@code SubmitNodeCollector} and
+ * draws it afterwards. Each generation has its own entry point, thin, that hands the common code what
+ * it draws into.
+ */
+public final class ClientEvents {
+
+    private ClientEvents() {}
+
+    // --- Ticks ---
+
+    public static void onClientTickStart() {
+        GrabClient.tickInput(Minecraft.getInstance());
+        BodyView.tick(Minecraft.getInstance());
+    }
+
+    public static void onClientTickEnd() {
+        GrabClient.tick(Minecraft.getInstance());
+        Decapitations.tick(Minecraft.getInstance());
+        Blood.tick(Minecraft.getInstance());
+        DevAutoTest.tick();
+    }
+
+    // --- World rendering ---
+
+    //? if >=26.1 {
+    /*// The world's entities have been submitted (mc26.LevelRendererMixin): what the mod draws in the
+    // world is submitted now, to the same collector, in world - camera coordinates.
+    public static void onWorldEntitiesSubmitted(SubmitNodeCollector collector, PoseStack poseStack) {
+        HeadRenderer.submit(collector, poseStack);
+        BloodRenderer.submit(collector, poseStack);
+    }
+    *///?} else {
+    /**
+     * The world's entities have been rendered: what the mod draws in the world is drawn now, in world -
+     * camera coordinates. The camera's rotation is in RenderSystem's model-view since 1.20.5, before only
+     * in {@code levelPose}, the level's PoseStack.
+     */
+    public static void onAfterEntities(Camera camera, float partialTick, @Nullable PoseStack levelPose) {
+    }
+    //?}
+
+    // --- Connection ---
+
+    public static void onLoggingOut() {
+        LimbPresence.clear();
+        Blood.clear();
+        Decapitations.clear();
+        TearEffects.clear();
+        GrabClient.clear();
+    }
+}

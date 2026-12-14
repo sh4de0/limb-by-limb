@@ -1,0 +1,64 @@
+plugins {
+    id("dev.kikugie.stonecutter")
+}
+
+stonecutter active "1.21.1-neoforge"
+
+// Conditions usable in the sources: `//? if fabric {`, `//? if neoforge && >=1.21 {`...
+stonecutter parameters {
+    val loader = current.project.substringAfter('-')
+    properties {
+        tags(current.version, loader)
+    }
+    constants {
+        match(loader, "fabric", "neoforge")
+    }
+    // Pure renames of a version are applied to the whole source here rather than with a comment block
+    // at every use. Anything that changes more than a name goes into a method or a version glue class.
+    replacements {
+        val mc26 = current.parsed >= "26.1"
+        string(mc26) { replace("ResourceLocation", "Identifier") }
+        string(mc26) { replace("net.minecraft.world.entity.vehicle.Boat;", "net.minecraft.world.entity.vehicle.boat.Boat;") }
+        string(mc26) { replace("import net.minecraft.client.renderer.RenderType;", "import net.minecraft.client.renderer.rendertype.RenderType;") }
+        string(mc26) { replace("import net.minecraft.Util;", "import net.minecraft.util.Util;") }
+        string(mc26) { replace("Direction.getNearest(", "Direction.getApproximateNearest(") }
+        string(mc26) { replace(".getMainCamera()", ".mainCamera()") }
+        string(mc26) { replace("camera.getPosition()", "camera.position()") }
+        string(mc26) { replace("camera.getEntity()", "camera.entity()") }
+        string(mc26) { replace("InputConstants.Type.KEYSYM", "InputConstants.Type.KEYBOARD") }
+        string(mc26) { replace("mc.gui.setOverlayMessage(", "mc.gui.hud.setOverlayMessage(") }
+        string(mc26) { replace("minecraft.setScreen(", "minecraft.gui.setScreen(") }
+        string(mc26) { replace("FMLEnvironment.dist", "FMLEnvironment.getDist()") }
+        // Fabric API 26.x: key bindings are key mappings, payload registries are named by direction.
+        string(mc26) { replace("net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper", "net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper") }
+        string(mc26) { replace("KeyBindingHelper.registerKeyBinding(", "KeyMappingHelper.registerKeyMapping(") }
+        string(mc26) { replace("PayloadTypeRegistry.playC2S()", "PayloadTypeRegistry.serverboundPlay()") }
+        string(mc26) { replace("PayloadTypeRegistry.playS2C()", "PayloadTypeRegistry.clientboundPlay()") }
+        string(mc26) { replace("PacketDistributor.sendToServer(", "net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(") }
+        string(mc26) { replace("import net.minecraft.world.level.BlockAndTintGetter;", "import net.minecraft.client.renderer.block.BlockAndTintGetter;") }
+        // Mobs moved into packages of their own (and the enderman lost its capital M).
+        string(mc26) { replace("import net.minecraft.world.entity.animal.Chicken;", "import net.minecraft.world.entity.animal.chicken.Chicken;") }
+        string(mc26) { replace("import net.minecraft.world.entity.animal.horse.AbstractHorse;", "import net.minecraft.world.entity.animal.equine.AbstractHorse;") }
+        string(mc26) { replace("import net.minecraft.world.entity.npc.AbstractVillager;", "import net.minecraft.world.entity.npc.villager.AbstractVillager;") }
+        string(mc26) { replace("import net.minecraft.world.entity.monster.EnderMan;", "import net.minecraft.world.entity.monster.Enderman;") }
+        string(mc26) { replace("instanceof EnderMan)", "instanceof Enderman)") }
+        // Projectiles moved into packages of their own; effects renamed.
+        string(mc26) { replace("import net.minecraft.world.entity.projectile.SmallFireball;", "import net.minecraft.world.entity.projectile.hurtingprojectile.SmallFireball;") }
+        string(mc26) { replace("import net.minecraft.world.entity.projectile.LargeFireball;", "import net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball;") }
+        string(mc26) { replace("import net.minecraft.world.entity.projectile.WitherSkull;", "import net.minecraft.world.entity.projectile.hurtingprojectile.WitherSkull;") }
+        string(mc26) { replace("import net.minecraft.world.entity.projectile.windcharge.WindCharge;", "import net.minecraft.world.entity.projectile.hurtingprojectile.windcharge.WindCharge;") }
+        string(mc26) { replace("import net.minecraft.world.entity.projectile.AbstractArrow;", "import net.minecraft.world.entity.projectile.arrow.AbstractArrow;") }
+        string(mc26) { replace("import net.minecraft.world.entity.projectile.Arrow;", "import net.minecraft.world.entity.projectile.arrow.Arrow;") }
+        string(mc26) { replace("import net.minecraft.world.entity.projectile.ThrownTrident;", "import net.minecraft.world.entity.projectile.arrow.ThrownTrident;") }
+        string(mc26) { replace("import net.minecraft.world.entity.projectile.Snowball;", "import net.minecraft.world.entity.projectile.throwableitemprojectile.Snowball;") }
+        string(mc26) { replace("import net.minecraft.world.entity.animal.Pufferfish;", "import net.minecraft.world.entity.animal.fish.Pufferfish;") }
+        string(mc26) { replace("EntityType.LLAMA_SPIT", "net.minecraft.world.entity.EntityTypes.LLAMA_SPIT") }
+        string(mc26) { replace("MobEffects.MOVEMENT_SLOWDOWN", "MobEffects.SLOWNESS") }
+        string(mc26) { replace("MobEffects.DIG_SLOWDOWN", "MobEffects.MINING_FATIGUE") }
+        string(mc26) { replace(".hurtMarked = true", ".needsSync = true") }
+        // GUI drawing: the GuiGraphics passed to the HUD only describes the frame since 26.1.
+        string(mc26) { replace("GuiGraphics", "GuiGraphicsExtractor") }
+        string(mc26) { replace("FMLEnvironment.production", "FMLEnvironment.isProduction()") }
+        string(mc26) { replace(".serverLevel()", ".level()") }
+    }
+}

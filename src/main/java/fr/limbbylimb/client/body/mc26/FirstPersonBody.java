@@ -1,0 +1,202 @@
+package fr.limbbylimb.client.body.mc26;
+
+import fr.limbbylimb.client.body.BodyTuning;
+import fr.limbbylimb.client.body.BodyView;
+import fr.limbbylimb.client.pose.mc26.LimbPose;
+import fr.limbbylimb.client.grab.GrabClient;
+import fr.limbbylimb.limb.Limb;
+import fr.limbbylimb.mixin.client.mc26.body.EntityRendererInvoker;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.Model;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.entity.player.AvatarRenderer;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.renderer.state.level.FirstPersonHandsAndItemsRenderState;
+import net.minecraft.client.renderer.state.level.FirstPersonHandsAndItemsRenderState.HandRenderSelection;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.player.PlayerModelPart;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * The player's own body in first person (26.x): the vanilla player model, drawn in the world like any
+ * other entity, with its skin, armour, animations and the body's lagging turn, as in third person.
+ * Called by the mixins of {@code mixin.client.mc26.body}, in the order of a frame:
+ * <ol>
+ *   <li>the level's entities are picked: the camera's own player is kept ({@link #shows}) and its
+ *   render state is fitted for the first-person view and placed under the camera ({@link #prepare});</li>
+ *   <li>the model is drawn: the parts that must not show are hidden for that draw only
+ *   ({@link #hideParts}, {@link #restoreParts}).</li>
+ * </ol>
+ *
+ * <p>What is not drawn, and why:
+ * <ul>
+ *   <li>the head and everything on it (hat layer, helmet, worn block or skull, ears, the spyglass at the
+ *   eye, shoulder parrots): the camera is inside the head;</li>
+ *   <li>the arm of a hand the vanilla first-person view draws (its arm or its item), with that arm's
+ *   item: the vanilla hand is the same arm, raised in front of the eyes, and it carries the game's
+ *   feedback (swing, use, mining). An arm the vanilla view leaves out (an empty off hand, both with the
+ *   HUD hidden) hangs from the model. An arm the mod poses (a grabber's hand on the one held) is shown there
+ *   instead, and its vanilla hand left out ({@code pose.mc26});</li>
+ *   <li>arrows and stingers stuck in the body (they may sit in the hidden head), and the burning
+ *   flames (the vanilla fire overlay already covers the screen).</li>
+ * </ul>
+ * The whole body is left out when the vanilla model cannot be seen from its own eyes: spectator,
+ * invisible, asleep (vanilla draws the sleeper itself), dead, swimming or crawling, gliding, riptide,
+ * looking through a spyglass, upside down. The shadow and light are the entity's own.
+ */
+public final class FirstPersonBody {
+
+    /** The render state of this frame's body, or null when it is not drawn. */
+    @Nullable
+    private static AvatarRenderState body;
+    private static boolean hideRightArm;
+    private static boolean hideLeftArm;
+
+    private static boolean headWasVisible;
+    private static boolean rightArmWasVisible;
+    private static boolean leftArmWasVisible;
+
+    private FirstPersonBody() {}
+
+    /**
+     * The level's entities are about to be picked for a new frame: where the body will sit is known
+     * from now on ({@link BodyView#shift}), before any entity is extracted, so that what aims from it
+     * (a grab's hands, {@code client.grab.GrabScene}) uses this frame's place and not the last one's.
+     */
+    public static void beginFrame(Camera camera) {
+        body = null;
+        LocalPlayer player = Minecraft.getInstance().player;
+        BodyView.setDrawn(false, player != null && shows(player, camera) ? shift(camera, player.getScale()) : Vec3.ZERO);
+    }
+
+    /**
+     * How far the body sits from the camera, horizontally: the camera stays where the model's eyes would
+     * be, in front of the neck, and further forward as the head bends down.
+     */
+    private static Vec3 shift(Camera camera, float scale) {
+        float pitch = Math.max(0.0F, camera.xRot()) * Mth.DEG_TO_RAD;
+        float yaw = camera.yRot() * Mth.DEG_TO_RAD;
+        double back = scale * (BodyTuning.EYE_FORWARD + BodyTuning.EYE_ABOVE_NECK * Mth.sin(pitch * BodyTuning.NECK_SHARE_OF_PITCH));
+        return new Vec3(Mth.sin(yaw) * back, 0, -Mth.cos(yaw) * back);
+    }
+
+    /** Is {@code entity} the camera's own player, to be drawn in first person this frame? */
+    public static boolean shows(Entity entity, Camera camera) {
+        Minecraft mc = Minecraft.getInstance();
+        return BodyView.isEnabled() && entity == mc.player && camera.entity() == entity && !camera.isDetached() && canBeSeen(mc.player);
+    }
+
+    private static boolean canBeSeen(LocalPlayer player) {
+        Pose pose = player.getPose();
+        return (pose == Pose.STANDING || pose == Pose.CROUCHING)
+                && !player.isSpectator()
+                && !player.isInvisible()
+                && !player.isDeadOrDying()
+                && !player.isFallFlying()
+                && !player.isAutoSpinAttack()
+                && !player.isScoping()
+                // Held, the body hangs in front of the grabber, away from the eyes.
+                && !GrabClient.isHeld(player)
+                // Swimming tilts the model about its feet, ahead of the eyes, for a few ticks after the pose.
+                && player.getSwimAmount(0.0F) == 0.0F && player.getSwimAmount(1.0F) == 0.0F
+                && !(player.isModelPartShown(PlayerModelPart.CAPE) && AvatarRenderer.isPlayerUpsideDown(player));
+    }
+
+    /**
+     * The body's render state has just been extracted for this frame: takes off what must not show and
+     * places the model. {@code hands} is the vanilla first-person view of the same frame, extracted
+     * before the entities.
+     */
+    public static void prepare(LocalPlayer player, AvatarRenderState state, FirstPersonHandsAndItemsRenderState hands, Camera camera) {
+        body = state;
+
+        boolean mainArmTaken = vanillaDrawsMainHand(hands);
+        boolean offArmTaken = vanillaDrawsOffHand(hands);
+        // An arm the mod poses is shown there instead of its vanilla hand (mc26.pose.FirstPersonHandsMixin).
+        LimbPose limbs = LimbPose.of(state);
+        hideRightArm = (state.mainArm == HumanoidArm.RIGHT ? mainArmTaken : offArmTaken) && limbs.weight(Limb.RIGHT_ARM) <= 0;
+        hideLeftArm = (state.mainArm == HumanoidArm.LEFT ? mainArmTaken : offArmTaken) && limbs.weight(Limb.LEFT_ARM) <= 0;
+        if (hideRightArm) state.rightHandItemState.clear();
+        if (hideLeftArm) state.leftHandItemState.clear();
+
+        state.headEquipment = ItemStack.EMPTY;
+        state.headItem.clear();
+        state.wornHeadType = null;
+        state.wornHeadProfile = null;
+        state.heldOnHead.clear();
+        state.showExtraEars = false;
+        state.parrotOnLeftShoulder = null;
+        state.parrotOnRightShoulder = null;
+        state.arrowCount = 0;
+        state.stingerCount = 0;
+        state.displayFireAnimation = false;
+
+        // Only the horizontal part is followed, the feet stay on the ground. Placed from the camera itself,
+        // so that the body moves with it in the same frame, whatever moves it.
+        Vec3 shift = shift(camera, state.scale);
+        Vec3 eye = camera.position();
+        Vec3 passengerOffset = state.passengerOffset != null ? state.passengerOffset : Vec3.ZERO;
+        state.x = eye.x + shift.x - passengerOffset.x;
+        state.z = eye.z + shift.z - passengerOffset.z;
+        BodyView.setDrawn(true, shift);
+        LimbPose.refit(state);
+        // The shadow, extracted for the entity's own place, follows the model.
+        ((EntityRendererInvoker) Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(player)).limbbylimb$finalizeRenderState(player, state);
+    }
+
+    /**
+     * The vanilla first-person view draws the main hand (its arm, or its item) under the same conditions
+     * as {@code GameRenderer.renderItemInHand} and {@code FirstPersonHandsAndItemsRenderer}.
+     */
+    private static boolean vanillaDrawsMainHand(FirstPersonHandsAndItemsRenderState hands) {
+        HandRenderSelection selection = handSelection(hands);
+        // The empty main hand shows its arm (the body is not drawn for an invisible player).
+        return selection != null && selection.renderMainHand;
+    }
+
+    private static boolean vanillaDrawsOffHand(FirstPersonHandsAndItemsRenderState hands) {
+        HandRenderSelection selection = handSelection(hands);
+        if (selection == null) return false;
+        // A map in the main hand with nothing in the other is held with both arms.
+        boolean twoHandedMap = selection.renderMainHand && hands.mainHandItem.has(DataComponents.MAP_ID) && hands.offHandItem.isEmpty();
+        return twoHandedMap || selection.renderOffHand && !hands.offHandItem.isEmpty();
+    }
+
+    @Nullable
+    private static HandRenderSelection handSelection(FirstPersonHandsAndItemsRenderState hands) {
+        if (Minecraft.getInstance().gui.hud.isHidden() || hands.isScoping) return null;
+        return hands.handRenderSelection;
+    }
+
+    /**
+     * The model is about to be drawn for {@code state}: if it is the body (the player model, or one of the
+     * armour models drawn over it), hides the head and the arms the vanilla view stands in for. True when
+     * parts were hidden, to be shown again by {@link #restoreParts} once drawn (the models are shared by
+     * every player).
+     */
+    public static boolean hideParts(Model<?> model, Object state) {
+        if (state != body || !(model instanceof HumanoidModel<?> humanoid)) return false;
+        headWasVisible = humanoid.head.visible;
+        rightArmWasVisible = humanoid.rightArm.visible;
+        leftArmWasVisible = humanoid.leftArm.visible;
+        humanoid.head.visible = false;
+        if (hideRightArm) humanoid.rightArm.visible = false;
+        if (hideLeftArm) humanoid.leftArm.visible = false;
+        return true;
+    }
+
+    public static void restoreParts(Model<?> model) {
+        HumanoidModel<?> humanoid = (HumanoidModel<?>) model;
+        humanoid.head.visible = headWasVisible;
+        humanoid.rightArm.visible = rightArmWasVisible;
+        humanoid.leftArm.visible = leftArmWasVisible;
+    }
+}

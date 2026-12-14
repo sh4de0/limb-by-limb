@@ -1,0 +1,218 @@
+package fr.limbbylimb.client.dev;
+
+import com.mojang.logging.LogUtils;
+import fr.limbbylimb.LimbByLimb;
+import fr.limbbylimb.client.KeyBindings;
+//? if >=26.1 {
+/*import fr.limbbylimb.client.dev.mc26.TestWorld;
+*///?} else {
+import fr.limbbylimb.client.dev.mc1.TestWorld;
+//?}
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.sounds.SoundSource;
+import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.BooleanSupplier;
+
+/**
+ * Automatic visual test, inactive unless {@code -D<mod id>.autotest=true} ({@code gradlew runAutotest}).
+ * Creates a flat creative world, then runs the steps, written feature by feature in {@code *Steps}
+ * classes ({@link LimbSteps}), pressing the mod's real keys and taking a screenshot at each key
+ * moment ({@code run/screenshots/<mod id>-*.png}). Logs prefixed with [AUTOTEST], ends with
+ * "RESULT: OK" or "RESULT: FAILED", then closes the game. With {@link #LAN} set, the two-client test
+ * ({@link LanSyncSteps}) instead: the host creates the world, the guest joins it.
+ */
+public final class DevAutoTest {
+
+    /**
+     * Environment variable <MOD ID>_AUTOTEST_FROM: name of a step to jump to once the world is loaded,
+     * to test one feature without running everything. Empty: the whole test.
+     */
+    private static final String FROM = environment("FROM");
+    /**
+     * Environment variable <MOD ID>_AUTOTEST_LAN: {@code host} ({@code runAutotest}) or {@code guest}
+     * ({@code runClient2}, which this variable alone turns into a test) for the two-client test of the
+     * limbs' sync; {@code grab-host} and {@code grab-guest} for the grab's ({@link GrabSteps}).
+     */
+    private static final String LAN = environment("LAN");
+    public static final boolean ENABLED = Boolean.getBoolean(LimbByLimb.MOD_ID + ".autotest") || !LAN.isEmpty();
+    private static final Logger LOG = LogUtils.getLogger();
+
+    /** A step: what to do, then the number of ticks to wait before the next step. */
+    record Step(String name, int waitAfter, Runnable action) {}
+
+    private static boolean muted;
+    private static boolean worldCreated;
+    private static Step[] steps;
+    private static int stepIndex = -1;
+    private static int wait;
+    private static int failures;
+    private static Runnable watcher = () -> {};
+    @Nullable
+    private static BooleanSupplier awaited;
+    private static String awaitedName = "";
+    private static int awaitedTicksLeft;
+
+    private DevAutoTest() {}
+
+    public static void tick() {
+        if (!ENABLED) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (!muted) {
+            // The test runs in the background: no sound. Only in memory (the options are never saved
+            // here), so runClient, which shares options.txt, keeps its volume.
+            mc.options.getSoundSourceOptionInstance(SoundSource.MASTER).set(0.0);
+            muted = true;
+        }
+        if (!worldCreated) {
+            if (DevGame.screen(mc) instanceof TitleScreen) start(mc);
+            return;
+        }
+        // The limb wheel is a screen the grab test goes on with.
+        if (mc.player == null || mc.level == null || DevGame.screen(mc) != null && !GrabSteps.isWheel(DevGame.screen(mc))) return;
+        watcher.run();
+        if (awaited != null) {
+            if (awaited.getAsBoolean()) {
+                log("done waiting for " + awaitedName);
+                awaited = null;
+            } else if (--awaitedTicksLeft <= 0) {
+                fail("timed out waiting for " + awaitedName);
+                awaited = null;
+            } else {
+                return;
+            }
+        }
+        if (wait > 0) {
+            wait--;
+            return;
+        }
+        if (steps == null) steps = FROM.isEmpty() ? allSteps(mc) : fromStep(allSteps(mc));
+        stepIndex++;
+        if (stepIndex >= steps.length) return;
+        Step step = steps[stepIndex];
+        log("step \"" + step.name() + "\" (position " + mc.player.blockPosition().toShortString() + ", fps " + mc.getFps() + ")");
+        step.action().run();
+        wait = step.waitAfter();
+    }
+
+    /** The whole test, feature by feature, in the order it runs. The first step prepares the world. */
+    private static Step[] allSteps(Minecraft mc) {
+        List<Step> all = new ArrayList<>();
+        if (LAN.endsWith("guest")) {
+            all.addAll(switch (LAN) {
+                case "grab-guest" -> GrabSteps.guest(mc);
+                default -> LanSyncSteps.guest(mc);
+            });
+            all.add(endStep(mc));
+            return all.toArray(new Step[0]);
+        }
+        all.add(new Step("world", 100, () -> {
+            DevGame.gameRule(mc, "doDaylightCycle", false);
+            DevGame.gameRule(mc, "doMobSpawning", false);
+            DevGame.command(mc, "time set noon");
+        }));
+        if (LAN.endsWith("host")) {
+            all.addAll(switch (LAN) {
+                case "grab-host" -> GrabSteps.host(mc);
+                default -> LanSyncSteps.host(mc);
+            });
+            all.add(endStep(mc));
+            return all.toArray(new Step[0]);
+        }
+        //? if >=26.1 {
+        /*all.addAll(BodySteps.steps(mc));
+        *///?}
+        all.addAll(LimbSteps.steps(mc));
+        //? if >=26.1 {
+        /*all.addAll(DismemberSteps.steps(mc));
+        all.addAll(DecapitationSteps.steps(mc));
+        *///?}
+        all.addAll(HandicapSteps.steps(mc));
+        all.add(endStep(mc));
+        return all.toArray(new Step[0]);
+    }
+
+    private static Step endStep(Minecraft mc) {
+        return new Step("end", 0, () -> {
+            log(failures == 0 ? "RESULT: OK" : "RESULT: FAILED (" + failures + " failed checks)");
+            mc.stop();
+        });
+    }
+
+    /** The world step, then the steps from {@link #FROM} on. */
+    private static Step[] fromStep(Step[] all) {
+        List<Step> list = new ArrayList<>();
+        list.add(all[0]);
+        boolean found = false;
+        for (Step step : all) {
+            found |= step.name().equals(FROM);
+            if (found) list.add(step);
+        }
+        if (!found) fail("no step named " + FROM);
+        list.add(all[all.length - 1]);
+        return list.toArray(new Step[0]);
+    }
+
+    /** Creates the test world, or joins the host's on LAN for the guest. */
+    private static void start(Minecraft mc) {
+        worldCreated = true;
+        // Keep running when the window loses focus (not saved: runClient keeps its own setting).
+        mc.options.pauseOnLostFocus = false;
+        if (LAN.endsWith("guest")) {
+            log("joining localhost:" + LanSyncSteps.PORT);
+            DevGame.join(mc, "localhost:" + LanSyncSteps.PORT);
+            return;
+        }
+        String name = LimbByLimb.MOD_ID + "-autotest-" + System.currentTimeMillis();
+        log("creating world " + name);
+        TestWorld.create(mc, name);
+    }
+
+    /** Runs {@code sampler} at the end of every tick from now on, in place of the previous one: lets steps measure what happens between them. */
+    static void watch(Runnable sampler) {
+        watcher = sampler;
+    }
+
+    /**
+     * Holds the next step until {@code condition} holds (checked at the end of every tick), at most
+     * {@code timeoutTicks}: past that, a failed check and the test goes on.
+     */
+    static void waitUntil(String what, int timeoutTicks, BooleanSupplier condition) {
+        awaited = condition;
+        awaitedName = what;
+        awaitedTicksLeft = timeoutTicks;
+    }
+
+    /** The name of the step running now (or last run). */
+    static String stepName() {
+        return steps == null || stepIndex < 0 || stepIndex >= steps.length ? "-" : steps[stepIndex].name();
+    }
+
+    /** Presses a mod key the way the player would. */
+    static void press(KeyMapping key) {
+        KeyMapping.click(KeyBindings.boundKey(key));
+    }
+
+    static void shot(Minecraft mc, String name) {
+        DevGame.shot(mc, LimbByLimb.MOD_ID + "-" + name + ".png");
+    }
+
+    static void fail(String message) {
+        failures++;
+        LOG.error("[AUTOTEST] FAILED {}", message);
+    }
+
+    static void log(String message) {
+        LOG.info("[AUTOTEST] {}", message);
+    }
+
+    private static String environment(String name) {
+        return System.getenv().getOrDefault(LimbByLimb.MOD_ID.toUpperCase(Locale.ROOT) + "_AUTOTEST_" + name, "");
+    }
+}

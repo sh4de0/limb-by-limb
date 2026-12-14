@@ -1,0 +1,65 @@
+package fr.limbbylimb.platform.forge;
+
+import fr.limbbylimb.ModContent;
+import fr.limbbylimb.client.ClientEvents;
+import fr.limbbylimb.client.KeyBindings;
+import fr.limbbylimb.client.LimbByLimbClient;
+import fr.limbbylimb.network.ModNetwork;
+import fr.limbbylimb.network.ModPayload;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.renderer.entity.NoopRenderer;
+import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+
+/** Forge's API (NeoForge 1.20.1), physical client only: key bindings, receiving packets, and the client events, handed to {@link ClientEvents}. */
+final class ForgeClient {
+
+    private ForgeClient() {}
+
+    static void init(IEventBus modBus) {
+        ModNetwork.setClientTransport(new ClientTransport());
+        modBus.addListener((FMLClientSetupEvent event) -> LimbByLimbClient.init());
+        modBus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
+                event.registerEntityRenderer(ModContent.severedLimb(), NoopRenderer::new));
+        modBus.addListener((RegisterKeyMappingsEvent event) -> {
+            for (KeyMapping key : KeyBindings.ALL) event.register(key);
+        });
+        IEventBus game = MinecraftForge.EVENT_BUS;
+        game.addListener(ForgeClient::onClientTick);
+        game.addListener(ForgeClient::onRenderStage);
+        game.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> ClientEvents.onLoggingOut());
+    }
+
+    private static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase == TickEvent.Phase.START) ClientEvents.onClientTickStart();
+        else ClientEvents.onClientTickEnd();
+    }
+
+    private static void onRenderStage(RenderLevelStageEvent event) {
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
+            ClientEvents.onAfterEntities(event.getCamera(), event.getPartialTick(), event.getPoseStack());
+        }
+    }
+
+    private static final class ClientTransport implements ModNetwork.ClientTransport {
+
+        @Override
+        public boolean serverHasMod() {
+            ClientPacketListener connection = Minecraft.getInstance().getConnection();
+            return connection != null && ForgeNetwork.CHANNEL.isRemotePresent(connection.getConnection());
+        }
+
+        @Override
+        public void send(ModPayload payload) {
+            ForgeNetwork.CHANNEL.sendToServer(payload);
+        }
+    }
+}

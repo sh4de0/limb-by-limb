@@ -1,0 +1,112 @@
+package fr.limbbylimb.client.grab;
+
+import fr.limbbylimb.LimbByLimb;
+import fr.limbbylimb.client.limb.LimbPresence;
+import fr.limbbylimb.limb.Limb;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Player;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * The limb wheel's layout and choice, whatever the version (the screens, {@code mc1.LimbWheelScreen} and
+ * {@code mc26.LimbWheelScreen}, only draw it and pass the mouse on). Five sectors laid out the way the
+ * grabber sees the held player, who faces them: the head on top, their right arm up on the left, their
+ * left arm up on the right, the legs below. The cursor's direction from the centre picks a sector; in
+ * the middle, none. Sizes in GUI pixels.
+ */
+public final class LimbWheel {
+
+    /** Clockwise from the top. */
+    static final Limb[] SECTORS = {Limb.HEAD, Limb.LEFT_ARM, Limb.LEFT_LEG, Limb.RIGHT_LEG, Limb.RIGHT_ARM};
+    /**
+     * Where each sector starts and ends, as angles on screen (degrees, clockwise from the right, y down):
+     * the head narrower than the limbs. As {@code tools/wheel_texture.py} draws them: keep both in step.
+     */
+    private static final float[][] SPANS = {{240.0F, 300.0F}, {300.0F, 375.0F}, {15.0F, 90.0F}, {90.0F, 165.0F}, {165.0F, 240.0F}};
+    /** Each sector's texture covers the whole wheel's square, the sector drawn where it sits. */
+    public static final int TEXTURE_SIZE = 256;
+    /** The ring's outer radius on screen. */
+    public static final int RADIUS = 74;
+    /** Within this distance of the centre, nothing is picked. */
+    private static final float DEAD_ZONE = 18.0F;
+    /** Where a sector's label sits from the centre. */
+    public static final float LABEL_RADIUS = 52.0F;
+
+    public static final int COLOR_IDLE = 0xC0181818;
+    public static final int COLOR_HOVERED = 0xF0A01818;
+    public static final int COLOR_MISSING = 0x60181818;
+    public static final int TEXT = 0xFFFFFFFF;
+    public static final int TEXT_MISSING = 0xFF808080;
+
+    /** A quick click of the use button (let go within this) leaves the wheel open, to choose with a click. */
+    private static final long QUICK_CLICK_MILLIS = 300;
+
+    private final Player held;
+    private final long openedAt = System.currentTimeMillis();
+    @Nullable
+    private Limb forced;
+
+    public LimbWheel(Player held) {
+        this.held = held;
+    }
+
+    public int sectorCount() {
+        return SECTORS.length;
+    }
+
+    public Limb sector(int index) {
+        return SECTORS[index];
+    }
+
+    /** Sector {@code index}'s texture ({@code tools/wheel_texture.py}). */
+    public static ResourceLocation texture(int index) {
+        return LimbByLimb.id("textures/gui/limb_wheel_" + SECTORS[index].id() + ".png");
+    }
+
+    /** The middle of sector {@code index}'s direction, as an angle on screen (radians, clockwise from the right, y down). */
+    public static float sectorAngle(int index) {
+        return (float) Math.toRadians((SPANS[index][0] + SPANS[index][1]) / 2.0F);
+    }
+
+    public boolean isAvailable(Limb limb) {
+        return LimbPresence.isPresent(held, limb);
+    }
+
+    /** The limb under a cursor {@code dx}, {@code dy} from the centre (y down), if it can be taken. */
+    @Nullable
+    public Limb hovered(double dx, double dy) {
+        if (forced != null) return forced;
+        if (dx * dx + dy * dy < DEAD_ZONE * DEAD_ZONE) return null;
+        float angle = (float) Math.toDegrees(Math.atan2(dy, dx));
+        for (int i = 0; i < SECTORS.length; i++) {
+            float into = ((angle - SPANS[i][0]) % 360.0F + 360.0F) % 360.0F;
+            if (into < SPANS[i][1] - SPANS[i][0]) return isAvailable(SECTORS[i]) ? SECTORS[i] : null;
+        }
+        return null;
+    }
+
+    /** The use button is let go over {@code hovered}: whether that ends the wheel (else it stays open after a quick click). */
+    public boolean closesOnRelease(@Nullable Limb hovered) {
+        return hovered != null || System.currentTimeMillis() - openedAt > QUICK_CLICK_MILLIS;
+    }
+
+    /** For the automatic test: shows {@code limb} as hovered whatever the cursor. */
+    public void forceHover(@Nullable Limb limb) {
+        forced = limb;
+    }
+
+    /** The choice is made (the button let go, or a click): tear {@code limb} off, or nothing. */
+    public void choose(@Nullable Limb limb) {
+        if (limb != null && isAvailable(limb)) GrabClient.tear(limb);
+    }
+
+    /** Whether the wheel must close by itself: no longer holding that player, or a tear began. */
+    public boolean isStale(Player local) {
+        GrabClient.Hold hold = GrabClient.holding(local);
+        return hold == null || hold.heldId != held.getId() || hold.tearing != null || !held.isAlive();
+    }
+
+    public static String labelKey(Limb limb) {
+        return "gui.limbbylimb.wheel." + limb.id();
+    }
+}
