@@ -217,7 +217,7 @@ final class MobSteps {
         steps.add(new Step("mobs-giant-tear", 40, () -> DevGame.command(mc, "limb @e[tag=" + TAG + ",type=minecraft:giant] right_arm remove")));
         steps.add(new Step("mobs-giant-shot", 0, () -> DevAutoTest.shot(mc, "mobs-giant")));
 
-        // A baby zombie, its body drawn smaller than its head: its stumps with its body.
+        // A baby zombie, its body drawn smaller than its head: its stumps and severed limbs with its body.
         steps.add(new Step("mobs-baby", 20, () -> {
             DevGame.command(mc, format("summon minecraft:zombie %.2f %.2f %.2f {NoAI:1b,PersistenceRequired:1b,Silent:1b,IsBaby:1b,Rotation:[180f,0f],Tags:[\"%s\",\"%s_baby\"]}",
                     BABY.x, Y, BABY.z, TAG, TAG));
@@ -227,8 +227,15 @@ final class MobSteps {
             DevGame.command(mc, "limb @e[tag=" + TAG + "_baby] right_arm remove");
             DevGame.command(mc, "limb @e[tag=" + TAG + "_baby] left_leg remove");
         }));
-        steps.add(new Step("mobs-baby-shot", 0, () -> {
-            DevAutoTest.shot(mc, "mobs-baby");
+        steps.add(new Step("mobs-baby-shot", 0, () -> DevAutoTest.shot(mc, "mobs-baby")));
+        // Its head torn off: it dies, its head and spine as small as it.
+        steps.add(new Step("mobs-baby-head", 12, () -> DevGame.command(mc, "limb @e[tag=" + TAG + "_baby] head remove")));
+        steps.add(new Step("mobs-baby-head-shot", 40, () -> {
+            DevAutoTest.shot(mc, "mobs-baby-head");
+            DismemberSteps.look(mc, BABY, 200, 5.0, 0.0);
+        }));
+        steps.add(new Step("mobs-baby-landed-shot", 0, () -> {
+            DevAutoTest.shot(mc, "mobs-baby-head-landed");
             DevGame.command(mc, "kill @e[tag=" + TAG + "_baby]");
             // Its blood would stain the grab's shots, next to it.
             Blood.clear();

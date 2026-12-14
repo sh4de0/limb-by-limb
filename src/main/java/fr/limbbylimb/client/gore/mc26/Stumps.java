@@ -36,17 +36,20 @@ public final class Stumps {
         BodyShape shape = BodyShape.player(state.skin.model() == PlayerModelType.SLIM);
         StumpRenderer.Body body = new StumpRenderer.Body(model.root(), model.body, limb -> part(model, limb), shape, state.skin.body().texturePath(),
                 limb -> showsOuterLayer(state, limb), ClientConfig.gore(), pose.variantSeed(), state.lightCoords,
-                LivingEntityRenderer.getOverlayCoords(state, 0.0F));
+                LivingEntityRenderer.getOverlayCoords(state, 0.0F), 1.0F);
         StumpRenderer.draw(body, pose.changesModel(), pose::isPresent, GrabPose.headPull(state), poseStack, new SubmitTarget(collector));
     }
 
-    /** A mob's stumps, its model's parts {@code parts}, its look {@code shape} and {@code texture}. */
+    /**
+     * A mob's stumps, its model's parts {@code parts}, its look {@code shape} and {@code texture}, its gore
+     * drawn {@code scale} times its model's pixels (see {@code MobModels.submit}).
+     */
     public static void submitMob(LivingEntityRenderState state, MobLimbs limbs, MobParts parts, BodyShape shape, Identifier texture,
-                                 PoseStack poseStack, SubmitNodeCollector collector) {
+                                 float scale, PoseStack poseStack, SubmitNodeCollector collector) {
         if (state.isInvisible) return;
         StumpRenderer.Body body = new StumpRenderer.Body(parts.root(), parts.body(), parts::part, shape, texture, limb -> false,
                 ClientConfig.gore() && limbs.kind().bleeds(), limbs.variantSeed(), state.lightCoords,
-                LivingEntityRenderer.getOverlayCoords(state, 0.0F));
+                LivingEntityRenderer.getOverlayCoords(state, 0.0F), scale);
         StumpRenderer.draw(body, limbs.changesModel(), limbs::isPresent, GrabPose.headPull(state), poseStack, new SubmitTarget(collector));
     }
 

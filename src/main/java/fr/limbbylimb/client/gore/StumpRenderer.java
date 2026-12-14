@@ -30,10 +30,13 @@ public final class StumpRenderer {
 
     /**
      * What the stumps of one body are drawn from: its model's root (null if the parts hang from nothing
-     * that moves), torso and parts, its look, which outer layers it shows, gore, its stumps' variant, light.
+     * that moves), torso and parts, its look, which outer layers it shows, gore, its stumps' variant, light,
+     * and how much smaller than its model's pixels its gore is drawn ({@code scale}: a baby's, cut from
+     * its {@link BodyShape#scaled} shape; 1 otherwise).
      */
     public record Body(@Nullable ModelPart root, ModelPart torso, Function<Limb, ModelPart> parts, BodyShape shape,
-                       ResourceLocation texture, Predicate<Limb> showsOuterLayer, boolean gore, int seed, int light, int overlay) {}
+                       ResourceLocation texture, Predicate<Limb> showsOuterLayer, boolean gore, int seed, int light, int overlay,
+                       float scale) {}
 
     private StumpRenderer() {}
 
@@ -61,6 +64,7 @@ public final class StumpRenderer {
                     (torso != null ? torso.zRot : 0) + swing * part.zRot,
                     (torso != null ? torso.yRot : 0) + swing * part.yRot,
                     (torso != null ? torso.xRot : 0) + swing * part.xRot));
+            scale(body, poseStack);
             GoreQuads.draw(target, poseStack, RenderType.entityTranslucent(body.texture()), mesh.quads(TornMesh.Layer.SKIN), body.light(), body.overlay());
             if (body.showsOuterLayer().test(limb)) {
                 GoreQuads.draw(target, poseStack, RenderType.entityTranslucent(body.texture()), mesh.quads(TornMesh.Layer.SLEEVE), body.light(), body.overlay());
@@ -76,8 +80,7 @@ public final class StumpRenderer {
     /** What is left of the neck on top of the torso (or the neck stretched by a pull), moving with the torso. */
     private static void neck(Body body, TornMesh mesh, PoseStack poseStack, DrawTarget target) {
         poseStack.pushPose();
-        if (body.root() != null) body.root().translateAndRotate(poseStack);
-        body.torso().translateAndRotate(poseStack);
+        torsoTop(body, poseStack);
         GoreQuads.draw(target, poseStack, RenderType.entityTranslucent(body.texture()), mesh.quads(TornMesh.Layer.SKIN), body.light(), body.overlay());
         if (body.gore()) {
             GoreQuads.draw(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.GORE), body.light(), body.overlay());
@@ -88,8 +91,7 @@ public final class StumpRenderer {
     /** Blood run down the side of the torso, under the stump of an arm. */
     private static void bloodRun(Body body, Limb limb, PoseStack poseStack, DrawTarget target) {
         poseStack.pushPose();
-        if (body.root() != null) body.root().translateAndRotate(poseStack);
-        body.torso().translateAndRotate(poseStack);
+        torsoTop(body, poseStack);
         // Just off the torso's side (and its outer layer), from under the stump down.
         float side = limb.isRight() ? -1.0F : 1.0F;
         float x = side * (body.shape().torsoHalfWidth() + GoreTuning.RUN_LIFT);
@@ -112,6 +114,26 @@ public final class StumpRenderer {
             vertex(buffer, matrix, normal, x, top, half, u1, v0, light, overlay);
         });
         poseStack.popPose();
+    }
+
+    /**
+     * Into the torso's space, from the top of its box (where a player's torso has its pivot), at its gore's
+     * scale: in place of the torso's own scale (a small armour stand's), as for the limbs.
+     */
+    private static void torsoTop(Body body, PoseStack poseStack) {
+        if (body.root() != null) body.root().translateAndRotate(poseStack);
+        ModelPart torso = body.torso();
+        poseStack.translate(torso.x / 16.0F, torso.y / 16.0F, torso.z / 16.0F);
+        if (torso.xRot != 0.0F || torso.yRot != 0.0F || torso.zRot != 0.0F) {
+            Poses.rotate(poseStack, new Quaternionf().rotationZYX(torso.zRot, torso.yRot, torso.xRot));
+        }
+        scale(body, poseStack);
+        float top = body.shape().torsoTop();
+        if (top != 0.0F) poseStack.translate(0.0F, top / 16.0F, 0.0F);
+    }
+
+    private static void scale(Body body, PoseStack poseStack) {
+        if (body.scale() != 1.0F) poseStack.scale(body.scale(), body.scale(), body.scale());
     }
 
     private static void vertex(VertexConsumer buffer, Matrix4f matrix, Vector3f normal, float x, float y, float z, float u, float v,

@@ -50,7 +50,10 @@ public final class MobModels {
 
     /**
      * Vanilla has just posed {@code renderer}'s model for {@code state}: a held mob's limbs dangle, its
-     * look is kept for the parts torn off it ({@link BodyLooks}), and its stumps are submitted.
+     * look is kept for the parts torn off it ({@link BodyLooks}), and its stumps are submitted. A baby
+     * has a model of its own (a zombie's: its pixels as big as a grown one's, fewer of them) or a grown
+     * one's parts shrunk (a small armour stand's): either way its gore is cut from its shape grown to a
+     * grown body's size and drawn as small as the baby ({@code ageScale}), as its 1.x twin does.
      */
     @SuppressWarnings({"rawtypes", "unchecked"})
     public static void submit(LivingEntityRenderer renderer, LivingEntityRenderState state, PoseStack poseStack, SubmitNodeCollector collector) {
@@ -62,9 +65,11 @@ public final class MobModels {
         GrabPose.poseHeld(parts::part, state);
         BodyShape shape = ModelShapes.of(parts.body(), parts::part);
         if (shape == null) return;
+        float scale = state.ageScale;
+        shape = shape.scaled(parts.body().xScale / scale, parts.head().xScale / scale);
         Identifier texture = renderer.getTextureLocation(state);
         BodyLooks.record(limbs.owner(), texture, shape);
-        Stumps.submitMob(state, limbs, parts, shape, texture, poseStack, collector);
+        Stumps.submitMob(state, limbs, parts, shape, texture, scale, poseStack, collector);
     }
 
     /**

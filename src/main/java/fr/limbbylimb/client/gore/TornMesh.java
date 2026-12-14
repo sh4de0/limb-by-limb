@@ -50,7 +50,18 @@ public final class TornMesh {
      * A quad: four corners of {x, y, z, u, v} (model pixels; u and v from 0 to 1 over its texture), its
      * normal and colour (ARGB).
      */
-    public record Quad(float[][] corners, Vector3fc normal, int color) {}
+    public record Quad(float[][] corners, Vector3fc normal, int color) {
+
+        /** This quad grown {@code factor} times about the origin, its texels kept. */
+        Quad scaled(float factor) {
+            float[][] grown = new float[corners.length][];
+            for (int i = 0; i < corners.length; i++) {
+                float[] corner = corners[i];
+                grown[i] = new float[] {corner[0] * factor, corner[1] * factor, corner[2] * factor, corner[3], corner[4]};
+            }
+            return new Quad(grown, normal, color);
+        }
+    }
 
     private record Key(Limb limb, BodyShape shape, int seed, Part part, boolean gore) {}
 

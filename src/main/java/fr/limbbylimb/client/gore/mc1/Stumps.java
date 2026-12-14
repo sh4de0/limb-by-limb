@@ -42,7 +42,7 @@ public final class Stumps {
         if (pose == null || frame.entity().isInvisible() || !(frame.entity() instanceof AbstractClientPlayer player)) return;
         StumpRenderer.Body body = new StumpRenderer.Body(null, model.body, limb -> part(model, limb), BodyShape.player(slim(player)), texture(player),
                 limb -> player.isModelPartShown(outerLayer(limb)), ClientConfig.gore(), pose.variantSeed(), light,
-                LivingEntityRenderer.getOverlayCoords(player, 0.0F));
+                LivingEntityRenderer.getOverlayCoords(player, 0.0F), 1.0F);
         StumpRenderer.draw(body, pose.changesModel(), pose::isPresent, GrabPose.headPull(frame), poseStack, new BufferTarget(buffers));
     }
 
@@ -51,11 +51,23 @@ public final class Stumps {
                                  PoseStack poseStack, MultiBufferSource buffers, int light) {
         if (frame.entity().isInvisible()) return;
         StumpRenderer.Body body = new StumpRenderer.Body(parts.root(), parts.body(), parts::part, shape, texture, limb -> false,
-                ClientConfig.gore() && limbs.kind().bleeds(), limbs.variantSeed(), light, LivingEntityRenderer.getOverlayCoords(frame.entity(), 0.0F));
+                ClientConfig.gore() && limbs.kind().bleeds(), limbs.variantSeed(), light, LivingEntityRenderer.getOverlayCoords(frame.entity(), 0.0F), 1.0F);
         poseStack.pushPose();
         if (parts.humanoid() != null && parts.humanoid().young) babyBody(parts.humanoid(), poseStack);
         StumpRenderer.draw(body, limbs.changesModel(), limbs::isPresent, GrabPose.headPull(frame), poseStack, new BufferTarget(buffers));
         poseStack.popPose();
+    }
+
+    /**
+     * The shape of {@code parts}' mob as its model draws it: a young model's head is shrunk less than its
+     * body ({@code AgeableListModel.renderToBuffer}), so its severed head is grown to match.
+     */
+    public static BodyShape babyShape(MobParts parts, BodyShape shape) {
+        HumanoidModel<?> model = parts.humanoid();
+        if (model == null || !model.young) return shape;
+        AgeableListModelAccessor baby = (AgeableListModelAccessor) model;
+        float head = baby.limbbylimb$scaleHead() ? 1.5F / baby.limbbylimb$babyHeadScale() : 1.0F;
+        return shape.scaled(1.0F, head * baby.limbbylimb$babyBodyScale());
     }
 
     /** A young model's body is drawn smaller and lower ({@code AgeableListModel.renderToBuffer}): its stumps with it. */
