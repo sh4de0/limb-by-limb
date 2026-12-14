@@ -11,16 +11,20 @@ import fr.limbbylimb.client.pose.mc1.LimbPoses;
 import fr.limbbylimb.client.render.ClientTime;
 import fr.limbbylimb.client.render.mc1.EntityFrame;
 import fr.limbbylimb.limb.Limb;
+import fr.limbbylimb.mixin.client.mc1.body.ItemInHandRendererAccessor;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.ItemInHandRenderer;
+import net.minecraft.client.renderer.ItemInHandRenderer.HandRenderSelection;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -34,7 +38,7 @@ import org.joml.Vector3fc;
  * kept ({@link #shows}) and its {@link EntityFrame} fitted for the first-person view and placed under the
  * camera ({@link #prepare}); its models are drawn without the parts that must not show
  * ({@link #hideParts}, {@link #restoreParts}). What is left out, and why: see {@code mc26.FirstPersonBody},
- * its twin, same API. Not drawn yet before 26.1 ({@link #shows}).
+ * its twin, same API.
  */
 public final class FirstPersonBody {
 
@@ -92,9 +96,10 @@ public final class FirstPersonBody {
         return new Vec3(Mth.sin(yaw) * back, 0, -Mth.cos(yaw) * back);
     }
 
-    /** Is {@code entity} the camera's own player, to be drawn in first person this frame? Never yet before 26.1. */
+    /** Is {@code entity} the camera's own player, to be drawn in first person this frame? */
     public static boolean shows(Entity entity, Camera camera) {
-        return false;
+        Minecraft mc = Minecraft.getInstance();
+        return BodyView.isEnabled() && entity == mc.player && camera.getEntity() == entity && !camera.isDetached() && canBeSeen(mc.player);
     }
 
     private static boolean canBeSeen(LocalPlayer player) {
@@ -114,8 +119,9 @@ public final class FirstPersonBody {
     /** The game starts drawing the body in {@code frame}: takes off what must not show and places the model under the camera. */
     public static void prepare(LocalPlayer player, EntityFrame frame, Camera camera) {
         frame.firstPersonBody = true;
-        boolean mainArmTaken = vanillaDrawsMainHand();
-        boolean offArmTaken = vanillaDrawsOffHand(player);
+        HandRenderSelection hands = handSelection(player);
+        boolean mainArmTaken = hands != null && hands.renderMainHand;
+        boolean offArmTaken = hands != null && vanillaDrawsOffHand(hands);
         // An arm the mod poses is shown there instead of its vanilla hand.
         LimbPose limbs = LimbPoses.of(frame);
         frame.hideRightArm = (player.getMainArm() == HumanoidArm.RIGHT ? mainArmTaken : offArmTaken) && limbs.weight(Limb.RIGHT_ARM) <= 0;
@@ -139,16 +145,24 @@ public final class FirstPersonBody {
         LimbPoses.refit(frame);
     }
 
-    /** The vanilla first-person view draws the main hand (its arm, or its item) whenever it draws the hands. */
-    private static boolean vanillaDrawsMainHand() {
-        return !Minecraft.getInstance().options.hideGui;
+    /**
+     * The hands the vanilla first-person view draws (their arm, or their item), under the same conditions as
+     * {@code GameRenderer.renderItemInHand} and {@code ItemInHandRenderer.renderHandsWithItems}; null when it
+     * draws none. The empty main hand shows its arm (the body is not drawn for an invisible player).
+     */
+    @Nullable
+    private static HandRenderSelection handSelection(LocalPlayer player) {
+        if (Minecraft.getInstance().options.hideGui || player.isScoping()) return null;
+        return ItemInHandRenderer.evaluateWhichHandsToRender(player);
     }
 
-    /** The off hand when it holds something, or with a map held in both hands. */
-    private static boolean vanillaDrawsOffHand(LocalPlayer player) {
-        if (Minecraft.getInstance().options.hideGui) return false;
-        boolean twoHandedMap = player.getMainHandItem().is(Items.FILLED_MAP) && player.getOffhandItem().isEmpty();
-        return twoHandedMap || !player.getOffhandItem().isEmpty();
+    /** The off hand when it holds something, or with a map in the main hand held with both arms. */
+    private static boolean vanillaDrawsOffHand(HandRenderSelection hands) {
+        ItemInHandRendererAccessor drawn = (ItemInHandRendererAccessor) Minecraft.getInstance().gameRenderer.itemInHandRenderer;
+        ItemStack main = drawn.limbbylimb$mainHandItem();
+        ItemStack off = drawn.limbbylimb$offHandItem();
+        boolean twoHandedMap = hands.renderMainHand && main.is(Items.FILLED_MAP) && off.isEmpty();
+        return twoHandedMap || hands.renderOffHand && !off.isEmpty();
     }
 
     /**

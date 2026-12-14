@@ -132,9 +132,7 @@ public final class DevAutoTest {
             all.add(endStep(mc));
             return all.toArray(new Step[0]);
         }
-        //? if >=26.1 {
-        /*all.addAll(BodySteps.steps(mc));
-        *///?}
+        all.addAll(BodySteps.steps(mc));
         all.addAll(LimbSteps.steps(mc));
         //? if >=26.1 {
         /*all.addAll(DismemberSteps.steps(mc));
