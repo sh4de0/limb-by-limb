@@ -13,7 +13,10 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.ChatVisiblity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -39,12 +42,19 @@ final class MobSteps {
     private static final double SPACING = 1.5;
     private static final String TAG = "limbbylimb_mob";
     private static final String MOBS = "@e[tag=" + TAG + "]";
-    /** Every kind covered but the giant (on its own, too big), in the order they stand, west to east. */
+    /** Every kind covered but the giant (on its own, too big), in the order they stand, west to east: the bogged came in 1.21, the parched in 26.1. */
     private static final String[] KINDS = {
-            "zombie", "husk", "drowned", "zombie_villager", "zombified_piglin", "skeleton",
-            "stray", "wither_skeleton", "bogged", "parched", "piglin",
-            "piglin_brute", "vindicator", "pillager", "evoker", "illusioner", "enderman", "armor_stand"
+            "zombie", "husk", "drowned", "zombie_villager", "zombified_piglin", "skeleton", "stray", "wither_skeleton",
+            //? if >=1.21 {
+            "bogged",
+            //?}
+            //? if >=26.1 {
+            /*"parched",
+            *///?}
+            "piglin", "piglin_brute", "vindicator", "pillager", "evoker", "illusioner", "enderman", "armor_stand"
     };
+    /** Where a baby zombie stands, in the shade. */
+    private static final Vec3 BABY = new Vec3(X - 4.5, Y, Z + 3.0);
     private static final int PER_SHOT = 6;
     private static final int ROUND_TRIP = 5;
     private static final double SPEED_TOLERANCE = 1.0E-3;
@@ -159,6 +169,9 @@ final class MobSteps {
             DevGame.command(mc, "limb " + MOBS + " all restore");
             LivingEntity zombie = mob(mc, index("zombie"));
             zombieSpeed = zombie == null ? 0 : zombie.getAttributeValue(Attributes.MOVEMENT_SPEED);
+            // Summoned with data, they came without their weapons: a bow and a crossbow that need two arms.
+            DevGame.command(mc, "item replace entity @e[tag=" + TAG + ",type=minecraft:skeleton] weapon.mainhand with minecraft:bow");
+            DevGame.command(mc, "item replace entity @e[tag=" + TAG + ",type=minecraft:pillager] weapon.mainhand with minecraft:crossbow");
             DevGame.command(mc, "limb @e[tag=" + TAG + ",type=minecraft:zombie] right_leg remove");
             DevGame.command(mc, "limb @e[tag=" + TAG + ",type=minecraft:skeleton] right_arm remove");
             DevGame.command(mc, "limb @e[tag=" + TAG + ",type=minecraft:pillager] left_arm remove");
@@ -169,6 +182,9 @@ final class MobSteps {
             if (skeleton != null && !skeleton.getMainHandItem().isEmpty()) DevAutoTest.fail("the skeleton still holds its bow without its right arm");
             LivingEntity pillager = mob(mc, index("pillager"));
             if (pillager != null && !pillager.getMainHandItem().isEmpty()) DevAutoTest.fail("the pillager still holds its crossbow with one arm");
+            if (!dropped(mc, Items.BOW) || !dropped(mc, Items.CROSSBOW)) DevAutoTest.fail("no bow or crossbow dropped");
+            // Before the camera's moves bring the player close enough to pick them up.
+            DevGame.command(mc, "kill @e[type=minecraft:item]");
             DevGame.command(mc, "limb @e[tag=" + TAG + ",type=minecraft:zombie] left_leg remove");
         }));
         steps.add(new Step("mobs-handicap-crawl", ROUND_TRIP, () -> {
@@ -200,6 +216,30 @@ final class MobSteps {
         }));
         steps.add(new Step("mobs-giant-tear", 40, () -> DevGame.command(mc, "limb @e[tag=" + TAG + ",type=minecraft:giant] right_arm remove")));
         steps.add(new Step("mobs-giant-shot", 0, () -> DevAutoTest.shot(mc, "mobs-giant")));
+
+        // A baby zombie, its body drawn smaller than its head: its stumps and severed limbs with its body.
+        steps.add(new Step("mobs-baby", 20, () -> {
+            DevGame.command(mc, format("summon minecraft:zombie %.2f %.2f %.2f {NoAI:1b,PersistenceRequired:1b,Silent:1b,IsBaby:1b,Rotation:[180f,0f],Tags:[\"%s\",\"%s_baby\"]}",
+                    BABY.x, Y, BABY.z, TAG, TAG));
+            DismemberSteps.look(mc, BABY, 200, 1.6, 0.6);
+        }));
+        steps.add(new Step("mobs-baby-tear", 30, () -> {
+            DevGame.command(mc, "limb @e[tag=" + TAG + "_baby] right_arm remove");
+            DevGame.command(mc, "limb @e[tag=" + TAG + "_baby] left_leg remove");
+        }));
+        steps.add(new Step("mobs-baby-shot", 0, () -> DevAutoTest.shot(mc, "mobs-baby")));
+        // Its head torn off: it dies, its head and spine as small as it.
+        steps.add(new Step("mobs-baby-head", 12, () -> DevGame.command(mc, "limb @e[tag=" + TAG + "_baby] head remove")));
+        steps.add(new Step("mobs-baby-head-shot", 40, () -> {
+            DevAutoTest.shot(mc, "mobs-baby-head");
+            DismemberSteps.look(mc, BABY, 200, 5.0, 0.0);
+        }));
+        steps.add(new Step("mobs-baby-landed-shot", 0, () -> {
+            DevAutoTest.shot(mc, "mobs-baby-head-landed");
+            DevGame.command(mc, "kill @e[tag=" + TAG + "_baby]");
+            // Its blood would stain the grab's shots, next to it.
+            Blood.clear();
+        }));
 
         // A zombie grabbed: held, its arm and its head torn off.
         steps.add(new Step("mobs-grab", 20, () -> {
@@ -326,6 +366,14 @@ final class MobSteps {
 
     private static String kind(Entity entity) {
         return BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).getPath();
+    }
+
+    /** Whether {@code item} lies on the ground, dropped. */
+    private static boolean dropped(Minecraft mc, Item item) {
+        for (Entity entity : mc.level.entitiesForRendering()) {
+            if (entity instanceof ItemEntity dropped && dropped.getItem().is(item)) return true;
+        }
+        return false;
     }
 
     @Nullable

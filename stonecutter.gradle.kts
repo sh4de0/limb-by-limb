@@ -4,14 +4,17 @@ plugins {
 
 stonecutter active "1.21.1-neoforge"
 
-// Conditions usable in the sources: `//? if fabric {`, `//? if neoforge && >=1.21 {`...
+// Conditions usable in the sources: `//? if fabric {`, `//? if forge && >=1.21 {`...
 stonecutter parameters {
     val loader = current.project.substringAfter('-')
     properties {
         tags(current.version, loader)
     }
+    // One constant per loader API, as in fr.limbbylimb.platform.<api>: `neoforge` is NeoForge's own API
+    // (1.21 and 26.x), `forge` Forge's (net.minecraftforge), which NeoForge 1.20.1 still has.
+    val api = if (loader == "neoforge" && current.parsed < "1.20.2") "forge" else loader
     constants {
-        match(loader, "fabric", "neoforge")
+        match(api, "fabric", "neoforge", "forge")
     }
     // Pure renames of a version are applied to the whole source here rather than with a comment block
     // at every use. Anything that changes more than a name goes into a method or a version glue class.
@@ -62,6 +65,14 @@ stonecutter parameters {
         // GUI drawing: the GuiGraphics passed to the HUD only describes the frame since 26.1.
         string(mc26) { replace("GuiGraphics", "GuiGraphicsExtractor") }
         string(mc26) { replace("FMLEnvironment.production", "FMLEnvironment.isProduction()") }
-        string(mc26) { replace(".serverLevel()", ".level()") }
+        // Drawing: entity render types and light coordinates moved, the camera's angles and two models renamed.
+        string(mc26) { replace("RenderType.entityTranslucent(", "net.minecraft.client.renderer.rendertype.RenderTypes.entityTranslucent(") }
+        // 26.x's entityCutout draws both sides, as entityCutoutNoCull did (entityCutout culled before).
+        string(mc26) { replace("RenderType.entityCutoutNoCull(", "net.minecraft.client.renderer.rendertype.RenderTypes.entityCutout(") }
+        string(mc26) { replace("LevelRenderer.getLightColor(", "net.minecraft.util.LightCoordsUtil.getLightCoords(") }
+        string(mc26) { replace("camera.getXRot()", "camera.xRot()") }
+        string(mc26) { replace("camera.getYRot()", "camera.yRot()") }
+        string(mc26) { replace("import net.minecraft.client.model.PlayerModel;", "import net.minecraft.client.model.player.PlayerModel;") }
+        string(mc26) { replace("import net.minecraft.client.model.IllagerModel;", "import net.minecraft.client.model.monster.illager.IllagerModel;") }
     }
 }

@@ -2,7 +2,9 @@ package fr.limbbylimb.client.dev;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.screens.ConnectScreen;
+import net.minecraft.client.gui.screens.DisconnectedScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
@@ -11,7 +13,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The few game operations the automatic test needs whose shape changed across versions (commands,
- * joining a server, the current screen, screenshots): the steps call these instead of the game.
+ * joining a server, screens and buttons, screenshots): the steps call these instead of the game.
  */
 final class DevGame {
 
@@ -60,6 +62,11 @@ final class DevGame {
         *///?}
     }
 
+    /** Whether the last join failed (its screen says why, with no server to join). */
+    static boolean failedToJoin(Minecraft mc) {
+        return screen(mc) instanceof DisconnectedScreen;
+    }
+
     @Nullable
     static Screen screen(Minecraft mc) {
         //? if >=26.1 {
@@ -70,10 +77,23 @@ final class DevGame {
     }
 
     static void closeScreen(Minecraft mc) {
+        openScreen(mc, null);
+    }
+
+    static void openScreen(Minecraft mc, @Nullable Screen screen) {
         //? if >=26.1 {
-        /*mc.gui.setScreen(null);
+        /*mc.gui.setScreen(screen);
         *///?} else {
-        mc.setScreen(null);
+        mc.setScreen(screen);
+        //?}
+    }
+
+    /** Presses a button as Enter would with the button focused. */
+    static void press(AbstractButton button) {
+        //? if >=26.1 {
+        /*button.onPress(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_RETURN, 0, 0));
+        *///?} else {
+        button.onPress();
         //?}
     }
 

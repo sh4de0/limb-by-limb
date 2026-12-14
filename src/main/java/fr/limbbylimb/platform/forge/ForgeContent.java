@@ -9,7 +9,7 @@ import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
-/** Forge's API (NeoForge 1.20.1): registers the {@link ModContent}. */
+/** Forge's API (Forge 1.21.1, NeoForge 1.20.1): registers the {@link ModContent}. */
 final class ForgeContent {
 
     private ForgeContent() {}

@@ -67,25 +67,35 @@ final class Spine {
         this.previousRoot = previousRoot;
         this.neck = neck;
         free = channel == null;
-        if (channel != null) out = Math.min(LENGTH, pixels(root.distanceTo(channel.at(0.0F))) / SpineTuning.SLACK);
-        previousOut = out;
+        out = channel == null ? 0.0F : pulledOut(root, channel);
         position[0] = root;
         for (int i = 1; i < NODES; i++) {
-            float along = i * LimbTuning.SPINE_PITCH;
-            Vec3 at;
-            if (channel == null) at = laid != null ? laid[i - 1] : root.add(DOWN.scale(blocks(along)));
-            else if (along > out) at = channel.at(along - out);
-            else at = root.lerp(channel.at(0.0F), along / Math.max(out, 1.0E-3F));
-            position[i] = at;
+            if (channel != null) position[i] = comingOut(i, root, out, channel);
+            else position[i] = laid != null ? laid[i - 1] : root.add(DOWN.scale(blocks(i * LimbTuning.SPINE_PITCH)));
         }
         // Hung from the skull as it is now, at rest: a spine laid along a body the head has already left
         // would otherwise start with the whole pull as speed, and fly past the head.
         solve(level, channel);
         Vec3 moved = previousRoot.subtract(root);
+        // Coming out of a body, it was a tick before as far out as the skull was then: moved with the
+        // skull instead, the part already out would start inside the body, folded past what is still in.
+        previousOut = channel == null ? 0.0F : Math.min(out, pulledOut(previousRoot, channel));
         for (int i = 0; i < NODES; i++) {
             last[i] = position[i];
-            previous[i] = position[i].add(moved);
+            previous[i] = channel == null ? position[i].add(moved) : i == 0 ? previousRoot : comingOut(i, previousRoot, previousOut, channel);
         }
+    }
+
+    /** How much of a spine still coming out of the body the skull at {@code skull} has pulled out (model pixels). */
+    private float pulledOut(Vec3 skull, Channel channel) {
+        return Math.min(LENGTH, pixels(skull.distanceTo(channel.at(0.0F))) / SpineTuning.SLACK);
+    }
+
+    /** Node {@code i} of a spine pulled {@code outPixels} out by the skull at {@code skull}: on the straight from it to the hole, or still in the body. */
+    private Vec3 comingOut(int i, Vec3 skull, float outPixels, Channel channel) {
+        float along = i * LimbTuning.SPINE_PITCH;
+        if (along > outPixels) return channel.at(along - outPixels);
+        return skull.lerp(channel.at(0.0F), along / Math.max(outPixels, 1.0E-3F));
     }
 
     /** How many vertebrae are out of the body. */
@@ -206,8 +216,9 @@ final class Spine {
      * the first vertebra still in the body, both held (back and forth from each end, then from the skull).
      */
     private void fit(Vec3[] nodes, double link, float outPixels) {
+        // At least the first vertebra, even before it is all out: the link from the skull to it takes up the slack.
         int lastFree = NODES - 1;
-        while (lastFree > 0 && !free && lastFree * LimbTuning.SPINE_PITCH > outPixels) lastFree--;
+        while (lastFree > 1 && !free && lastFree * LimbTuning.SPINE_PITCH > outPixels) lastFree--;
         if (lastFree < NODES - 1) {
             for (int pass = 0; pass < FIT_PASSES; pass++) {
                 for (int i = lastFree; i >= 1; i--) nodes[i] = towards(nodes[i + 1], nodes[i], link);

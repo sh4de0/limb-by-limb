@@ -9,6 +9,7 @@ plugins {
 // (NeoForge 47.1 keeps Forge's API; see buildSrc/src/main/kotlin/ModBuild.kt).
 modCommon(platform = "forge") { key -> sc.properties.getOrNull(key)?.toString() }
 val modId = sc.properties["mod.id"]
+val mixinExtras = sc.properties["deps.mixinextras"]
 
 legacyForge {
     enable {
@@ -28,6 +29,12 @@ legacyForge {
             client()
             gameDirectory = rootProject.file("run-${project.name}")
             programArguments.addAll("--username", "Sh4de")
+        }
+        // Second client to test multiplayer sync (open the world to LAN from "client").
+        register("client2") {
+            client()
+            gameDirectory = rootProject.file("run-client2-${project.name}")
+            programArguments.addAll("--username", "Temoin")
         }
         // Automatic visual test (same as on NeoForge 1.21), screenshots in run-<node>/screenshots.
         register("autotest") {
@@ -58,10 +65,10 @@ dependencies {
     annotationProcessor("org.spongepowered:mixin:0.8.5:processor")
     // MixinExtras (@WrapOperation): NeoForge 1.21 and Fabric Loader ship it, Forge 47 does not, so it
     // is embedded in the jar (jar-in-jar; the newest copy present wins at run time).
-    annotationProcessor("io.github.llamalad7:mixinextras-common:0.5.5")
-    compileOnly("io.github.llamalad7:mixinextras-common:0.5.5")
-    implementation("io.github.llamalad7:mixinextras-forge:0.5.5")
-    jarJar("io.github.llamalad7:mixinextras-forge:0.5.5")
+    annotationProcessor("io.github.llamalad7:mixinextras-common:$mixinExtras")
+    compileOnly("io.github.llamalad7:mixinextras-common:$mixinExtras")
+    implementation("io.github.llamalad7:mixinextras-forge:$mixinExtras")
+    jarJar("io.github.llamalad7:mixinextras-forge:$mixinExtras")
 }
 
 // The common mixins and those of the version glue (1.20.1 is in the mc1 generation).

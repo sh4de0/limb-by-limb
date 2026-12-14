@@ -4,6 +4,11 @@ import fr.limbbylimb.LimbByLimb;
 import fr.limbbylimb.client.ClientConfig;
 import fr.limbbylimb.client.limb.LimbPresence;
 import fr.limbbylimb.client.dev.DevAutoTest.Step;
+//? if >=26.1 {
+/*import fr.limbbylimb.client.dev.mc26.TestMannequin;
+*///?} else {
+import fr.limbbylimb.client.dev.mc1.TestMannequin;
+//?}
 import fr.limbbylimb.client.gore.Blood;
 import fr.limbbylimb.client.gore.TearEffects;
 import fr.limbbylimb.limb.Limb;
@@ -43,7 +48,7 @@ final class DismemberSteps {
     private static final double MANNEQUIN_Z = Z + 1.9;
     /** It floats this high, so that the stumps are seen from their side, not from above. */
     private static final double MANNEQUIN_LIFT = 0.6;
-    private static final String MANNEQUIN = "@e[type=minecraft:mannequin,tag=limbbylimb_gore]";
+    private static final String MANNEQUIN_TAG = "limbbylimb_gore";
     private static final int ZOOMED_FOV = 30;
     private static final int ROUND_TRIP = 5;
 
@@ -65,8 +70,7 @@ final class DismemberSteps {
             DevGame.hideHud(mc, true);
             // Limbs torn off by the steps before (they lie there a minute) would be taken for this test's.
             DevGame.command(mc, "kill @e[type=limbbylimb:severed_limb]");
-            DevGame.command(mc, format("summon minecraft:mannequin %.2f %.2f %.2f {NoGravity:1b,immovable:1b,Rotation:[180f,0f],Tags:[\"limbbylimb_gore\"]}",
-                    X, Y + MANNEQUIN_LIFT, MANNEQUIN_Z));
+            TestMannequin.summon(mc, X, Y + MANNEQUIN_LIFT, MANNEQUIN_Z, MANNEQUIN_TAG);
             view(mc, 0, 3.8, 1.0);
         }));
         steps.add(new Step("dismember-stumps", 10, () -> {
@@ -189,7 +193,7 @@ final class DismemberSteps {
 
         steps.add(new Step("dismember-end", ROUND_TRIP, () -> {
             DevGame.command(mc, "limb @s all restore");
-            DevGame.command(mc, "kill " + MANNEQUIN);
+            TestMannequin.remove(mc, MANNEQUIN_TAG);
             DevGame.command(mc, "kill @e[type=limbbylimb:severed_limb]");
             DevGame.command(mc, format("fill %d -60 %d %d -58 %d minecraft:air", (int) X + 2, (int) Z + 1, (int) X + 2, (int) Z + 4));
             mc.options.fov().set(fov);

@@ -5,14 +5,14 @@ them off the ground, pick a limb on a wheel and tear it off: the hand takes hold
 snaps, leaving a torn stump behind. The head comes last, spine and all.
 
 **Status: in development.** This version is built and tested for **Minecraft 26.3 with Fabric**
-(Fabric Loader 0.20.1, Fabric API 0.167). The other targets of the source tree (NeoForge 26.3, NeoForge
-and Fabric 1.21.1 and 1.20.1) are not maintained yet.
+(Fabric Loader 0.20.1, Fabric API 0.167). The other targets of the source tree (NeoForge 26.3, NeoForge,
+Forge and Fabric 1.21.1, NeoForge and Fabric 1.20.1) are not maintained yet.
 
-| Minecraft | NeoForge | Fabric |
-|---|---|---|
-| 26.3 | 26.3.0.118 | Loader 0.20.1, Fabric API 0.167 |
-| 1.21.1 | 21.1.250 | Loader 0.16.14, Fabric API 0.116 |
-| 1.20.1 | 47.1.106 (also loads on Forge 1.20.1) | Loader 0.16.14, Fabric API 0.92 |
+| Minecraft | NeoForge | Forge | Fabric |
+|---|---|---|---|
+| 26.3 | 26.3.0.118 | | Loader 0.20.1, Fabric API 0.167 |
+| 1.21.1 | 21.1.250 | 52.1.20 | Loader 0.16.14, Fabric API 0.116 |
+| 1.20.1 | 47.1.106 (also loads on Forge 1.20.1) | (the NeoForge jar) | Loader 0.16.14, Fabric API 0.92 |
 
 The mod works client and server side, and its networking is optional: a client with the mod can
 join a server without it, and the other way around.
@@ -178,9 +178,16 @@ view moving with it. The client setting `first_person_body` says whether you see
 
 ## Settings
 
-The mod has no settings screen: each side has a small settings file in the game's `config` folder,
-written with its defaults and a line of explanation the first time the game starts. Edits apply within
-a second, without restarting.
+Press **K** in game (Options > Controls, category Limb by Limb) to open the settings screen, also
+reached from the mod list's **Config** button on NeoForge and Forge, and from Mod Menu on Fabric (if it
+is installed: the mod does not need it). Each switch has a tooltip saying what it does, and every
+change applies at once. The server's settings can be changed there in single player, when hosting a
+LAN world, or from the title screen (for the next world); on another server they are greyed out, set by
+that server.
+
+Behind the screen, each side has a small settings file in the game's `config` folder, written with its
+defaults and a line of explanation the first time the game starts. The screen rewrites only the line of
+the setting it changes; edits made to the file by hand apply within a second, without restarting.
 
 `config/limbbylimb-client.properties`, each player's own:
 

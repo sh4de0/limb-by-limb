@@ -1,18 +1,11 @@
-package fr.limbbylimb.client.pose.mc26;
+package fr.limbbylimb.client.pose;
 
-import fr.limbbylimb.client.pose.PoseReadout;
-import fr.limbbylimb.client.pose.CrawlStroke;
 import fr.limbbylimb.client.limb.LimbPresence;
-import fr.limbbylimb.client.pose.TwoBoneIk;
-import fr.limbbylimb.client.grab.mc26.GrabPose;
 import fr.limbbylimb.limb.BodyFrame;
 import fr.limbbylimb.limb.Limb;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.PlayerModelType;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
@@ -22,20 +15,15 @@ import org.joml.Vector3fc;
 import java.util.Arrays;
 
 /**
- * The limbs of one player as the frame draws them (26.x), carried by its render state
- * ({@link Holder}, added by {@code mixin.client.mc26.pose.AvatarRenderStateMixin}): for each limb,
- * whether it is there (the head too), and while it is posed by the mod, its blend with the vanilla motion
- * and where its end goes (model pixels), taken at extraction ({@link #extract}): a grabber's hands from
- * {@link GrabPose}, or, for a player crawling without legs, the arms' {@link CrawlStroke}. When the model
- * is posed, each such limb is blended with the vanilla pose and solved ({@link #blend}); drawing only
- * reads the result ({@link BentLimbs}).
+ * The limbs of one player as the frame draws them: for each limb, whether it is there (the head too),
+ * and while it is posed by the mod, its blend with the vanilla motion and where its end goes (model
+ * pixels). Filled at extraction by each generation's {@code LimbPoses} ({@link #begin}, then a grabber's
+ * hands {@link #aim}ed and the arms' {@link CrawlStroke} for a player crawling without legs
+ * ({@link #crawl}), then {@link #place}d where the model is drawn). When the model is posed, each such
+ * limb is blended with the vanilla pose and solved ({@link #blend}); drawing only reads the result
+ * ({@code BentLimbs}).
  */
 public final class LimbPose {
-
-    /** What the player's render state carries. */
-    public interface Holder {
-        LimbPose limbbylimb$limbPose();
-    }
 
     private static final int LIMBS = Limb.values().length;
     /** Elbows point down, back and out; knees forwards and a little out (model space). */
@@ -43,8 +31,6 @@ public final class LimbPose {
     private static final Vector3fc LEFT_ELBOW_POLE = new Vector3f(0.7F, 0.6F, 0.4F).normalize();
     private static final Vector3fc RIGHT_KNEE_POLE = new Vector3f(-0.2F, -0.2F, -1.0F).normalize();
     private static final Vector3fc LEFT_KNEE_POLE = new Vector3f(0.2F, -0.2F, -1.0F).normalize();
-    /** The head's height (blocks at scale 1): its 8 pixels. */
-    private static final double HEAD_HEIGHT = 8.0F * Limb.PIXEL;
 
     private final boolean[] present = new boolean[LIMBS];
     private final float[] weight = new float[LIMBS];
@@ -70,83 +56,64 @@ public final class LimbPose {
         Arrays.fill(present, true);
     }
 
-    public static LimbPose of(AvatarRenderState state) {
-        return ((Holder) state).limbbylimb$limbPose();
+    /** A new frame for {@code player} at {@code partialTick}: which parts it has, none posed yet. */
+    public void begin(Entity player, float partialTick, boolean local) {
+        entityId = player.getId();
+        variantSeed = player.getUUID().hashCode();
+        this.local = local;
+        time = player.tickCount + partialTick;
+        present[Limb.HEAD.ordinal()] = LimbPresence.isPresent(player, Limb.HEAD);
+        weight[Limb.HEAD.ordinal()] = 0;
+        target[Limb.HEAD.ordinal()] = null;
+        lengthScale[Limb.HEAD.ordinal()] = 1.0F;
+        for (Limb limb : Limb.LIMBS) {
+            int i = limb.ordinal();
+            present[i] = LimbPresence.isPresent(player, limb);
+            weight[i] = 0;
+            target[i] = null;
+            lengthScale[i] = 1.0F;
+        }
+    }
+
+    /** A grabber's hand: {@code arm}'s end goes to {@code hand} (world) by {@code handWeight}, the arm {@code armScale} as long. */
+    public void aim(Limb arm, Vec3 hand, float handWeight, float armScale) {
+        int i = arm.ordinal();
+        if (!present[i]) return;
+        weight[i] = handWeight;
+        target[i] = hand;
+        lengthScale[i] = armScale;
     }
 
     /**
-     * {@code state} has just been extracted for {@code player}: takes its posed limbs at {@code partialTick}
-     * and moves the model by their offset. A missing limb's held item goes with it.
+     * Crawling without legs ({@code swimming}: drawn swimming, out of water): the arms paddle their
+     * {@link CrawlStroke} at {@code walkPosition}, by {@code swimAmount}, and the model goes down by the
+     * stroke's drop at {@code scale}. Returns whether it crawls.
      */
-    public static void extract(Entity player, AvatarRenderState state, float partialTick, boolean local) {
-        LimbPose pose = of(state);
-        pose.entityId = player.getId();
-        pose.variantSeed = player.getUUID().hashCode();
-        pose.local = local;
-        pose.time = player.tickCount + partialTick;
-        pose.present[Limb.HEAD.ordinal()] = LimbPresence.isPresent(player, Limb.HEAD);
-        pose.weight[Limb.HEAD.ordinal()] = 0;
-        pose.target[Limb.HEAD.ordinal()] = null;
-        pose.lengthScale[Limb.HEAD.ordinal()] = 1.0F;
+    public boolean crawl(boolean swimming, float walkPosition, float swimAmount, float scale) {
+        boolean crawling = swimming && !present[Limb.RIGHT_LEG.ordinal()] && !present[Limb.LEFT_LEG.ordinal()];
+        boolean bothArms = present[Limb.RIGHT_ARM.ordinal()] && present[Limb.LEFT_ARM.ordinal()];
         for (Limb limb : Limb.LIMBS) {
             int i = limb.ordinal();
-            pose.present[i] = LimbPresence.isPresent(player, limb);
-            pose.weight[i] = 0;
-            pose.target[i] = null;
-            pose.lengthScale[i] = 1.0F;
+            boolean crawlingArm = crawling && limb.isArm() && present[i];
+            crawlTarget[i] = crawlingArm ? CrawlStroke.hand(limb, walkPosition, bothArms) : null;
+            if (crawlingArm) weight[i] = swimAmount;
         }
-        // A grabber's hands go where the grab puts them (on the held body).
-        GrabPose grab = GrabPose.of(state);
-        for (Limb arm : new Limb[] {Limb.RIGHT_ARM, Limb.LEFT_ARM}) {
-            int i = arm.ordinal();
-            Vec3 hand = grab.handTarget(arm);
-            if (hand == null || !pose.present[i]) continue;
-            pose.weight[i] = grab.handWeight(arm);
-            pose.target[i] = hand;
-            pose.lengthScale[i] = grab.armScale();
-        }
-        boolean crawling = state.isVisuallySwimming && !state.isInWater
-                && !pose.present[Limb.RIGHT_LEG.ordinal()] && !pose.present[Limb.LEFT_LEG.ordinal()];
-        boolean bothArms = pose.present[Limb.RIGHT_ARM.ordinal()] && pose.present[Limb.LEFT_ARM.ordinal()];
-        for (Limb limb : Limb.LIMBS) {
-            int i = limb.ordinal();
-            boolean crawlingArm = crawling && limb.isArm() && pose.present[i];
-            pose.crawlTarget[i] = crawlingArm ? CrawlStroke.hand(limb, state.walkAnimationPos, bothArms) : null;
-            if (crawlingArm) pose.weight[i] = state.swimAmount;
-        }
-        if (!pose.present[Limb.RIGHT_ARM.ordinal()]) state.rightHandItemState.clear();
-        if (!pose.present[Limb.LEFT_ARM.ordinal()]) state.leftHandItemState.clear();
-        if (!pose.present[Limb.HEAD.ordinal()]) withoutHead(state);
-        pose.offset = crawling ? new Vec3(0, -CrawlStroke.bodyDrop() * state.scale * state.swimAmount, 0) : Vec3.ZERO;
-        pose.place(state, local);
+        offset = crawling ? new Vec3(0, -CrawlStroke.bodyDrop() * scale * swimAmount, 0) : Vec3.ZERO;
+        return crawling;
     }
 
-    /** Takes off what sits on a missing head: helmet, worn block or skull, ears; the name floats where the head was. */
-    private static void withoutHead(AvatarRenderState state) {
-        state.headEquipment = ItemStack.EMPTY;
-        state.headItem.clear();
-        state.wornHeadType = null;
-        state.wornHeadProfile = null;
-        state.heldOnHead.clear();
-        state.showExtraEars = false;
-        if (state.nameTagAttachment != null) state.nameTagAttachment = state.nameTagAttachment.subtract(0.0, HEAD_HEIGHT * state.scale, 0.0);
+    /** How far the model is moved from where vanilla draws it (blocks): down, crawling. */
+    public Vec3 offset() {
+        return offset;
     }
 
     /**
-     * {@code state}'s place was set again after extraction (the first-person body, under the camera):
-     * moves it by the pose's offset again and aims the limbs from there.
+     * The model is drawn at {@code feet} (its offset included), turned by {@code bodyYaw}, at
+     * {@code scale}, its arms {@code slim} or not: puts the posed limbs' targets in its space.
      */
-    public static void refit(AvatarRenderState state) {
-        of(state).place(state, true);
-    }
-
-    /** Moves the model by the offset and puts the posed limbs' targets in its space. */
-    private void place(AvatarRenderState state, boolean local) {
-        state.x += offset.x;
-        state.y += offset.y;
-        state.z += offset.z;
-        slim = state.skin.model() == PlayerModelType.SLIM;
-        frame = new BodyFrame(new Vec3(state.x, state.y, state.z), state.bodyRot, state.scale);
+    public void place(Vec3 feet, float bodyYaw, float scale, boolean slim, boolean local) {
+        this.slim = slim;
+        frame = new BodyFrame(feet, bodyYaw, scale);
         for (int i = 0; i < LIMBS; i++) {
             solved[i] = false;
             // A limb without a target this frame is not drawn posed at all, whatever its weight.
@@ -166,7 +133,7 @@ public final class LimbPose {
      * the shortest way between them flips from one side to the other. For the local player, records the
      * result for the automatic test.
      */
-    void blend(Limb limb, ModelPart part) {
+    public void blend(Limb limb, ModelPart part) {
         int i = limb.ordinal();
         float w = weight[i];
         float axisX = limb.axisX(slim);
@@ -234,7 +201,7 @@ public final class LimbPose {
 
     /** Where {@code limb}'s end is aimed this frame (world), null while it is not posed. */
     @Nullable
-    Vec3 target(Limb limb) {
+    public Vec3 target(Limb limb) {
         return weight(limb) > 0 ? target[limb.ordinal()] : null;
     }
 
@@ -249,19 +216,19 @@ public final class LimbPose {
     }
 
     /** Where the model is drawn this frame. */
-    BodyFrame frame() {
+    public BodyFrame frame() {
         return frame;
     }
 
-    boolean slimArms() {
+    public boolean slimArms() {
         return slim;
     }
 
-    boolean isSolved(Limb limb) {
+    public boolean isSolved(Limb limb) {
         return solved[limb.ordinal()];
     }
 
-    int entityId() {
+    public int entityId() {
         return entityId;
     }
 
@@ -270,12 +237,12 @@ public final class LimbPose {
         return variantSeed;
     }
 
-    boolean isLocal() {
+    public boolean isLocal() {
         return local;
     }
 
     /** The frame's time, in ticks: the player's tick count plus the partial tick. */
-    float time() {
+    public float time() {
         return time;
     }
 

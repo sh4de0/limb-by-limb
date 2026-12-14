@@ -14,11 +14,12 @@ import java.util.List;
 
 //? if >=26.1 {
 /*import fr.limbbylimb.client.dev.mc26.TestSkin;
-import net.minecraft.world.entity.player.PlayerModelType;
-*///?}
+*///?} else {
+import fr.limbbylimb.client.dev.mc1.TestSkin;
+//?}
 
 /**
- * The first-person body's steps (26.x): the body seen from its own eyes looking ahead and down, with
+ * The first-person body's steps: the body seen from its own eyes looking ahead and down, with
  * items, crouching, walking and sprinting tick by tick, in armour, with the other kind of arms, and
  * the states where it must step aside (third person, its key, its setting, invisibility, spectator, swimming,
  * gliding) or come back (riding, respawn). Screenshots {@code body-*}.
@@ -27,6 +28,12 @@ final class BodySteps {
 
     /** The direction the player faces (south), so that the screenshots compare. */
     private static final float YAW = 0.0F;
+    /** An oak boat's entity type (one type per wood since 1.21.2). */
+    //? if >=1.21.2 {
+    /*private static final String BOAT = "minecraft:oak_boat";
+    *///?} else {
+    private static final String BOAT = "minecraft:boat";
+    //?}
 
     private static String clientSettings = "";
 
@@ -96,16 +103,12 @@ final class BodySteps {
         steps.add(command(mc, "body-armor-off", "clear @s"));
 
         steps.add(new Step("body-slim-arms", 20, () -> {
-            //? if >=26.1 {
-            /*TestSkin.force(mc.player.getSkin().model() == PlayerModelType.SLIM ? PlayerModelType.WIDE : PlayerModelType.SLIM);
-            *///?}
+            TestSkin.forceOtherArms(mc.player);
             look(mc, 80.0F);
         }));
         steps.add(new Step("body-slim-arms-shot", 0, () -> {
             DevAutoTest.shot(mc, "body-other-arms");
-            //? if >=26.1 {
-            /*TestSkin.clear();
-            *///?}
+            TestSkin.clear();
         }));
 
         steps.add(new Step("body-third-person", 20, () -> {
@@ -144,8 +147,8 @@ final class BodySteps {
         hiddenWhile(steps, mc, "body-spectator", "gamemode spectator", "gamemode creative", "in spectator mode");
 
         steps.add(new Step("body-boat", 30, () -> {
-            DevGame.command(mc, "summon minecraft:oak_boat ~ ~ ~2");
-            DevGame.command(mc, "ride @s mount @e[type=minecraft:oak_boat,limit=1,sort=nearest]");
+            DevGame.command(mc, "summon " + BOAT + " ~ ~ ~2");
+            DevGame.command(mc, "ride @s mount @e[type=" + BOAT + ",limit=1,sort=nearest]");
         }));
         steps.add(new Step("body-boat-look", 20, () -> look(mc, 70.0F)));
         steps.add(new Step("body-boat-shot", 20, () -> {
@@ -153,12 +156,14 @@ final class BodySteps {
             expectDrawn(true, "riding a boat");
             DevAutoTest.shot(mc, "body-boat");
             DevGame.command(mc, "ride @s dismount");
-            DevGame.command(mc, "kill @e[type=minecraft:oak_boat]");
+            DevGame.command(mc, "kill @e[type=" + BOAT + "]");
         }));
 
         steps.add(new Step("body-swim", 20, () -> {
             DevGame.command(mc, "fill ~-2 ~-3 ~2 ~2 ~-1 ~40 minecraft:water");
             DevGame.command(mc, "tp @s ~ ~-2 ~3");
+            // Back from spectator mode the player may still be flying, and would not swim.
+            mc.player.getAbilities().flying = false;
             look(mc, 20.0F);
         }));
         steps.add(new Step("body-swim-go", 30, () -> {
@@ -286,7 +291,7 @@ final class BodySteps {
         //? if >=26.1 {
         /*mc.gui.toastManager().clear();
         *///?} else {
-        mc.getToastManager().clear();
+        mc.getToasts().clear();
         //?}
     }
 

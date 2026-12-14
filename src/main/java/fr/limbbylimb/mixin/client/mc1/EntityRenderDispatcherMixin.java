@@ -1,0 +1,100 @@
+package fr.limbbylimb.mixin.client.mc1;
+
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
+import com.mojang.blaze3d.vertex.PoseStack;
+import fr.limbbylimb.client.body.mc1.FirstPersonBody;
+import fr.limbbylimb.client.grab.mc1.GrabPose;
+import fr.limbbylimb.client.mob.mc1.MobModels;
+import fr.limbbylimb.client.pose.mc1.LimbPoses;
+import fr.limbbylimb.client.render.mc1.EntityFrame;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.LevelReader;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/**
+ * Client side, every loader (1.x): where the game starts and ends drawing any entity, a living one gets
+ * its {@link EntityFrame}, filled as 26.x extracts its render state: the grab it is in places it
+ * ({@link GrabPose#extract}), then a player's limbs' pose for the frame ({@link LimbPoses#extract}, the
+ * grabber's hands included) or a mob's limbs ({@link MobModels#extract}), then the first-person body
+ * ({@link FirstPersonBody#prepare}). In the level, its model is drawn where the frame places it, its
+ * flames with it and its shadow under it (drawn after, in the same pose). Twin of {@code mc26.pose.AvatarRendererMixin},
+ * {@code mc26.mob.EntityRendererMixin} and {@code mc26.body.EntityRendererInvoker}.
+ */
+@Mixin(EntityRenderDispatcher.class)
+public abstract class EntityRenderDispatcherMixin {
+
+    @Inject(method = "render", at = @At("HEAD"))
+    private void limbbylimb$beginFrame(Entity entity, double x, double y, double z, float yaw, float partialTick, PoseStack poseStack,
+                                       MultiBufferSource buffers, int light, CallbackInfo ci) {
+        if (!(entity instanceof LivingEntity living)) return;
+        EntityFrame frame = EntityFrame.begin(living, partialTick);
+        if (!(living instanceof AbstractClientPlayer player)) {
+            MobModels.extract(living, frame);
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        GrabPose.extract(player, frame);
+        LimbPoses.extract(player, frame, player == mc.player);
+        Camera camera = mc.gameRenderer.getMainCamera();
+        if (player instanceof LocalPlayer local && frame.inLevel() && FirstPersonBody.shows(local, camera)) {
+            FirstPersonBody.prepare(local, frame, camera);
+        }
+    }
+
+    @WrapOperation(method = "render", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/entity/EntityRenderer;render(Lnet/minecraft/world/entity/Entity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"))
+    private void limbbylimb$placeModel(EntityRenderer<Entity> renderer, Entity entity, float yaw, float partialTick, PoseStack poseStack,
+                                       MultiBufferSource buffers, int light, Operation<Void> original) {
+        EntityFrame frame = EntityFrame.of(entity);
+        if (frame != null && frame.inLevel()) {
+            // From where LevelRenderer.renderEntity placed it to where the frame does; not popped: the shadow follows (on the ground, see below).
+            poseStack.translate(frame.x - Mth.lerp(partialTick, entity.xOld, entity.getX()),
+                    frame.y - Mth.lerp(partialTick, entity.yOld, entity.getY()),
+                    frame.z - Mth.lerp(partialTick, entity.zOld, entity.getZ()));
+        }
+        original.call(renderer, entity, yaw, partialTick, poseStack, buffers, light);
+    }
+
+    /**
+     * The shadow follows the model across the ground, not up or down: vanilla works it out for the blocks
+     * under the entity's own place, so it is drawn at that height (a held body is drawn higher or lower).
+     */
+    @WrapOperation(method = "render", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;renderShadow(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/world/entity/Entity;FFLnet/minecraft/world/level/LevelReader;F)V"))
+    private void limbbylimb$shadowOnGround(PoseStack poseStack, MultiBufferSource buffers, Entity entity, float strength, float partialTick,
+                                           LevelReader level, float radius, Operation<Void> original) {
+        EntityFrame frame = EntityFrame.of(entity);
+        double drop = frame != null && frame.inLevel() ? frame.y - Mth.lerp(partialTick, entity.yOld, entity.getY()) : 0;
+        poseStack.translate(0, -drop, 0);
+        original.call(poseStack, buffers, entity, strength, partialTick, level, radius);
+        poseStack.translate(0, drop, 0);
+    }
+
+    @ModifyExpressionValue(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;displayFireAnimation()Z"))
+    private boolean limbbylimb$noOwnFlames(boolean burning, @Local(argsOnly = true) Entity entity) {
+        EntityFrame frame = EntityFrame.of(entity);
+        // The vanilla fire overlay already covers the screen.
+        return burning && (frame == null || !frame.firstPersonBody);
+    }
+
+    @Inject(method = "render", at = @At("RETURN"))
+    private void limbbylimb$endFrame(Entity entity, double x, double y, double z, float yaw, float partialTick, PoseStack poseStack,
+                                     MultiBufferSource buffers, int light, CallbackInfo ci) {
+        if (entity instanceof LivingEntity) EntityFrame.end();
+    }
+}

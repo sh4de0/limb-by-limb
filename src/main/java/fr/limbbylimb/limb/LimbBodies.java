@@ -57,7 +57,8 @@ public final class LimbBodies {
 
     /**
      * The scale of {@link BodyFrame} for {@code entity}'s model: a player's own scale; a mob is drawn
-     * without the player's 0.9375, and the giant six times as big.
+     * without the player's 0.9375, half as big as a baby (or a small armour stand), and the giant six
+     * times as big.
      */
     public static float frameScale(LivingEntity entity) {
         //? if >=26.1 {
@@ -67,6 +68,15 @@ public final class LimbBodies {
         //?}
         if (avatar) return entity.getScale();
         float model = entity instanceof Giant ? GIANT_SCALE : 1.0F;
-        return entity.getScale() * model / PLAYER_MODEL_SCALE;
+        return entity.getScale() * ageScale(entity) * model / PLAYER_MODEL_SCALE;
+    }
+
+    /** A baby's size, which {@code getScale} leaves out since 1.20.5 (and counts in before). */
+    private static float ageScale(LivingEntity entity) {
+        //? if >=1.20.5 {
+        return entity.getAgeScale();
+        //?} else {
+        /*return 1.0F;
+        *///?}
     }
 }

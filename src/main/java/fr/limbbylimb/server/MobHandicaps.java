@@ -49,7 +49,7 @@ public final class MobHandicaps {
         Handicaps handicaps = Handicaps.of(limb -> !missing.contains(limb));
         modify(mob.getAttribute(Attributes.MOVEMENT_SPEED), handicaps.mobSpeedFactor());
         //? if >=1.20.5 {
-        modify(mob.getAttribute(Attributes.JUMP_STRENGTH), handicaps.canJump() ? handicaps.jumpFactor() : 0.0);
+        modify(mob.getAttribute(Attributes.JUMP_STRENGTH), jumpFactor(handicaps));
         //?}
         boolean armless = missing.contains(Limb.RIGHT_ARM) || missing.contains(Limb.LEFT_ARM);
         if (mob instanceof Mob pickingUp) {
@@ -77,6 +77,18 @@ public final class MobHandicaps {
     /** {@code mob} is gone: what was kept for it goes too. */
     static void forget(LivingEntity mob) {
         PICKED_UP_LOOT.remove(mob.getUUID());
+    }
+
+    //? if <1.20.5 {
+    /*/^* Part of its base jump {@code mob} keeps, on the server ({@code mixin.LivingEntityJumpMixin}); 1 on a client. ^/
+    public static float jumpFactor(LivingEntity mob) {
+        if (mob.level().isClientSide()) return 1.0F;
+        return (float) jumpFactor(Handicaps.of(limb -> !EntityLimbs.isMissing(mob, limb)));
+    }
+    *///?}
+
+    private static double jumpFactor(Handicaps handicaps) {
+        return handicaps.canJump() ? handicaps.jumpFactor() : 0.0;
     }
 
     /** Whether {@code attacker} has an arm to hit with (players and whole mobs always). */

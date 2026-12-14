@@ -5,9 +5,9 @@ import net.minecraft.client.KeyMapping;
 
 import java.util.List;
 
-//? if neoforge && >=1.21 {
+//? if neoforge {
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
-//?} else if neoforge {
+//?} else if forge {
 /*import net.minecraftforge.client.settings.KeyConflictContext;
 *///?}
 
@@ -31,22 +31,25 @@ public final class KeyBindings {
     /** G: free in vanilla, same place on AZERTY and QWERTY: grab the player in front, or let go. */
     public static final KeyMapping GRAB = key("key.limbbylimb.grab", InputConstants.KEY_G);
 
-    public static final List<KeyMapping> ALL = List.of(TOGGLE_BODY, GRAB);
+    /** K: free in vanilla, same place on AZERTY and QWERTY: open the mod's settings screen. */
+    public static final KeyMapping SETTINGS = key("key.limbbylimb.settings", InputConstants.KEY_K);
+
+    public static final List<KeyMapping> ALL = List.of(TOGGLE_BODY, GRAB, SETTINGS);
 
     private KeyBindings() {}
 
     /** The key currently bound to {@code mapping} (the loaders expose it differently). */
     public static InputConstants.Key boundKey(KeyMapping mapping) {
-        //? if neoforge {
+        //? if neoforge || forge {
         return mapping.getKey();
         //?} else {
         /*return net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper.getBoundKeyOf(mapping);
         *///?}
     }
 
-    /** In game only (on NeoForge, the key may then share its code with one used in menus). */
+    /** In game only (on NeoForge and Forge, the key may then share its code with one used in menus). */
     private static KeyMapping key(String name, int keyCode) {
-        //? if neoforge {
+        //? if neoforge || forge {
         return new KeyMapping(name, KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, keyCode, CATEGORY);
         //?} else {
         /*return new KeyMapping(name, InputConstants.Type.KEYSYM, keyCode, CATEGORY);

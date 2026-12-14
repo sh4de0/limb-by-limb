@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import fr.limbbylimb.client.mob.ModelChanges;
 import fr.limbbylimb.client.mob.mc26.MobModels;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
@@ -25,7 +26,7 @@ public abstract class ModelFeatureRendererMixin {
             target = "Lnet/minecraft/client/model/Model;renderToBuffer(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;III)V"))
     private void limbbylimb$mobParts(Model<?> model, PoseStack poseStack, VertexConsumer buffer, int light, int overlay, int color,
                                      Operation<Void> original, @Local(argsOnly = true) ModelFeatureRenderer.Submit<?> submit) {
-        MobModels.Changes changes = submit.state() instanceof LivingEntityRenderState state && !(state instanceof AvatarRenderState)
+        ModelChanges changes = submit.state() instanceof LivingEntityRenderState state && !(state instanceof AvatarRenderState)
                 ? MobModels.draw(model, state) : null;
         try {
             original.call(model, poseStack, buffer, light, overlay, color);

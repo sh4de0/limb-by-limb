@@ -36,7 +36,7 @@ import java.util.function.Function;
  * The blood this client sees (with gore on): drops flying from a fresh wound or a severed limb, the
  * splatters they leave where they land (on the ground or on walls, fading after a while), bits of flesh
  * lying about, and the wounds still bleeding, spurting with each heartbeat then dripping. Simulated each
- * tick by {@link #tick}, on this client only; drawn by {@code mc26.BloodRenderer}.
+ * tick by {@link #tick}, on this client only; drawn by {@link BloodRenderer}.
  */
 public final class Blood {
 

@@ -2,7 +2,8 @@ package fr.limbbylimb.mixin.client.mc26.pose;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import fr.limbbylimb.client.pose.mc26.BentLimbs;
-import fr.limbbylimb.client.pose.mc26.LimbPose;
+import fr.limbbylimb.client.pose.LimbPose;
+import fr.limbbylimb.client.pose.mc26.LimbPoses;
 import fr.limbbylimb.client.grab.mc26.GrabPose;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
@@ -24,12 +25,12 @@ public abstract class PlayerModelMixin {
     @Inject(method = "setupAnim(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;)V", at = @At("TAIL"))
     private void limbbylimb$poseLimbs(AvatarRenderState state, CallbackInfo ci) {
         GrabPose.poseHeld((PlayerModel) (Object) this, state);
-        BentLimbs.pose((PlayerModel) (Object) this, LimbPose.of(state));
+        BentLimbs.pose((PlayerModel) (Object) this, LimbPoses.of(state));
     }
 
     @Inject(method = "translateToHand(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;Lnet/minecraft/world/entity/HumanoidArm;Lcom/mojang/blaze3d/vertex/PoseStack;)V",
             at = @At("TAIL"))
     private void limbbylimb$handOnForearm(AvatarRenderState state, HumanoidArm arm, PoseStack poseStack, CallbackInfo ci) {
-        BentLimbs.toForearm(LimbPose.of(state), arm, poseStack);
+        BentLimbs.toForearm(LimbPoses.of(state), arm, poseStack);
     }
 }

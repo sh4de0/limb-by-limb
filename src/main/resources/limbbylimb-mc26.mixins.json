@@ -9,7 +9,6 @@
   "client": [
     "client.mc26.LevelRendererMixin",
     "client.mc26.camera.CameraMixin",
-    "client.mc26.camera.MouseHandlerMixin",
     "client.mc26.body.AbstractClientPlayerMixin",
     "client.mc26.body.EntityRendererInvoker",
     "client.mc26.body.LevelExtractorMixin",
@@ -18,13 +17,10 @@
     "client.mc26.pose.AvatarRenderStateMixin",
     "client.mc26.pose.FirstPersonHandsMixin",
     "client.mc26.pose.ModelFeatureRendererMixin",
-    "client.mc26.pose.ModelPartAccessor",
     "client.mc26.pose.PlayerModelMixin",
     "client.mc26.dev.CameraMixin",
     "client.mc26.gore.LivingEntityRendererMixin",
-    "client.mc26.grab.GameRendererMixin",
     "client.mc26.mob.EntityRendererMixin",
-    "client.mc26.mob.IllagerModelAccessor",
     "client.mc26.mob.LivingEntityRenderStateMixin",
     "client.mc26.mob.ModelFeatureRendererMixin"
   ],

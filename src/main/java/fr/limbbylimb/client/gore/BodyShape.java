@@ -2,9 +2,11 @@ package fr.limbbylimb.client.gore;
 
 import fr.limbbylimb.client.gore.GoreFaces.SkinBox;
 import fr.limbbylimb.limb.Limb;
+import net.minecraft.core.Direction;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -12,8 +14,9 @@ import java.util.Map;
  * The boxes of a body the gore is cut out of ({@link TornMesh}, {@link SpineMesh}): each limb's, in its
  * own space (model pixels, y down from its pivot) with its place in the texture, the head's and its hat's,
  * and for a mob the head's whole model (snout, ears, nose: what a severed head shows). A player's are
- * vanilla's player model ({@link #player}); a mob's are read from its model ({@code mc26.ModelShapes}),
+ * vanilla's player model ({@link #player}); a mob's are read from its model ({@link ModelShapes}),
  * one per model, so that the same model always gives the same shape (the meshes are cached by it).
+ * A baby's is {@link #scaled} to a grown body's size, its gore then drawn smaller with it.
  */
 public final class BodyShape {
 
@@ -32,7 +35,68 @@ public final class BodyShape {
             float length = bottom - top;
             return top + (limb.tearY() - limb.topY()) * Math.min(1.0F, length / PLAYER_LIMB_LENGTH);
         }
+
+        private LimbBox scaled(float factor) {
+            return new LimbBox(x0 * factor, x1 * factor, z0 * factor, z1 * factor, top * factor, bottom * factor, ScaledSkin.of(skin, factor),
+                    outer == null ? null : ScaledSkin.of(outer, factor));
+        }
     }
+
+    /** A box's texture map, the box grown {@code factor} times about its part's pivot. */
+    private record ScaledSkin(SkinMap skin, float factor) implements SkinMap {
+
+        static SkinMap of(SkinMap skin, float factor) {
+            return factor == 1.0F ? skin : new ScaledSkin(skin, factor);
+        }
+
+        @Override
+        public float minX() {
+            return skin.minX() * factor;
+        }
+
+        @Override
+        public float minY() {
+            return skin.minY() * factor;
+        }
+
+        @Override
+        public float minZ() {
+            return skin.minZ() * factor;
+        }
+
+        @Override
+        public float maxX() {
+            return skin.maxX() * factor;
+        }
+
+        @Override
+        public float maxY() {
+            return skin.maxY() * factor;
+        }
+
+        @Override
+        public float maxZ() {
+            return skin.maxZ() * factor;
+        }
+
+        @Override
+        public float textureWidth() {
+            return skin.textureWidth();
+        }
+
+        @Override
+        public float textureHeight() {
+            return skin.textureHeight();
+        }
+
+        @Override
+        public float[] uv(Direction direction, float x, float y, float z) {
+            return skin.uv(direction, x / factor, y / factor, z / factor);
+        }
+    }
+
+    /** How much a {@link #scaled} shape's body and head are grown. */
+    private record Scale(float body, float head) {}
 
     private static final float PLAYER_LIMB_LENGTH = 12.0F;
     private static final float SHELL = 0.25F;
@@ -47,14 +111,18 @@ public final class BodyShape {
     @Nullable
     private final List<TornMesh.Quad> headModel;
     private final float torsoHalfWidth;
+    private final float torsoTop;
+    /** This shape {@link #scaled}, kept: the meshes cut from a shape are cached by it. */
+    private final Map<Scale, BodyShape> scaled = new HashMap<>();
 
     public BodyShape(Map<Limb, LimbBox> limbs, SkinMap head, @Nullable SkinMap hat, @Nullable List<TornMesh.Quad> headModel,
-                     float torsoHalfWidth) {
+                     float torsoHalfWidth, float torsoTop) {
         this.limbs = new EnumMap<>(limbs);
         this.head = head;
         this.hat = hat;
         this.headModel = headModel;
         this.torsoHalfWidth = torsoHalfWidth;
+        this.torsoTop = torsoTop;
     }
 
     /** A player's body, with slim (3 pixels) or wide (4 pixels) arms. */
@@ -78,7 +146,23 @@ public final class BodyShape {
             limbs.put(limb, new LimbBox(x0, x1, -2.0F, 2.0F, top, bottom, skin, sleeve));
         }
         return new BodyShape(limbs, new SkinBox(-4.0F, -8.0F, -4.0F, 4.0F, 0.0F, 4.0F, 0, 0, 8.0F, 8.0F, 8.0F),
-                new SkinBox(-4.5F, -8.5F, -4.5F, 4.5F, 0.5F, 4.5F, 32, 0, 8.0F, 8.0F, 8.0F), null, 4.0F);
+                new SkinBox(-4.5F, -8.5F, -4.5F, 4.5F, 0.5F, 4.5F, 32, 0, 8.0F, 8.0F, 8.0F), null, 4.0F, 0.0F);
+    }
+
+    /**
+     * This shape with its torso and limbs grown {@code body} times and its head {@code head} times, each
+     * about its pivot: a baby's, as big as a grown body's, so that its gore (bone, flesh, neck: as thick
+     * as a grown body's) is cut to scale before being drawn as small as the baby.
+     */
+    public BodyShape scaled(float body, float head) {
+        if (body == 1.0F && head == 1.0F) return this;
+        return scaled.computeIfAbsent(new Scale(body, head), scale -> {
+            Map<Limb, LimbBox> grown = new EnumMap<>(Limb.class);
+            limbs.forEach((limb, box) -> grown.put(limb, box.scaled(body)));
+            List<TornMesh.Quad> grownHead = headModel == null ? null : headModel.stream().map(quad -> quad.scaled(head)).toList();
+            return new BodyShape(grown, ScaledSkin.of(this.head, head), hat == null ? null : ScaledSkin.of(hat, head), grownHead,
+                    torsoHalfWidth * body, torsoTop * body);
+        });
     }
 
     /** Where the limb's box (or its outer layer's) starts in the 64 by 64 skin. */
@@ -117,6 +201,11 @@ public final class BodyShape {
     /** Half the torso's width (model pixels): where blood runs down its sides. */
     public float torsoHalfWidth() {
         return torsoHalfWidth;
+    }
+
+    /** Where the torso's box starts above its pivot (model pixels, y down; 0 for a player's): what the neck stands on. */
+    public float torsoTop() {
+        return torsoTop;
     }
 
     /** How wide the neck is: a player's, or half a narrow head (an armour stand's stick). */

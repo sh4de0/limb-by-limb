@@ -4,6 +4,7 @@ import fr.limbbylimb.client.ClientConfig;
 import fr.limbbylimb.client.grab.GrabClient;
 import fr.limbbylimb.client.grab.GrabScene;
 import fr.limbbylimb.client.grab.HeldFrame;
+import fr.limbbylimb.client.limb.LimbPresence;
 import fr.limbbylimb.limb.BodyFrame;
 import fr.limbbylimb.limb.BodyKind;
 import fr.limbbylimb.limb.Limb;
@@ -41,7 +42,7 @@ import java.util.UUID;
  * spine hanging from it all along. A head torn off by the limb command is thrown at once, its spine
  * whipping out of the body after it. With gore on, the spine drips. A player who respawned can lose a new
  * head while the last one still lies about: the last one keeps its spine, and is never taken for the new one. Ticked at the end of each client
- * tick ({@code ClientEvents}), after the grabs; drawn by {@code mc26.HeadRenderer} from {@link #drawn}.
+ * tick ({@code ClientEvents}), after the grabs; drawn by {@link HeadRenderer} from {@link #drawn}.
  */
 public final class Decapitations {
 
@@ -110,7 +111,7 @@ public final class Decapitations {
     public static void onTorn(UUID player, Set<Limb> lost) {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null || !lost.contains(Limb.HEAD)) return;
-        LivingEntity owner = owner(level, player);
+        LivingEntity owner = LimbPresence.body(level, player);
         BodyKind kind = owner == null ? BodyKind.FLESH : TearEffects.kindOf(owner);
         if (!kind.isAlive()) return;
         boolean held = owner != null && GrabClient.isTearingHead(owner);
@@ -121,11 +122,6 @@ public final class Decapitations {
         }
         Severed previous = HEADS.put(player, head);
         if (previous != null && previous.entityId >= 0) EARLIER.add(previous);
-    }
-
-    @Nullable
-    private static LivingEntity owner(ClientLevel level, UUID owner) {
-        return level.getEntity(owner) instanceof LivingEntity living ? living : null;
     }
 
     public static void tick(Minecraft mc) {
@@ -157,7 +153,7 @@ public final class Decapitations {
     private static boolean tick(ClientLevel level, Severed head) {
         SeveredLimb thrown = thrown(level, head);
         if (thrown == null && head.entityId >= 0) return false;
-        LivingEntity owner = owner(level, head.owner);
+        LivingEntity owner = LimbPresence.body(level, head.owner);
         if (thrown != null && head.entityId < 0) {
             head.entityId = thrown.getId();
             // Both where the next frame starts from (partial tick 0): the hand's head, and the thrown one.
@@ -283,7 +279,7 @@ public final class Decapitations {
                 placement = placement(head, thrown, partialTick);
                 sink = thrown.sink(partialTick);
             } else {
-                LivingEntity owner = owner(level, head.owner);
+                LivingEntity owner = LimbPresence.body(level, head.owner);
                 GrabScene scene = owner == null ? null : GrabClient.asHeld(owner, partialTick);
                 if (scene != null && scene.heldHead() != null) {
                     placement = scene.heldHead();

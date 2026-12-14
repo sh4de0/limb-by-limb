@@ -14,14 +14,20 @@ import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.fml.loading.FMLPaths;
 
 /**
- * Entry point for NeoForge 1.20.1 (47.1), which still has Forge's API: the same jar loads on Forge
- * 1.20.1. Wires the loader's events and networking to the mod's own classes, and nothing more.
+ * Entry point on Forge's API: Forge 1.21.1, and NeoForge 1.20.1 (47.1), which still has it (that jar
+ * also loads on Forge 1.20.1). Wires the loader's events and networking to the mod's own classes, and nothing more.
  */
 @Mod(LimbByLimb.MOD_ID)
 public final class LimbByLimbForge {
 
-    public LimbByLimbForge() {
+    //? if >=1.20.2 {
+    public LimbByLimbForge(FMLJavaModLoadingContext context) {
+        IEventBus modBus = context.getModEventBus();
+    //?} else {
+    /*public LimbByLimbForge() {
         IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
+        net.minecraftforge.fml.ModLoadingContext context = net.minecraftforge.fml.ModLoadingContext.get();
+    *///?}
         LimbByLimb.setDevelopment(!FMLEnvironment.production);
         LimbByLimb.setConfigDirectory(FMLPaths.CONFIGDIR.get());
         ForgeContent.register(modBus);
@@ -33,7 +39,7 @@ public final class LimbByLimbForge {
         game.addListener(LimbByLimbForge::onStartTracking);
         game.addListener(LimbByLimbForge::onLoggedOut);
         // The client class is only loaded if this line runs: nothing leaks onto a dedicated server.
-        if (FMLEnvironment.dist == Dist.CLIENT) ForgeClient.init(modBus);
+        if (FMLEnvironment.dist == Dist.CLIENT) ForgeClient.init(modBus, context);
     }
 
     private static void onLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {

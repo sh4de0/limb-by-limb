@@ -20,8 +20,8 @@ import java.util.Map;
  * limb down to {@link Limb#tearY}) or the limb thrown off ({@link Part#SEVERED}: from there to the hand
  * or foot). For the head, in its own space (the neck at 0, the head above): the neck left on top of the
  * torso, and the head with the neck under it. Cut out of the body's own boxes ({@link BodyShape}: a
- * player's, or a mob's). Drawn by {@code mc26.Stumps} and {@code mc26.HeadRenderer} or
- * {@code mc26.SeveredLimbRenderer}; built once per limb, body shape, variant and gore setting, then cached.
+ * player's, or a mob's). Drawn by {@link StumpRenderer} and {@link HeadRenderer} or
+ * {@link SeveredLimbDrawing}; built once per limb, body shape, variant and gore setting, then cached.
  *
  * <p>Nothing is cut flat. The limb is split into columns half a pixel across; each ends at its own
  * length, so the tear is a ragged, stepped surface. The outer ring is the skin, wrapped in the body's
@@ -50,7 +50,18 @@ public final class TornMesh {
      * A quad: four corners of {x, y, z, u, v} (model pixels; u and v from 0 to 1 over its texture), its
      * normal and colour (ARGB).
      */
-    public record Quad(float[][] corners, Vector3fc normal, int color) {}
+    public record Quad(float[][] corners, Vector3fc normal, int color) {
+
+        /** This quad grown {@code factor} times about the origin, its texels kept. */
+        Quad scaled(float factor) {
+            float[][] grown = new float[corners.length][];
+            for (int i = 0; i < corners.length; i++) {
+                float[] corner = corners[i];
+                grown[i] = new float[] {corner[0] * factor, corner[1] * factor, corner[2] * factor, corner[3], corner[4]};
+            }
+            return new Quad(grown, normal, color);
+        }
+    }
 
     private record Key(Limb limb, BodyShape shape, int seed, Part part, boolean gore) {}
 

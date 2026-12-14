@@ -1,0 +1,71 @@
+package fr.limbbylimb.client.gore;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import fr.limbbylimb.client.ClientConfig;
+import fr.limbbylimb.client.render.DrawTarget;
+import fr.limbbylimb.client.render.Poses;
+import fr.limbbylimb.limb.Limb;
+import fr.limbbylimb.limb.SeveredLimb;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3fc;
+
+/**
+ * Draws the torn-off heads and their spines, in their body's texture and shape ({@link BodyLooks}), after
+ * the world's entities ({@code ClientEvents}), in world - camera coordinates, from
+ * {@link Decapitations#drawn}: each head as its {@link HeadPlacement} puts it, in the grabber's hand or
+ * thrown (its {@link SeveredLimb} draws only its shadow), and each vertebra turned as its link of the
+ * chain ({@link SpineMesh}). One placement for both, so the spine always hangs from the head as drawn.
+ */
+public final class HeadRenderer {
+
+    private HeadRenderer() {}
+
+    /** Draws into {@code target}, {@code view} placing world - {@code camera} coordinates, at {@code partialTick}. */
+    public static void draw(DrawTarget target, PoseStack view, Vec3 camera, float partialTick) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null) return;
+        int overlay = OverlayTexture.NO_OVERLAY;
+        for (Decapitations.DrawnHead head : Decapitations.drawn(partialTick)) {
+            boolean gore = ClientConfig.gore() && head.kind().bleeds();
+            BodyLooks.Look look = BodyLooks.of(head.owner());
+            ResourceLocation skin = look.texture();
+            int seed = head.owner().hashCode();
+            HeadPlacement placement = head.placement();
+            int light = LevelRenderer.getLightColor(level, BlockPos.containing(placement.center()));
+            TornMesh mesh = TornMesh.of(Limb.HEAD, look.shape(), seed, TornMesh.Part.SEVERED, gore);
+            view.pushPose();
+            Vec3 at = placement.center().subtract(camera);
+            view.translate(at.x, at.y, at.z);
+            Poses.rotate(view, placement.rotation());
+            // Model space, as the living entity renderer turns it: x and y flipped, the player's scale.
+            float scale = Limb.PIXEL * 16.0F * placement.scale();
+            view.scale(-scale, -scale, scale);
+            Vector3fc center = mesh.center();
+            view.translate(-center.x() / 16.0F, -center.y() / 16.0F, -center.z() / 16.0F);
+            GoreQuads.draw(target, view, RenderType.entityTranslucent(skin), mesh.quads(TornMesh.Layer.SKIN), light, overlay);
+            GoreQuads.draw(target, view, RenderType.entityTranslucent(skin), mesh.quads(TornMesh.Layer.SLEEVE), light, overlay);
+            if (gore) GoreQuads.draw(target, view, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.GORE), light, overlay);
+            view.popPose();
+            RenderType vertebrae = gore ? RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE) : RenderType.entityTranslucent(skin);
+            Vec3[] nodes = head.nodes();
+            for (int i = 0; i < nodes.length - 1; i++) {
+                Vec3 middle = nodes[i].add(nodes[i + 1]).scale(0.5);
+                view.pushPose();
+                Vec3 v = middle.subtract(camera);
+                view.translate(v.x, v.y, v.z);
+                Poses.rotate(view, head.turns()[i]);
+                view.scale(scale, scale, scale);
+                GoreQuads.draw(target, view, vertebrae, SpineMesh.of(i, seed, gore, look.shape()),
+                        LevelRenderer.getLightColor(level, BlockPos.containing(middle)), overlay);
+                view.popPose();
+            }
+        }
+    }
+}
