@@ -153,6 +153,7 @@ final class Spine {
     private void solve(Level level, @Nullable Channel channel) {
         double link = blocks(LimbTuning.SPINE_PITCH);
         if (free) {
+            position[0] = root;
             bendFromSkull(level, link);
             return;
         }

@@ -2,6 +2,7 @@ package fr.limbbylimb.client.gore;
 
 import fr.limbbylimb.client.grab.GrabClient;
 import fr.limbbylimb.client.grab.GrabScene;
+import fr.limbbylimb.client.limb.LimbPresence;
 import fr.limbbylimb.limb.BodyFrame;
 import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.limb.LimbBodies;
@@ -90,7 +91,11 @@ public final class Blood {
         }
     }
 
-    private record Bleed(int entityId, Limb limb, long start) {}
+    /**
+     * A wound still bleeding, on that very entity: a player who respawns is a new entity with the same id,
+     * which must not bleed from where its limb is back.
+     */
+    private record Bleed(LivingEntity entity, Limb limb, long start) {}
 
     private static final List<Drop> DROPS = new ArrayList<>();
     private static final Deque<Splatter> SPLATTERS = new ArrayDeque<>();
@@ -138,8 +143,8 @@ public final class Blood {
     }
 
     /** {@code entity}'s wound where {@code limb} was keeps bleeding for a while. */
-    public static void bleed(Entity entity, Limb limb) {
-        BLEEDS.add(new Bleed(entity.getId(), limb, now));
+    public static void bleed(LivingEntity entity, Limb limb) {
+        BLEEDS.add(new Bleed(entity, limb, now));
     }
 
     /**
@@ -205,7 +210,8 @@ public final class Blood {
         while (it.hasNext()) {
             Bleed bleed = it.next();
             long age = now - bleed.start();
-            if (age > GoreTuning.DRIP_TICKS || !(level.getEntity(bleed.entityId()) instanceof LivingEntity entity) || !entity.isAlive()) {
+            LivingEntity entity = bleed.entity();
+            if (age > GoreTuning.DRIP_TICKS || !isBleeding(level, entity, bleed.limb())) {
                 it.remove();
                 continue;
             }
@@ -229,6 +235,15 @@ public final class Blood {
                 add(new Drop(at, drip.add(carried), Mth.lerp(RANDOM.nextFloat(), GoreTuning.DROP_MIN, GoreTuning.DROP_MAX * 0.8F), false));
             }
         }
+    }
+
+    /**
+     * Whether {@code entity} can still bleed where {@code limb} was: still this client's entity of that id,
+     * alive (the dying body falls over, a wound would bleed from where it stood), and still missing the limb.
+     */
+    private static boolean isBleeding(ClientLevel level, LivingEntity entity, Limb limb) {
+        return !entity.isRemoved() && level.getEntity(entity.getId()) == entity && entity.isAlive()
+                && !LimbPresence.isPresent(entity, limb);
     }
 
     /** A thrown limb drips from its torn end while it flies, and leaves a pool where it comes to rest. */
