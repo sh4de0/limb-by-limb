@@ -6,6 +6,12 @@
   "description": "Limb by Limb: realistic dismemberment. Grab a player, tear off the limb you pick, and fight on with what is left.",
   "authors": ["sh4de0"],
   "license": "${license}",
+  "icon": "assets/${id}/icon.png",
+  "contact": {
+    "homepage": "${homepage}",
+    "sources": "${sources}",
+    "issues": "${issues}"
+  },
   "environment": "*",
   "entrypoints": {
     "main": ["fr.limbbylimb.platform.fabric.LimbByLimbFabric"],

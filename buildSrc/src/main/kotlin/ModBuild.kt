@@ -60,6 +60,9 @@ fun Project.modCommon(platform: String, property: (String) -> String?) {
         "name" to prop("mod.name"),
         "version" to prop("mod.version"),
         "license" to prop("mod.license"),
+        "homepage" to prop("mod.homepage"),
+        "sources" to prop("mod.sources"),
+        "issues" to prop("mod.issues"),
         "mc_compat" to prop("mod.mc_compat"),
         "loader_compat" to (property("mod.loader_compat") ?: ""),
         "fabric_loader" to prop("deps.fabric_loader"),
@@ -73,8 +76,8 @@ fun Project.modCommon(platform: String, property: (String) -> String?) {
         filesMatching(TEMPLATES) { expand(placeholders) }
         // The mixins of the version glue: <id>-<generation>.mixins.json, next to the common <id>.mixins.json.
         exclude(GENERATIONS.filter { it != generation }.map { "$modId-$it.mixins.json" })
-        // The license travels with every jar, at its root.
-        from(rootProject.layout.projectDirectory.file("LICENSE"))
+        // The licenses and the notice travel with every jar, at its root.
+        from(rootProject.layout.projectDirectory.files("LICENSE", "COPYING", "NOTICE"))
     }
 }
 
