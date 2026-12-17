@@ -123,10 +123,6 @@ Open an issue with the **Bug report** form. It asks for:
 - `logs/latest.log`, and the crash report if the game crashed;
 - what you did, what you expected, and what happened instead.
 
-If you find a security issue, for example a way for a client to crash a server or other players, please
-report it privately from the repository's Security tab (Report a vulnerability) rather than in a public
-issue.
-
 ## Releasing a version
 
 For the maintainer. Versions follow `MAJOR.MINOR.PATCH`: a fix bumps the last number, a new feature the

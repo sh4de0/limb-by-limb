@@ -5,8 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting. For a security issue (a way to crash a server or other players), please use
-        the Security tab (Report a vulnerability) instead of a public issue.
+        Thanks for reporting. The more precise the steps and the log, the faster it gets fixed.
   - type: dropdown
     id: minecraft
     attributes:
