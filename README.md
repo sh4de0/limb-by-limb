@@ -1,10 +1,21 @@
+<p align="center"><img src="src/main/resources/assets/limbbylimb/icon.png" alt="Limb by Limb" width="160"></p>
+
 # Limb by Limb
 
 Realistic dismemberment for Minecraft. Grab another player (or a zombie, a skeleton, a piglin...), lift
 them off the ground, pick a limb on a wheel and tear it off: the hand takes hold, pulls, and the limb
 snaps, leaving a torn stump behind. The head comes last, spine and all.
 
-**Status: in development.** One jar per Minecraft version and loader, each doing the same:
+**Official pages**: downloads on [CurseForge](https://www.curseforge.com/minecraft/mc-mods/limb-by-limb),
+source code and issues on [GitHub](https://github.com/sh4de0/limb-by-limb). These are the only official
+downloads of the mod.
+
+Want the mod on another version, a fix or a new feature? Open an issue or a pull request: once merged,
+it reaches every player of the official mod. See [Contributing](#contributing).
+
+## Getting started
+
+**Status: in development (0.1.0).** One jar per Minecraft version and loader, each doing the same:
 
 | Minecraft | NeoForge | Forge | Fabric |
 |---|---|---|---|
@@ -17,6 +28,20 @@ settings screen (see [Settings](#settings)).
 
 The mod works client and server side, and its networking is optional: a client with the mod can
 join a server without it, and the other way around.
+
+### Installing
+
+1. Install the loader for your Minecraft version (and [Fabric API](https://www.curseforge.com/minecraft/mc-mods/fabric-api)
+   on Fabric).
+2. Download the jar made for your Minecraft version and loader from the
+   [official page](https://www.curseforge.com/minecraft/mc-mods/limb-by-limb). Its name ends with the
+   version and the loader, for example `limbbylimb-0.1.0+1.21.1-neoforge.jar`. On Forge 1.20.1, take the
+   `1.20.1-neoforge` jar.
+3. Put it in the `mods` folder of your game, and of your server if you play on one: limbs, grabbing and
+   tearing need the mod on the server.
+
+Shaders: the mod was tried with Iris and Sodium (Complementary Reimagined) on Minecraft 26.3 NeoForge, and
+looked right. Other versions have not been tried with shaders yet; please report what you find.
 
 ### Keys
 
@@ -245,6 +270,29 @@ gradlew :1.21.1-fabric:runClient # development client
 For `1.21.1-forge`, the jar to install is the one without a classifier (the `-slim` one lacks the
 embedded MixinExtras).
 
+## Contributing
+
+Contributions are welcome: bug fixes, compatibility with other mods, more mobs, translations, and ports
+to other Minecraft versions or loaders (one source tree builds every version, so a port is a pull request
+here, not a separate project). When a change would help every player, please send it as a pull request
+rather than publishing it as a fork or an add-on: it then ships in the official mod, and you are credited
+in the changelog. Add-ons on top of the API are the right place for changes that only suit some games.
+
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to propose a change, build and test it. If you work with a
+coding agent, have it read [AGENTS.md](AGENTS.md).
+
 ## License
 
-All rights reserved. See [LICENSE](LICENSE).
+Limb by Limb is free software, released under the
+[GNU Lesser General Public License, version 3](LICENSE) only (`LGPL-3.0-only`), which builds on the
+[GNU General Public License, version 3](COPYING). In short:
+
+- you can play it, put it in any modpack, and make videos with it;
+- your own mod can depend on Limb by Limb or use its API under any license you like;
+- if you distribute a modified version, or code taken from this one, that code stays under the LGPL, with
+  its source available and its copyright notices kept.
+
+The name "Limb by Limb" and its logo are not covered by the license: a fork you distribute needs a name,
+a mod id and an icon of its own, and must not present itself as the official mod. See [NOTICE](NOTICE).
+
+Limb by Limb is not an official Minecraft product and is not associated with Mojang or Microsoft.
