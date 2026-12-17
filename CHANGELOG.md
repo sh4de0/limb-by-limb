@@ -5,6 +5,8 @@ Every release of Limb by Limb, newest first. Changes waiting for the next releas
 
 ## Unreleased
 
+## 0.1.1
+
 ### Changed
 - Limb by Limb is now free software, under the GNU Lesser General Public License, version 3 only
   (`LICENSE`, `COPYING`, `NOTICE`). The name and the logo stay with the official project.
