@@ -39,7 +39,7 @@ jobs:
       - name: Build every node
         run: ./gradlew build --stacktrace
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: limbbylimb-jars
           path: |
