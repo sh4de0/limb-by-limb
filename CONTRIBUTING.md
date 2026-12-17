@@ -143,5 +143,7 @@ middle one; a version with a suffix (`0.2.0-beta.1`) is published as a pre-relea
    ```
 
 The **Release** workflow then checks that the tag matches `mod.version` and that the changelog has a
-section for it, builds the seven jars and publishes them in a GitHub release, with that section as its
-notes. The same jars are then uploaded to CurseForge.
+section for it, builds the seven jars and publishes a GitHub release with that section as its notes and
+a link to CurseForge. The jars are not attached to the release, so that every download goes through the
+official page: they are kept for 30 days as the workflow run's artifact (`limbbylimb-<version>-jars`),
+from which they are uploaded to CurseForge.

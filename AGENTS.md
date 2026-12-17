@@ -58,7 +58,8 @@ the background.
 
 On GitHub, `.github/workflows/build.yml` builds the seven nodes for every pull request and every push to
 `main`, and `release.yml` publishes a release when a `v<version>` tag is pushed (see "Releasing a
-version" in [CONTRIBUTING.md](CONTRIBUTING.md)). Neither runs the visual test. Each change that players
+version" in [CONTRIBUTING.md](CONTRIBUTING.md)). Releases carry no jars: downloads stay on CurseForge.
+Neither workflow runs the visual test. Each change that players
 will notice gets a line under "Unreleased" in `CHANGELOG.md`.
 
 ### Automated test

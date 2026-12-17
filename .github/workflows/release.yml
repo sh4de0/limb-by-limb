@@ -1,6 +1,7 @@
-# Publishes a GitHub release when a version tag is pushed (v0.1.1, v0.2.0-beta.1...): builds the seven
-# jars and attaches them, with the CHANGELOG.md section of that version as the release notes.
-# See "Releasing a version" in CONTRIBUTING.md.
+# Publishes a GitHub release when a version tag is pushed (v0.1.1, v0.2.0-beta.1...), with the
+# CHANGELOG.md section of that version as its notes and a link to the official download page. The jars
+# are not attached (downloads stay on the official page): the seven jars of the tag are kept as this
+# run's artifact, ready to upload there. See "Releasing a version" in CONTRIBUTING.md.
 name: Release
 
 on:
@@ -21,17 +22,23 @@ jobs:
         run: |
           tag="${GITHUB_REF_NAME#v}"
           version="$(sed -n 's/^mod\.version = "\(.*\)"/\1/p' stonecutter.properties.toml)"
+          homepage="$(sed -n 's/^mod\.homepage = "\(.*\)"/\1/p' stonecutter.properties.toml)"
           if [ "$tag" != "$version" ]; then
             echo "::error::Tag v$tag does not match mod.version $version in stonecutter.properties.toml"
             exit 1
           fi
-          # The notes: from the line "## <version>" to the next "## " heading.
+          # The changelog section: from the line "## <version>" to the next "## " heading.
           awk -v v="## $version" '$0 == v || index($0, v " ") == 1 {found = 1; next} found && /^## / {exit} found' \
-            CHANGELOG.md > release-notes.md
-          if [ ! -s release-notes.md ]; then
+            CHANGELOG.md > changes.md
+          if [ ! -s changes.md ]; then
             echo "::error::CHANGELOG.md has no section \"## $version\""
             exit 1
           fi
+          {
+            echo "**Download** on the official page: $homepage"
+            echo
+            cat changes.md
+          } > release-notes.md
           echo "VERSION=$version" >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@v5
@@ -49,14 +56,22 @@ jobs:
       - name: Build every node
         run: ./gradlew build --stacktrace
 
+      - uses: actions/upload-artifact@v5
+        with:
+          name: limbbylimb-${{ env.VERSION }}-jars
+          path: |
+            versions/*/build/libs/limbbylimb-*.jar
+            !versions/*/build/libs/*-slim.jar
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          jars=$(ls versions/*/build/libs/limbbylimb-*.jar | grep -v -- '-slim\.jar$')
           prerelease=""
           case "$VERSION" in *-*) prerelease="--prerelease" ;; esac
-          gh release create "$GITHUB_REF_NAME" $jars \
+          gh release create "$GITHUB_REF_NAME" \
             --title "Limb by Limb $VERSION" \
             --notes-file release-notes.md \
             --verify-tag $prerelease
