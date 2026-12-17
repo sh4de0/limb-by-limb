@@ -1,0 +1,25 @@
+name: Idea or feature
+description: Suggest a feature, a change to how the mod plays, support for a mob or a port to another version.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Agreeing on an idea before writing it saves everyone's time: open this first, then a pull request.
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What should happen in game, and why it fits the mod.
+    validations:
+      required: true
+  - type: dropdown
+    id: help
+    attributes:
+      label: Would you like to make it?
+      options:
+        - Yes, I'd like to send a pull request
+        - Maybe, with some guidance
+        - No, it's only a suggestion
+    validations:
+      required: true

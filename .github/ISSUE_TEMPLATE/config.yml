@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Download the mod
+    url: https://www.curseforge.com/minecraft/mc-mods/limb-by-limb
+    about: The official page, with every jar.
+  - name: Contributing guide
+    url: https://github.com/sh4de0/limb-by-limb/blob/main/CONTRIBUTING.md
+    about: How to propose a change, build and test it.

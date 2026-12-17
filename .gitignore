@@ -44,3 +44,10 @@ run-client2/
 ### Multi-loader dev folders ###
 run-*/
 run-server/
+
+### Eclipse launch files written by ForgeGradle ###
+versions/*/*.launch
+
+### Agent instructions of each contributor (the shared ones are in AGENTS.md) ###
+CLAUDE.md
+.claude/
