@@ -16,6 +16,9 @@ official page. This repository holds the source code, the issues and the
   it snaps, leaving a torn stump of skin, flesh and bone, in the body's own skin.
 - **Decapitation**: the head comes off with the whole spine, and it kills. The victim's camera films the
   scene from the side.
+- **Split in half** (the button in the corner of the wheel): the body is set down, both hands take the
+  skull, and it is torn in two down the middle, spine and all, each half bending away as the tear runs
+  down; the halves fall to either side and lie there, the cut showing.
 - **Blood** that spurts, drips and splatters on the ground and walls (can be turned off).
 - **Severed limbs** that fly off, bounce and lie on the ground for a minute.
 - **Missing limbs matter**: hop on one leg, crawl without legs, no move at all without limbs; a mob
@@ -47,7 +50,7 @@ Reimagined on 26.3 NeoForge.
 | Key | |
 |---|---|
 | **G** | Grab the player or mob in front of you; again to let go. |
-| **Right click** while holding | Open the limb wheel and tear off the part you pick. |
+| **Right click** while holding | Open the limb wheel and tear off the part you pick, or press **Split in half**. |
 | **B** | Show or hide your own body in first person. |
 | **K** | Open the settings screen. |
 

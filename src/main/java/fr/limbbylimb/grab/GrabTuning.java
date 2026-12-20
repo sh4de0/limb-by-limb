@@ -71,6 +71,30 @@ public final class GrabTuning {
     public static final double HEAD_THROW_SPEED = 0.3;
     public static final double HEAD_THROW_UP = 0.2;
 
+    // --- Splitting the body in half, ticks from the request ---
+
+    /** The body is set down on its feet in front of the grabber. */
+    public static final int SPLIT_LOWER_TICKS = 8;
+    /** Both hands leave the ribs and take the skull, one on each side. */
+    public static final int SPLIT_REACH_TICKS = 5;
+    /** Anticipation: the hands squeeze the skull. */
+    public static final int SPLIT_WINDUP_TICKS = 4;
+    /**
+     * The tear runs down the middle, from the top of the head to the crotch, both halves bending away; in
+     * fits and starts, as the body holds and gives ({@code client.grab.SplitTear}).
+     */
+    public static final int SPLIT_TEAR_TICKS = 44;
+    /** The halves come apart and fall to either side. */
+    public static final int SPLIT_FALL_TICKS = 12;
+    public static final int SPLIT_TEAR_TICK = SPLIT_LOWER_TICKS + SPLIT_REACH_TICKS + SPLIT_WINDUP_TICKS;
+    public static final int SPLIT_APART_TICK = SPLIT_TEAR_TICK + SPLIT_TEAR_TICKS;
+    public static final int SPLIT_LAID_TICK = SPLIT_APART_TICK + SPLIT_FALL_TICKS;
+    /**
+     * The server lets go of the halves and the body dies this long after they lie on the ground, so that
+     * every client has played the fall to its end first (each plays it from when it heard of the split).
+     */
+    public static final int SPLIT_KILL_TICK = SPLIT_LAID_TICK + 10;
+
     /** How fast the torn-off limb flies off in the pull's direction (blocks per tick). */
     public static final double TEAR_THROW_SPEED = 0.42;
     /** And up, so that it arcs before landing. */

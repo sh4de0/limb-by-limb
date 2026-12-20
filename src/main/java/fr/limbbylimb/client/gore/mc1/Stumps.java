@@ -3,14 +3,18 @@ package fr.limbbylimb.client.gore.mc1;
 import com.mojang.blaze3d.vertex.PoseStack;
 import fr.limbbylimb.client.ClientConfig;
 import fr.limbbylimb.client.gore.BodyShape;
+import fr.limbbylimb.client.gore.SplitRenderer;
 import fr.limbbylimb.client.gore.StumpRenderer;
+import fr.limbbylimb.client.grab.SplitPose;
 import fr.limbbylimb.client.grab.mc1.GrabPose;
 import fr.limbbylimb.client.mob.mc1.MobLimbs;
 import fr.limbbylimb.client.mob.mc1.MobParts;
 import fr.limbbylimb.client.pose.LimbPose;
+import fr.limbbylimb.client.pose.mc1.BentLimbs;
 import fr.limbbylimb.client.pose.mc1.LimbPoses;
 import fr.limbbylimb.client.render.mc1.BufferTarget;
 import fr.limbbylimb.client.render.mc1.EntityFrame;
+import fr.limbbylimb.limb.BodyKind;
 import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.mixin.client.mc1.gore.AgeableListModelAccessor;
 import net.minecraft.client.model.HumanoidModel;
@@ -22,6 +26,9 @@ import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.PlayerModelPart;
 
+import java.util.ArrayList;
+import java.util.List;
+
 //? if >=1.20.2 {
 import net.minecraft.client.resources.PlayerSkin;
 //?}
@@ -30,8 +37,8 @@ import net.minecraft.client.resources.PlayerSkin;
  * The stumps of a body's missing limbs (1.x), drawn by {@link StumpRenderer} from the body's
  * {@link EntityFrame}, into the entity's buffers ({@code mixin.client.mc1.LivingEntityRendererMixin}) once
  * vanilla has posed its model. Players ({@link #submit}), in the third person and in the first-person
- * body; mobs built like them ({@link #submitMob}), whose bone or wood shows no gore. Twin of
- * {@code mc26.Stumps}.
+ * body; mobs built like them ({@link #submitMob}), whose bone or wood shows no gore. A body being split in
+ * half has its halves drawn instead ({@link SplitRenderer}): no stumps then. Twin of {@code mc26.Stumps}.
  */
 public final class Stumps {
 
@@ -40,6 +47,19 @@ public final class Stumps {
     public static void submit(EntityFrame frame, PlayerModel<?> model, PoseStack poseStack, MultiBufferSource buffers, int light) {
         LimbPose pose = LimbPoses.of(frame);
         if (pose == null || frame.entity().isInvisible() || !(frame.entity() instanceof AbstractClientPlayer player)) return;
+        SplitPose split = GrabPose.split(frame);
+        if (split != null) {
+            List<ModelPart> limbs = new ArrayList<>();
+            for (Limb limb : Limb.LIMBS) {
+                if (!pose.isPresent(limb)) continue;
+                limbs.add(part(model, limb));
+                limbs.add(BentLimbs.outerLayer(model, limb));
+            }
+            SplitRenderer.Body body = new SplitRenderer.Body(null, List.of(model.head, model.hat), List.of(model.body, model.jacket), limbs,
+                    texture(player), BodyKind.FLESH, ClientConfig.gore(), light, LivingEntityRenderer.getOverlayCoords(player, 0.0F));
+            SplitRenderer.draw(body, split, GrabPose.heldFrame(frame), player, poseStack, new BufferTarget(buffers));
+            return;
+        }
         StumpRenderer.Body body = new StumpRenderer.Body(null, model.body, limb -> part(model, limb), BodyShape.player(slim(player)), texture(player),
                 limb -> player.isModelPartShown(outerLayer(limb)), ClientConfig.gore(), pose.variantSeed(), light,
                 LivingEntityRenderer.getOverlayCoords(player, 0.0F), 1.0F);
@@ -50,6 +70,23 @@ public final class Stumps {
     public static void submitMob(EntityFrame frame, MobLimbs limbs, MobParts parts, BodyShape shape, ResourceLocation texture,
                                  PoseStack poseStack, MultiBufferSource buffers, int light) {
         if (frame.entity().isInvisible()) return;
+        SplitPose split = GrabPose.split(frame);
+        if (split != null) {
+            List<ModelPart> head = new ArrayList<>(List.of(parts.head()));
+            if (parts.outerLayer(Limb.HEAD) != parts.head()) head.add(parts.outerLayer(Limb.HEAD));
+            List<ModelPart> torso = new ArrayList<>(List.of(parts.body()));
+            if (parts.crossedArms() != null) torso.add(parts.crossedArms());
+            List<ModelPart> limbParts = new ArrayList<>();
+            for (Limb limb : Limb.LIMBS) {
+                if (!limbs.isPresent(limb)) continue;
+                limbParts.add(parts.part(limb));
+                if (parts.outerLayer(limb) != parts.part(limb)) limbParts.add(parts.outerLayer(limb));
+            }
+            SplitRenderer.Body body = new SplitRenderer.Body(parts.root(), head, torso, limbParts, texture, limbs.kind(), ClientConfig.gore(), light,
+                    LivingEntityRenderer.getOverlayCoords(frame.entity(), 0.0F));
+            SplitRenderer.draw(body, split, GrabPose.heldFrame(frame), frame.entity(), poseStack, new BufferTarget(buffers));
+            return;
+        }
         StumpRenderer.Body body = new StumpRenderer.Body(parts.root(), parts.body(), parts::part, shape, texture, limb -> false,
                 ClientConfig.gore() && limbs.kind().bleeds(), limbs.variantSeed(), light, LivingEntityRenderer.getOverlayCoords(frame.entity(), 0.0F), 1.0F);
         poseStack.pushPose();

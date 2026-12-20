@@ -14,7 +14,8 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /**
  * Client -> server: the player asks to grab a player ({@code target}, an entity id), to let go of the one
- * they hold, or to tear {@code limb} off them. The server checks everything ({@code server.Grabs}).
+ * they hold, to tear {@code limb} off them, or to split them in half. The server checks everything
+ * ({@code server.Grabs}).
  */
 public record GrabActionPayload(Action action, int target, @Nullable Limb limb)
         implements ModPayload
@@ -24,7 +25,7 @@ public record GrabActionPayload(Action action, int target, @Nullable Limb limb)
 
     public static final ResourceLocation ID = LimbByLimb.id("grab_action");
 
-    public enum Action { GRAB, RELEASE, TEAR }
+    public enum Action { GRAB, RELEASE, TEAR, SPLIT }
 
     public static GrabActionPayload grab(int target) {
         return new GrabActionPayload(Action.GRAB, target, null);
@@ -36,6 +37,10 @@ public record GrabActionPayload(Action action, int target, @Nullable Limb limb)
 
     public static GrabActionPayload tear(Limb limb) {
         return new GrabActionPayload(Action.TEAR, -1, limb);
+    }
+
+    public static GrabActionPayload split() {
+        return new GrabActionPayload(Action.SPLIT, -1, null);
     }
 
     @Override

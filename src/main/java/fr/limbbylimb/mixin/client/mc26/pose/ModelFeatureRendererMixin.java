@@ -5,6 +5,8 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import fr.limbbylimb.client.grab.mc26.GrabPose;
+import fr.limbbylimb.client.mob.ModelChanges;
 import fr.limbbylimb.client.pose.mc26.BentLimbs;
 import fr.limbbylimb.client.pose.LimbPose;
 import fr.limbbylimb.client.pose.mc26.LimbPoses;
@@ -18,7 +20,8 @@ import org.spongepowered.asm.mixin.injection.At;
 
 /**
  * Client side, every loader (26.x): a player model with posed limbs is drawn by vanilla without them,
- * then they are drawn bent at the elbow or knee ({@link BentLimbs}). Where every entity model is drawn,
+ * then they are drawn bent at the elbow or knee ({@link BentLimbs}); a player being split in half is drawn
+ * without the head and torso the mod draws cut apart ({@link GrabPose#hideSplit}). Where every entity model is drawn,
  * right after it was posed.
  */
 @Mixin(ModelFeatureRenderer.class)
@@ -28,17 +31,28 @@ public abstract class ModelFeatureRendererMixin {
             target = "Lnet/minecraft/client/model/Model;renderToBuffer(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;III)V"))
     private void limbbylimb$bentLimbs(Model<?> model, PoseStack poseStack, VertexConsumer buffer, int light, int overlay, int color,
                                     Operation<Void> original, @Local(argsOnly = true) ModelFeatureRenderer.Submit<?> submit) {
-        if (!(model instanceof PlayerModel player) || !(submit.state() instanceof AvatarRenderState state) || !LimbPoses.of(state).changesModel()) {
+        if (!(model instanceof PlayerModel player) || !(submit.state() instanceof AvatarRenderState state)) {
             original.call(model, poseStack, buffer, light, overlay, color);
             return;
         }
+        // Split in half, the head and torso are drawn cut apart by the mod.
+        ModelChanges split = GrabPose.hideSplit(state, player.head, player.body);
         LimbPose pose = LimbPoses.of(state);
+        if (!pose.changesModel()) {
+            try {
+                original.call(model, poseStack, buffer, light, overlay, color);
+            } finally {
+                if (split != null) split.undo();
+            }
+            return;
+        }
         boolean[] hidden = new boolean[Limb.values().length];
         boolean bent = BentLimbs.hideBent(player, pose, hidden);
         try {
             original.call(model, poseStack, buffer, light, overlay, color);
         } finally {
             if (bent) BentLimbs.drawBent(player, pose, hidden, poseStack, buffer, light, overlay, color);
+            if (split != null) split.undo();
         }
     }
 }

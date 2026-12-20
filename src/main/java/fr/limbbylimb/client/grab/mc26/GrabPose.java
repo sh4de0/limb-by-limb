@@ -5,9 +5,12 @@ import com.mojang.math.Axis;
 import fr.limbbylimb.client.grab.GrabClient;
 import fr.limbbylimb.client.grab.GrabScene;
 import fr.limbbylimb.client.grab.HeldFrame;
+import fr.limbbylimb.client.grab.SplitPose;
+import fr.limbbylimb.client.mob.ModelChanges;
 import fr.limbbylimb.limb.Limb;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.util.Mth;
@@ -25,7 +28,8 @@ import java.util.function.Function;
  * A grab as one frame draws it (26.x), carried by each living entity's render state ({@link Holder}, added
  * by {@code mixin.client.mc26.mob.LivingEntityRenderStateMixin}): taken at extraction from {@link GrabClient}
  * ({@link #extract}, before {@code LimbPose}, which takes the grabber's hands from here), then applied
- * where the model is placed ({@link #tilt}) and posed ({@link #poseHeld}). The grabber's body faces
+ * where the model is placed ({@link #tilt}) and posed ({@link #poseHeld}); a body being split in half
+ * leaves its head and torso out of the model's draw ({@link #hideSplit}). The grabber's body faces
  * where they look; the one held (a player, or a mob) is moved to where they hang, facing the grabber,
  * tilted and posed.
  */
@@ -77,6 +81,8 @@ public final class GrabPose {
                 state.bodyRot = frame.bodyYaw();
                 // Hanging, not sitting.
                 if (state instanceof HumanoidRenderState humanoid) humanoid.isPassenger = false;
+                // Split in half, no torso for a cape to hang from.
+                if (held.split() != null && state instanceof AvatarRenderState avatar) avatar.showCape = false;
             }
         }
         state.yRot = Mth.clamp(Mth.wrapDegrees(headYaw - state.bodyRot), -75.0F, 75.0F);
@@ -145,6 +151,44 @@ public final class GrabPose {
             head.setRotation(angles.x, angles.y, angles.z);
             head.setPos(head.x + pulled.x() * w, head.y + pulled.y() * w, head.z + pulled.z() * w);
         }
+        // Split in half: each limb goes with its half, turned as the half is where it hangs from.
+        SplitPose split = held.holdsBody() ? held.split() : null;
+        if (split == null) return;
+        Vector3f at = new Vector3f();
+        for (Limb limb : Limb.LIMBS) {
+            ModelPart part = parts.apply(limb);
+            float side = limb.isRight() ? -1.0F : 1.0F;
+            split.place(side, part.x, part.y, part.z, at);
+            part.zRot += split.turn(side, part.y);
+            part.setPos(at.x, at.y, at.z);
+        }
+    }
+
+    /** How the held body is bent apart this frame, being split in half; null when it is not. */
+    @Nullable
+    public static SplitPose split(LivingEntityRenderState state) {
+        GrabScene held = of(state).asHeld;
+        return held == null || !held.holdsBody() ? null : held.split();
+    }
+
+    /** Where the held body's model is placed this frame (only while it is held). */
+    @Nullable
+    public static HeldFrame heldFrame(LivingEntityRenderState state) {
+        GrabScene held = of(state).asHeld;
+        return held == null || !held.holdsBody() ? null : held.heldFrame();
+    }
+
+    /**
+     * A model about to be drawn for a body being split in half: its head and torso parts (and what hangs
+     * from them) are left out, the mod draws them cut apart ({@code client.gore.SplitRenderer}). Returns what
+     * to {@link ModelChanges#undo} once it is drawn, or null if it is not being split.
+     */
+    @Nullable
+    public static ModelChanges hideSplit(LivingEntityRenderState state, ModelPart... parts) {
+        if (split(state) == null) return null;
+        ModelChanges changes = new ModelChanges();
+        for (ModelPart part : parts) if (part != null) changes.hide(part);
+        return changes;
     }
 
     /** How far the held player's head is pulled up off the neck, still on, as drawn (model pixels); null when it is not pulled up. */

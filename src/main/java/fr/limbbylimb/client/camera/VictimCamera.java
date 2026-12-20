@@ -1,5 +1,6 @@
 package fr.limbbylimb.client.camera;
 
+import fr.limbbylimb.client.gore.SplitRemains;
 import fr.limbbylimb.client.grab.GrabClient;
 import fr.limbbylimb.client.limb.LimbPresence;
 import fr.limbbylimb.limb.Limb;
@@ -15,7 +16,8 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The view of a player whose head is being torn off: when the tear begins ({@link GrabClient#isTearingHead}),
+ * The view of a player whose head is being torn off, or who is being split in half: when the tear begins
+ * ({@link GrabClient#isTearingHead}, {@link GrabClient#isBeingSplit}),
  * their camera leaves their eyes for a place beside the two bodies, from the grabber's side, and watches the
  * scene to its end; it stays through the death (the eyes are gone) until the player respawns. It comes back
  * to the eyes, and to the view the player had (first or third person), if the grab ends with the head still
@@ -58,7 +60,7 @@ public final class VictimCamera {
     public static void tick(Minecraft mc) {
         LocalPlayer player = mc.player;
         if (phase == Phase.OFF) {
-            if (player != null && player.isAlive() && GrabClient.isTearingHead(player) && player.getVehicle() != null) start(mc, player);
+            if (player != null && player.isAlive() && dying(player) && player.getVehicle() != null) start(mc, player);
             return;
         }
         // Respawning makes a new player; leaving the world takes it away.
@@ -74,12 +76,17 @@ public final class VictimCamera {
             if (++leavingTicks >= CameraTuning.TRANSITION_TICKS) stop(mc);
             return;
         }
-        if (player.isDeadOrDying() || GrabClient.isTearingHead(player)) {
+        if (player.isDeadOrDying() || dying(player)) {
             sceneOverTicks = 0;
             return;
         }
-        // Out of the scene, alive: with the head on, the grab was let go first; without, the death is on its way.
-        if (LimbPresence.isPresent(player, Limb.HEAD) || ++sceneOverTicks > CameraTuning.DEATH_WAIT_TICKS) leave();
+        // Out of the scene, alive: with the head on and whole, the grab was let go first; else the death is on its way.
+        if (LimbPresence.isPresent(player, Limb.HEAD) && !SplitRemains.hides(player) || ++sceneOverTicks > CameraTuning.DEATH_WAIT_TICKS) leave();
+    }
+
+    /** Whether a grab {@code player} is held in is killing them: their head torn off, or split in half. */
+    private static boolean dying(LocalPlayer player) {
+        return GrabClient.isTearingHead(player) || GrabClient.isBeingSplit(player);
     }
 
     /** Is the camera away from the player's eyes (the player cannot turn the view)? */

@@ -88,10 +88,12 @@ public final class MobModels {
     @Nullable
     public static ModelChanges draw(EntityModel<?> model, EntityFrame frame) {
         MobLimbs limbs = MobLimbs.of(frame);
-        if (!limbs.changesModel()) return null;
         MobParts parts = MobParts.of(model);
         if (parts == null) return null;
-        ModelChanges changes = new ModelChanges();
+        // Split in half, the head and torso are drawn cut apart by the mod.
+        ModelChanges changes = GrabPose.hideSplit(frame, parts.head(), parts.outerLayer(Limb.HEAD), parts.body(), parts.crossedArms());
+        if (!limbs.changesModel()) return changes;
+        if (changes == null) changes = new ModelChanges();
         for (Limb limb : Limb.values()) {
             if (limbs.isPresent(limb)) continue;
             changes.hide(parts.part(limb));

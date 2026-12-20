@@ -41,9 +41,11 @@ import java.util.UUID;
  * {@link GrabTuning#TEAR_SNAP_TICK} ticks, the limb goes at the snap ({@link EntityLimbs#pullOff}). Or the
  * head: it goes at {@link GrabTuning#HEAD_SNAP_TICK}, stays in the hand while the spine comes out, and is
  * thrown at {@link GrabTuning#HEAD_THROW_TICK} (or when the grab ends before); a victim the loss kills
- * ({@link DecapitationDeaths}) is let go when the scene is over, and dies then.
- * Let go on request, and whenever either is hurt or dies, leaves, changes world, stops riding, or the
- * grabber has no arm left. Clients learn each change ({@link GrabStatePayload}). Who may grab whom is
+ * ({@link DecapitationDeaths}) is let go when the scene is over, and dies then. Or split them in half,
+ * with both hands on the skull: the clients play it all from the request; at
+ * {@link GrabTuning#SPLIT_KILL_TICK} the server lets go and the body dies ({@link Dismemberment#splitInHalf}).
+ * Let go on request, and whenever either is hurt (not once a split has begun) or dies, leaves, changes
+ * world, stops riding, or the grabber has no arm left. Clients learn each change ({@link GrabStatePayload}). Who may grab whom is
  * another mod's to say if it sets a rule ({@link LimbRules}, players held only), otherwise the server
  * setting {@code allow_grabbing}'s. Server thread only.
  */
@@ -74,6 +76,8 @@ public final class Grabs {
         int tearTicks;
         /** A head torn off, still in the grabber's hand (thrown at {@link GrabTuning#HEAD_THROW_TICK}). */
         boolean headInHand;
+        boolean splitting;
+        int splitTicks;
 
         Hold(ServerPlayer grabber, LivingEntity held) {
             this.grabber = grabber;
@@ -95,7 +99,8 @@ public final class Grabs {
 
         GrabStatePayload state(boolean fresh) {
             GrabGeometry.setLongArms(ServerConfig.grabLongArms());
-            return new GrabStatePayload(grabber.getId(), held.getId(), fresh ? tearing : null, fresh ? hand : null, fresh, GrabGeometry.longArms());
+            return new GrabStatePayload(grabber.getId(), held.getId(), fresh ? tearing : null, fresh ? hand : null, fresh, GrabGeometry.longArms(),
+                    fresh && splitting);
         }
     }
 
@@ -123,6 +128,9 @@ public final class Grabs {
             }
             case TEAR -> {
                 if (hold != null && action.limb() != null) tear(hold, action.limb());
+            }
+            case SPLIT -> {
+                if (hold != null) split(hold);
             }
         }
     }
@@ -162,7 +170,7 @@ public final class Grabs {
     }
 
     private static void tear(Hold hold, Limb limb) {
-        if (hold.tearing != null || EntityLimbs.missing(hold.held).contains(limb)) return;
+        if (hold.tearing != null || hold.splitting || EntityLimbs.missing(hold.held).contains(limb)) return;
         Set<Limb> grabberMissing = EntityLimbs.missing(hold.grabber);
         Limb hand = GrabGeometry.nearestHand(grabberFrame(hold), heldFrame(hold), limb);
         if (grabberMissing.contains(hand)) hand = hand == Limb.RIGHT_ARM ? Limb.LEFT_ARM : Limb.RIGHT_ARM;
@@ -173,7 +181,21 @@ public final class Grabs {
         broadcast(hold, hold.state(true));
     }
 
-    /** Once per server tick: lets go of the holds that must end, advances the tears. */
+    /**
+     * Both of the grabber's hands take the skull: a body with its head, grown (a baby's model is drawn
+     * otherwise), held by a grabber with both arms, and nothing else under way.
+     */
+    private static void split(Hold hold) {
+        if (hold.tearing != null || hold.splitting || hold.held.isBaby()) return;
+        if (EntityLimbs.missing(hold.held).contains(Limb.HEAD)) return;
+        Set<Limb> grabberMissing = EntityLimbs.missing(hold.grabber);
+        if (grabberMissing.contains(Limb.RIGHT_ARM) || grabberMissing.contains(Limb.LEFT_ARM)) return;
+        hold.splitting = true;
+        hold.splitTicks = 0;
+        broadcast(hold, hold.state(true));
+    }
+
+    /** Once per server tick: lets go of the holds that must end, advances the tears and splits. */
     public static void tick(MinecraftServer server) {
         for (Hold hold : new ArrayList<>(HOLDS.values())) {
             if (!stillHolds(hold)) {
@@ -182,6 +204,12 @@ public final class Grabs {
             }
             hold.remember();
             face(hold);
+            if (hold.splitting && ++hold.splitTicks >= GrabTuning.SPLIT_KILL_TICK) {
+                // The halves lie on the ground for every client by now: the body goes.
+                release(hold);
+                Dismemberment.splitInHalf(hold.held, hold.grabber);
+                continue;
+            }
             if (hold.tearing == null) continue;
             hold.tearTicks++;
             boolean head = hold.tearing.isHead();
@@ -203,7 +231,7 @@ public final class Grabs {
         LivingEntity held = hold.held;
         return mayKeepHolding(grabber, held) && grabber.isAlive() && held.isAlive() && !grabber.isRemoved() && !held.isRemoved()
                 && !grabber.isSpectator() && !held.isSpectator() && held.getVehicle() == grabber && grabber.level() == held.level()
-                && hasArm(grabber) && !hold.hurt();
+                && hasArm(grabber) && (hold.splitting || !hold.hurt());
     }
 
     /** Another mod's rules are about players: a mob held is the server setting's alone. */
@@ -269,9 +297,9 @@ public final class Grabs {
         }
     }
 
-    /** Is a limb or the head being torn off {@code player}, held (until the tear's last tick)? */
+    /** Is a limb or the head being torn off {@code player}, or are they being split, held (until the tear's last tick)? */
     public static boolean isBeingTorn(ServerPlayer player) {
-        for (Hold hold : HOLDS.values()) if (hold.held == player && hold.tearing != null) return true;
+        for (Hold hold : HOLDS.values()) if (hold.held == player && (hold.tearing != null || hold.splitting)) return true;
         return false;
     }
 

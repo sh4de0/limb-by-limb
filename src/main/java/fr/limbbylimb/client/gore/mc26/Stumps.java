@@ -3,14 +3,19 @@ package fr.limbbylimb.client.gore.mc26;
 import com.mojang.blaze3d.vertex.PoseStack;
 import fr.limbbylimb.client.ClientConfig;
 import fr.limbbylimb.client.gore.BodyShape;
+import fr.limbbylimb.client.gore.SplitRenderer;
 import fr.limbbylimb.client.gore.StumpRenderer;
+import fr.limbbylimb.client.grab.SplitPose;
 import fr.limbbylimb.client.grab.mc26.GrabPose;
 import fr.limbbylimb.client.mob.mc26.MobLimbs;
 import fr.limbbylimb.client.mob.mc26.MobParts;
 import fr.limbbylimb.client.pose.LimbPose;
 import fr.limbbylimb.client.pose.mc26.LimbPoses;
 import fr.limbbylimb.client.render.mc26.SubmitTarget;
+import fr.limbbylimb.limb.BodyKind;
 import fr.limbbylimb.limb.Limb;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -18,13 +23,19 @@ import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.PlayerModelType;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * The stumps of a body's missing limbs (26.x), drawn by {@link StumpRenderer} from the body's render state,
  * submitted with the body's model ({@code mixin.client.mc26.gore.LivingEntityRendererMixin}) once vanilla
  * has posed it for its layers. Players and mannequins ({@link #submit}), in the third person and in the
- * first-person body; mobs built like them ({@link #submitMob}), whose bone or wood shows no gore.
+ * first-person body; mobs built like them ({@link #submitMob}), whose bone or wood shows no gore. A body
+ * being split in half has its halves drawn instead ({@link SplitRenderer}): no stumps then.
  */
 public final class Stumps {
 
@@ -33,6 +44,15 @@ public final class Stumps {
     public static void submit(AvatarRenderState state, PlayerModel model, PoseStack poseStack, SubmitNodeCollector collector) {
         LimbPose pose = LimbPoses.of(state);
         if (state.isInvisible) return;
+        SplitPose split = GrabPose.split(state);
+        if (split != null) {
+            List<ModelPart> limbs = new ArrayList<>();
+            for (Limb limb : Limb.LIMBS) if (pose.isPresent(limb)) limbs.add(part(model, limb));
+            SplitRenderer.Body body = new SplitRenderer.Body(model.root(), List.of(model.head), List.of(model.body), limbs, state.skin.body().texturePath(),
+                    BodyKind.FLESH, ClientConfig.gore(), state.lightCoords, LivingEntityRenderer.getOverlayCoords(state, 0.0F));
+            SplitRenderer.draw(body, split, GrabPose.heldFrame(state), entity(state.id), poseStack, new SubmitTarget(collector));
+            return;
+        }
         BodyShape shape = BodyShape.player(state.skin.model() == PlayerModelType.SLIM);
         StumpRenderer.Body body = new StumpRenderer.Body(model.root(), model.body, limb -> part(model, limb), shape, state.skin.body().texturePath(),
                 limb -> showsOuterLayer(state, limb), ClientConfig.gore(), pose.variantSeed(), state.lightCoords,
@@ -47,10 +67,27 @@ public final class Stumps {
     public static void submitMob(LivingEntityRenderState state, MobLimbs limbs, MobParts parts, BodyShape shape, Identifier texture,
                                  float scale, PoseStack poseStack, SubmitNodeCollector collector) {
         if (state.isInvisible) return;
+        SplitPose split = GrabPose.split(state);
+        if (split != null) {
+            List<ModelPart> torso = new ArrayList<>(List.of(parts.body()));
+            if (parts.crossedArms() != null) torso.add(parts.crossedArms());
+            List<ModelPart> limbParts = new ArrayList<>();
+            for (Limb limb : Limb.LIMBS) if (limbs.isPresent(limb)) limbParts.add(parts.part(limb));
+            SplitRenderer.Body body = new SplitRenderer.Body(parts.root(), List.of(parts.head()), torso, limbParts, texture, limbs.kind(),
+                    ClientConfig.gore(), state.lightCoords, LivingEntityRenderer.getOverlayCoords(state, 0.0F));
+            SplitRenderer.draw(body, split, GrabPose.heldFrame(state), entity(limbs.entityId()), poseStack, new SubmitTarget(collector));
+            return;
+        }
         StumpRenderer.Body body = new StumpRenderer.Body(parts.root(), parts.body(), parts::part, shape, texture, limb -> false,
                 ClientConfig.gore() && limbs.kind().bleeds(), limbs.variantSeed(), state.lightCoords,
                 LivingEntityRenderer.getOverlayCoords(state, 0.0F), scale);
         StumpRenderer.draw(body, limbs.changesModel(), limbs::isPresent, GrabPose.headPull(state), poseStack, new SubmitTarget(collector));
+    }
+
+    @Nullable
+    private static Entity entity(int id) {
+        ClientLevel level = Minecraft.getInstance().level;
+        return level == null ? null : level.getEntity(id);
     }
 
     private static boolean showsOuterLayer(AvatarRenderState state, Limb limb) {

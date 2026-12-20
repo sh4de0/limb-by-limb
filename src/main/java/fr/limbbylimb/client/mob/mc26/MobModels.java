@@ -84,8 +84,10 @@ public final class MobModels {
         MobParts parts = MobParts.of(model);
         if (parts == null) return null;
         GrabPose.poseHeld(parts::part, state);
-        if (!limbs.changesModel()) return null;
-        ModelChanges changes = new ModelChanges();
+        // Split in half, the head and torso are drawn cut apart by the mod.
+        ModelChanges changes = GrabPose.hideSplit(state, parts.head(), parts.body(), parts.crossedArms());
+        if (!limbs.changesModel()) return changes;
+        if (changes == null) changes = new ModelChanges();
         for (Limb limb : Limb.values()) if (!limbs.isPresent(limb)) changes.hide(parts.part(limb));
         ModelPart crossed = parts.crossedArms();
         boolean armMissing = !limbs.isPresent(Limb.RIGHT_ARM) || !limbs.isPresent(Limb.LEFT_ARM);

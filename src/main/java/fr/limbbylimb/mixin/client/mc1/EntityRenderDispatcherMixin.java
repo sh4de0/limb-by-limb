@@ -95,6 +95,9 @@ public abstract class EntityRenderDispatcherMixin {
     @Inject(method = "render", at = @At("RETURN"))
     private void limbbylimb$endFrame(Entity entity, double x, double y, double z, float yaw, float partialTick, PoseStack poseStack,
                                      MultiBufferSource buffers, int light, CallbackInfo ci) {
-        if (entity instanceof LivingEntity) EntityFrame.end();
+        if (!(entity instanceof LivingEntity)) return;
+        EntityFrame frame = EntityFrame.of(entity);
+        if (frame != null) GrabPose.restore(frame);
+        EntityFrame.end();
     }
 }

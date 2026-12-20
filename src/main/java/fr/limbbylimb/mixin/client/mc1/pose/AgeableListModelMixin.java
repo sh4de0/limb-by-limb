@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.limbbylimb.client.body.mc1.FirstPersonBody;
+import fr.limbbylimb.client.grab.mc1.GrabPose;
 import fr.limbbylimb.client.mob.ModelChanges;
 import fr.limbbylimb.client.mob.mc1.MobModels;
 import fr.limbbylimb.client.pose.LimbPose;
@@ -12,6 +13,7 @@ import fr.limbbylimb.client.pose.mc1.BentLimbs;
 import fr.limbbylimb.client.render.mc1.EntityFrame;
 import net.minecraft.client.model.AgeableListModel;
 import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.PlayerModel;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 
@@ -19,7 +21,8 @@ import org.spongepowered.asm.mixin.Unique;
  * Client side, every loader (1.x): every humanoid model (a player's, a mob's, the armour over them, a
  * mob's outer layers) is drawn here, already posed, for the entity whose {@link EntityFrame} is drawn:
  * without its missing parts ({@link BentLimbs#hideMissing}, {@link MobModels#draw}), without the parts
- * the first-person body must not show ({@link FirstPersonBody#hideParts}), and a player's posed limbs
+ * the first-person body must not show ({@link FirstPersonBody#hideParts}), without the head and torso of a
+ * body being split in half ({@link GrabPose#hideSplit}), and a player's posed limbs
  * hidden for vanilla's draw then drawn bent ({@link BentLimbs#drawBent}). All of it put back afterwards:
  * the models are shared. One mixin, so that it is done in this order. Twin of the three
  * {@code ModelFeatureRendererMixin}s of 26.x ({@code mc26.pose}, {@code mc26.body}, {@code mc26.mob}).
@@ -50,6 +53,9 @@ public abstract class AgeableListModelMixin {
         }
         LimbPose pose = frame.limbs();
         ModelChanges missing = pose != null ? BentLimbs.hideMissing(model, pose) : MobModels.draw(model, frame);
+        // A player split in half: the head and torso are drawn cut apart by the mod.
+        ModelChanges split = pose != null ? GrabPose.hideSplit(frame, model.head, model.hat, model.body,
+                model instanceof PlayerModel<?> player ? player.jacket : null) : null;
         boolean[] bentParts = BentLimbs.newHiddenParts();
         boolean bent = pose != null && BentLimbs.hideBent(model, pose, bentParts);
         boolean firstPerson = FirstPersonBody.hideParts(model, frame);
@@ -58,6 +64,7 @@ public abstract class AgeableListModelMixin {
         } finally {
             if (firstPerson) FirstPersonBody.restoreParts(model);
             if (bent) BentLimbs.drawBent(model, pose, bentParts, poseStack, buffer, light, overlay, color);
+            if (split != null) split.undo();
             if (missing != null) missing.undo();
         }
     }

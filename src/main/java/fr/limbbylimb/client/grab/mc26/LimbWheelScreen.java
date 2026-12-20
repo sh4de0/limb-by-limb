@@ -4,6 +4,8 @@ import com.mojang.blaze3d.platform.InputConstants;
 import fr.limbbylimb.client.grab.LimbWheel;
 import fr.limbbylimb.limb.Limb;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -16,11 +18,14 @@ import org.jetbrains.annotations.Nullable;
  * The limb wheel on screen (26.x; twin of {@code mc1.LimbWheelScreen}): opened while holding the use
  * button with someone held, it frees the cursor over the game, which keeps running behind it. Letting
  * the button go over a sector, or clicking one, tears that limb off; in the middle, or with Escape,
- * nothing (a quick click leaves it open, to choose with a click). Layout and choice: {@link LimbWheel}.
+ * nothing (a quick click leaves it open, to choose with a click). The button in the bottom left corner
+ * splits the held body in half instead. Layout and choice: {@link LimbWheel}.
  */
 public final class LimbWheelScreen extends Screen {
 
     private final LimbWheel wheel;
+    @Nullable
+    private Button splitButton;
 
     public LimbWheelScreen(LivingEntity held) {
         super(Component.translatable("gui.limbbylimb.wheel.title"));
@@ -38,8 +43,33 @@ public final class LimbWheelScreen extends Screen {
     }
 
     @Override
+    protected void init() {
+        int[] place = LimbWheel.splitButton(width, height);
+        splitButton = addRenderableWidget(Button.builder(Component.translatable("gui.limbbylimb.wheel.split"), button -> split())
+                .bounds(place[0], place[1], place[2], place[3]).build());
+        updateSplitButton();
+    }
+
+    @Override
     public void tick() {
-        if (minecraft.player == null || wheel.isStale(minecraft.player)) onClose();
+        if (minecraft.player == null || wheel.isStale(minecraft.player)) {
+            onClose();
+            return;
+        }
+        updateSplitButton();
+    }
+
+    private void updateSplitButton() {
+        if (splitButton == null || minecraft.player == null) return;
+        boolean can = wheel.canSplit(minecraft.player);
+        splitButton.active = can;
+        splitButton.setTooltip(Tooltip.create(Component.translatable(can ? "gui.limbbylimb.wheel.split.tooltip" : "gui.limbbylimb.wheel.split.unavailable")));
+    }
+
+    /** Splits the held body in half and closes (the button, or the automatic test). */
+    public void split() {
+        if (minecraft.player != null) wheel.split(minecraft.player);
+        onClose();
     }
 
     @Override
@@ -71,6 +101,7 @@ public final class LimbWheelScreen extends Screen {
         graphics.centeredText(font, middle, cx, cy - font.lineHeight / 2, LimbWheel.TEXT);
         graphics.centeredText(font, title, cx, cy - r - 8 - font.lineHeight, LimbWheel.TEXT);
         graphics.centeredText(font, Component.translatable("gui.limbbylimb.wheel.hint"), cx, cy + r + 8, LimbWheel.TEXT_MISSING);
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 
     @Override
@@ -86,6 +117,7 @@ public final class LimbWheelScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+            if (super.mouseClicked(event, doubleClick)) return true;
             Limb limb = hoveredAt(event.x(), event.y());
             if (limb != null) confirm(limb);
             return true;

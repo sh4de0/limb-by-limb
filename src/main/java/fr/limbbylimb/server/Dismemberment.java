@@ -130,6 +130,26 @@ final class Dismemberment {
         //?}
     }
 
+    /**
+     * {@code entity} has been split in half by {@code grabber} (its halves are the clients' to draw): a
+     * player dies of it, the grabber credited ({@link ModDamage#SPLIT_IN_HALF}); a mob, or an armour stand,
+     * is killed by them.
+     */
+    static void splitInHalf(LivingEntity entity, ServerPlayer grabber) {
+        if (entity instanceof ServerPlayer player) {
+            ModDamage.kill(player, ModDamage.SPLIT_IN_HALF, grabber, ModDamage.SPLIT_APART);
+            return;
+        }
+        if (!entity.isAlive() || !(entity.level() instanceof ServerLevel level)) return;
+        //? if >=26.1 {
+        /*entity.setLastHurtByPlayer(grabber, LAST_HURT_TICKS);
+        entity.kill(level);
+        *///?} else {
+        entity.setLastHurtByPlayer(grabber);
+        entity.kill();
+        //?}
+    }
+
     private static double spread(RandomSource random) {
         return (random.nextDouble() * 2.0 - 1.0) * LimbTuning.THROW_SPREAD;
     }

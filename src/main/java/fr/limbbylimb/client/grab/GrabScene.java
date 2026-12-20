@@ -38,7 +38,10 @@ import org.joml.Vector3fc;
  * the ribs. The head: the hand grips the top of it, pushes it down, pulls it up while the neck stretches
  * and the body hangs from it; at the snap it comes off in the hand, which pulls the spine out of the
  * body (the spine itself is {@code client.gore.Decapitations}'), holds it up and throws it, while the
- * headless body goes limp. Everything is a smooth function of time: no frame jumps.
+ * headless body goes limp. A split: the body is set down on its feet, both hands take the skull, one on
+ * each side, and pull it apart: the tear runs down the middle to the crotch, each half bending away from
+ * the other as it goes ({@link SplitPose}), then the halves fall to either side. Everything is a smooth
+ * function of time: no frame jumps.
  */
 public final class GrabScene {
 
@@ -77,6 +80,11 @@ public final class GrabScene {
     Vec3 headGrip;
     @Nullable
     Limb tearingHand;
+    /** A split under way: how the held body is bent, and where the tear is (world, the front of the body at the hinge). */
+    @Nullable
+    SplitPose split;
+    @Nullable
+    Vec3 splitTear;
 
     private GrabScene(boolean holdsBody, HeldFrame heldFrame, float heldWeight, float cameraRoll, float armScale) {
         this.holdsBody = holdsBody;
@@ -158,6 +166,18 @@ public final class GrabScene {
         return headGrip;
     }
 
+    /** How the held body is bent apart this frame, null when it is not being split. */
+    @Nullable
+    public SplitPose split() {
+        return split;
+    }
+
+    /** Where the split is tearing the body this frame (world, at the hinge), null when it is not being split. */
+    @Nullable
+    public Vec3 splitTear() {
+        return splitTear;
+    }
+
     /** Where the tearing hand is aimed (world), null when nothing is being torn. */
     @Nullable
     public Vec3 tearingHandTarget() {
@@ -197,6 +217,11 @@ public final class GrabScene {
         Vec3 liftOffset = hold.liftFrom.scale(1.0F - lift);
         Vec3 feet = GrabGeometry.heldFeet(grabberFeet, grabberYaw, grabberScale);
         float yaw = Mth.rotLerp(lift, hold.liftFromYaw, GrabGeometry.heldYaw(grabberYaw));
+
+        if (hold.splitting) {
+            return split(hold, now, grabberFeet, grabberYaw, grabberScale, grabberFrame, heldScale, struggleTime, yaw,
+                    feet.add(liftOffset), new float[] {hold.swingRoll(partialTick), hold.swingPitch(partialTick)});
+        }
 
         Tear tear = Tear.at(hold, now);
         boolean head = tear.limb == Limb.HEAD;
@@ -299,6 +324,98 @@ public final class GrabScene {
         Quaternionf turn = frame.rotation(new Quaternionf()).mul(FLIP).mul(tear.headTurn).mul(FLIP);
         scene.heldHead = new HeadPlacement(center, turn, frame.scale());
         scene.headGrip = scene.heldHead.toWorld(HEAD_GRIP);
+    }
+
+    /**
+     * A split, {@code now}: the body set down straight under where it hung ({@code liftedFeet}), standing,
+     * its head facing the grabber; both hands go from its ribs to either side of its skull and
+     * pull the halves apart as {@link SplitPose} bends them, letting go as they come apart.
+     */
+    private static GrabScene split(GrabClient.Hold hold, float now, Vec3 grabberFeet, float grabberYaw, float grabberScale, BodyFrame grabberFrame,
+                                   float heldScale, float struggleTime, float yaw, Vec3 liftedFeet, float[] tilt) {
+        float t = now - hold.splitStart;
+        float lower = smooth(t / GrabTuning.SPLIT_LOWER_TICKS);
+        float grip = smooth((t - GrabTuning.SPLIT_LOWER_TICKS) / GrabTuning.SPLIT_REACH_TICKS);
+        float windupStart = GrabTuning.SPLIT_LOWER_TICKS + GrabTuning.SPLIT_REACH_TICKS;
+        float sinceTear = t - GrabTuning.SPLIT_TEAR_TICK;
+        SplitTear tear = SplitTear.at(sinceTear);
+        float hinge = tear.hinge();
+        float u = (hinge - SplitPose.TOP) / (SplitPose.CROTCH - SplitPose.TOP);
+        float strain = sinceTear < 0.0F ? 0.0F : tear.strain();
+        float squeeze = Mth.sin(Mth.HALF_PI * smooth((t - windupStart) / GrabTuning.SPLIT_WINDUP_TICKS))
+                * (1.0F - smooth(Math.max(0.0F, sinceTear) / GrabAnimationTuning.SPLIT_SQUEEZE_TICKS));
+        // The halves open as the tear goes down, further while the body holds (shaking), and spring back as it gives.
+        float recoil = GrabAnimationTuning.SPLIT_RECOIL * (float) Math.exp(-tear.sinceGive() / GrabAnimationTuning.SPLIT_RECOIL_DAMPING)
+                * Mth.sin(Mth.TWO_PI * tear.sinceGive() / GrabAnimationTuning.SPLIT_RECOIL_PERIOD);
+        float tremble = GrabAnimationTuning.SPLIT_TREMBLE * strain * wave(now, 2.6F);
+        float open = GrabAnimationTuning.SPLIT_TIP * smooth(u / GrabAnimationTuning.SPLIT_TIP_SHARE)
+                + GrabAnimationTuning.SPLIT_STRAIN_TIP * strain + recoil + tremble;
+        float tip = Math.max(0.0F, Math.min(open, (hinge - SplitPose.TOP) / (2.0F * GrabAnimationTuning.SPLIT_MIN_RADIUS)));
+        float apart = Mth.clamp((t - GrabTuning.SPLIT_APART_TICK) / GrabTuning.SPLIT_FALL_TICKS, 0.0F, 1.0F);
+        if (apart > 0.0F) tip = Mth.lerp(smooth(apart), tip, GrabAnimationTuning.SPLIT_REST_TIP);
+        SplitPose split = new SplitPose(hinge, tip, GrabAnimationTuning.SPLIT_FALL_ANGLE * apart * apart, t >= GrabTuning.SPLIT_LAID_TICK,
+                hold.heldId);
+
+        // Straight down from where it hung, onto the grabber's ground: it falls there, not back towards them.
+        Vec3 ground = new Vec3(liftedFeet.x, grabberFeet.y, liftedFeet.z);
+        Vec3 feet = liftedFeet.lerp(ground, lower);
+        float yawToGrabber = GrabGeometry.heldYaw(grabberYaw);
+        yaw = Mth.rotLerp(lower, yaw, yawToGrabber);
+        float[] settled = {tilt[0] * (1.0F - lower), tilt[1] * (1.0F - lower)};
+        float tiltPivot = HeldFrame.heightOf(GrabAnimationTuning.TORSO_GRIP_Y);
+
+        GrabScene draft = new GrabScene(true, new HeldFrame(feet, yaw, heldScale, GoreTuning.JOLT_PIVOT_HEIGHT, new float[2], tiltPivot, settled),
+                1.0F, 0.0F, 1.0F);
+        float tension = sinceTear > 0.0F && u < 1.0F ? 0.4F + 0.6F * strain : 0.0F;
+        float limp = smooth((hinge - GrabAnimationTuning.SPLIT_LIMP_FROM) / GrabAnimationTuning.SPLIT_LIMP_OVER);
+        for (Limb limb : Limb.LIMBS) {
+            draft.idle(limb, struggleTime, 1.0F + (GrabAnimationTuning.STRUGGLE_IN_TENSION - 1.0F) * tension * (1.0F - limp), settled[1], settled[0], limp);
+            // Set down, the legs stand.
+            if (!limb.isArm()) draft.rotation[limb.ordinal()].mul(1.0F - lower);
+        }
+
+        Vector3f[] handHeld = new Vector3f[LIMBS];
+        float letGo = 1.0F - smooth((t - GrabTuning.SPLIT_APART_TICK) / GrabAnimationTuning.SPLIT_LET_GO_TICKS);
+        for (Limb arm : new Limb[] {Limb.RIGHT_ARM, Limb.LEFT_ARM}) {
+            // The grabber's right hand on the held body's left half.
+            float side = arm.isRight() ? 1.0F : -1.0F;
+            Vector3f ribs = new Vector3f(side * GrabAnimationTuning.TORSO_GRIP_SIDE, GrabAnimationTuning.TORSO_GRIP_Y, GrabAnimationTuning.TORSO_GRIP_DEPTH);
+            float x = side * (GrabAnimationTuning.SPLIT_GRIP_SIDE - GrabAnimationTuning.SPLIT_SQUEEZE * squeeze);
+            Vector3f skull = split.place(side, x, GrabAnimationTuning.SPLIT_GRIP_Y, 0.0F, new Vector3f());
+            Vector3f hand = new Vector3f(ribs).lerp(skull, grip);
+            float arc = GrabAnimationTuning.REACH_ARC * Mth.sin(Mth.PI * grip);
+            handHeld[arm.ordinal()] = hand.add(side * arc, -0.5F * arc, -0.5F * arc);
+        }
+
+        float armScale = armScale(1.0F);
+        HeldFrame frame = new HeldFrame(feet, yaw, heldScale, GoreTuning.JOLT_PIVOT_HEIGHT, new float[2], tiltPivot, settled);
+
+        float kick = tear.sinceGive() < GrabAnimationTuning.CAMERA_SNAP_TICKS && u < 1.0F + 1.0E-3F
+                ? GrabAnimationTuning.SPLIT_CAMERA_GIVE * (float) Math.exp(-3.0F * tear.sinceGive() / GrabAnimationTuning.CAMERA_SNAP_TICKS)
+                * Mth.sin(Mth.PI * tear.sinceGive() / 2.5F + 0.6F) : 0.0F;
+        GrabScene scene = new GrabScene(true, frame, 1.0F, tension * GrabAnimationTuning.CAMERA_TENSION_ROLL * wave(now, 1.3F) + kick, armScale);
+        System.arraycopy(draft.posed, 0, scene.posed, 0, LIMBS);
+        System.arraycopy(draft.rotation, 0, scene.rotation, 0, LIMBS);
+        System.arraycopy(draft.stretch, 0, scene.stretch, 0, LIMBS);
+        for (Limb arm : new Limb[] {Limb.RIGHT_ARM, Limb.LEFT_ARM}) {
+            Vec3 target = frame.toWorld(handHeld[arm.ordinal()]);
+            Vec3 shoulder = grabberFrame.toWorld(arm.pivot());
+            double closest = TwoBoneIk.minReach(arm, arm.axisX(false), armScale) * Limb.PIXEL * grabberScale * GrabAnimationTuning.FOLD_MARGIN;
+            double farthest = TwoBoneIk.maxReach(arm, arm.axisX(false), armScale) * Limb.PIXEL * grabberScale;
+            double distance = target.distanceTo(shoulder);
+            if (distance < closest && distance > 1.0E-4) target = shoulder.add(target.subtract(shoulder).scale(closest / distance));
+            if (distance > farthest) target = shoulder.add(target.subtract(shoulder).scale(farthest / distance));
+            scene.handTarget[arm.ordinal()] = target;
+            scene.handWeight[arm.ordinal()] = letGo;
+            scene.handModel[arm.ordinal()] = grabberFrame.toModel(target);
+        }
+        // The head faces the grabber, straight: the cut runs down its middle.
+        scene.headOffset = new Vector3f();
+        scene.headTurn = new Quaternionf();
+        scene.headWeight = lower;
+        scene.split = split;
+        scene.splitTear = frame.toWorld(new Vector3f(0.0F, Math.min(hinge, SplitPose.CROTCH - 0.5F), -GrabAnimationTuning.SPLIT_TEAR_FRONT));
+        return scene;
     }
 
     /**

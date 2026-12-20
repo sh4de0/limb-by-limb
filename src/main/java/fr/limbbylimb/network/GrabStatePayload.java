@@ -21,10 +21,15 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * arriving as late). Sent to every player who may see the grabber, and to a player who starts seeing
  * them ({@code server.Grabs}).
  *
- * @param fresh    whether this is the moment of the grab or the tear (false: a player catching up)
+ * The split in half is sent the same way, once, when it starts ({@code split}): each client plays it all
+ * from then on, and the server lets go and kills at {@code grab.GrabTuning.SPLIT_KILL_TICK}.
+ *
+ * @param fresh    whether this is the moment of the grab, the tear or the split (false: a player catching up)
  * @param longArms the server's setting {@code grab_long_arms}
+ * @param split    whether the grabber is splitting the held body in half
  */
-public record GrabStatePayload(int grabber, int held, @Nullable Limb tearing, @Nullable Limb hand, boolean fresh, boolean longArms)
+public record GrabStatePayload(int grabber, int held, @Nullable Limb tearing, @Nullable Limb hand, boolean fresh, boolean longArms,
+                               boolean split)
         implements ModPayload
         //? if >=1.20.5
         , CustomPacketPayload
@@ -33,7 +38,7 @@ public record GrabStatePayload(int grabber, int held, @Nullable Limb tearing, @N
     public static final ResourceLocation ID = LimbByLimb.id("grab_state");
 
     public static GrabStatePayload released(int grabber) {
-        return new GrabStatePayload(grabber, -1, null, null, true, GrabGeometry.longArms());
+        return new GrabStatePayload(grabber, -1, null, null, true, GrabGeometry.longArms(), false);
     }
 
     public boolean holds() {
@@ -53,10 +58,12 @@ public record GrabStatePayload(int grabber, int held, @Nullable Limb tearing, @N
         buf.writeByte(hand == null ? -1 : hand.ordinal());
         buf.writeBoolean(fresh);
         buf.writeBoolean(longArms);
+        buf.writeBoolean(split);
     }
 
     public static GrabStatePayload read(FriendlyByteBuf buf) {
-        return new GrabStatePayload(buf.readVarInt(), buf.readVarInt() - 1, limb(buf.readByte()), limb(buf.readByte()), buf.readBoolean(), buf.readBoolean());
+        return new GrabStatePayload(buf.readVarInt(), buf.readVarInt() - 1, limb(buf.readByte()), limb(buf.readByte()), buf.readBoolean(), buf.readBoolean(),
+                buf.readBoolean());
     }
 
     @Nullable

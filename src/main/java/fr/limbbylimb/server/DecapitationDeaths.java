@@ -1,13 +1,7 @@
 package fr.limbbylimb.server;
 
-import fr.limbbylimb.LimbByLimb;
 import fr.limbbylimb.api.LimbRules;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.damagesource.DamageType;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import org.jetbrains.annotations.Nullable;
 
@@ -23,15 +17,9 @@ import java.util.UUID;
  * the victim's death screen only comes after. That grabber is credited with the kill. Called by
  * {@link Dismemberment#decapitated} and {@link Grabs}. Server thread only.
  *
- * <p>The damage types ({@code data/limbbylimb/damage_type}) go through everything, as {@code /kill} does:
- * armour, resistance, invulnerability (creative mode, the totem of undying), and knock nothing back.
+ * <p>The damage types go through everything ({@link ModDamage}).
  */
 final class DecapitationDeaths {
-
-    /** The head lost without a grabber: "lost their head". */
-    private static final ResourceKey<DamageType> DECAPITATED = damageType("decapitated");
-    /** The head torn off by a grabber, the damage's attacker: "had their head torn off by". */
-    private static final ResourceKey<DamageType> HEAD_TORN_OFF = damageType("head_torn_off");
 
     /** Players whose head a grabber tore off, still held, who die when let go: by UUID, their grabber's. */
     private static final Map<UUID, UUID> DUE = new HashMap<>();
@@ -66,25 +54,6 @@ final class DecapitationDeaths {
     }
 
     private static void kill(ServerPlayer player, @Nullable ServerPlayer killer) {
-        if (!player.isAlive() || player.isRemoved()) return;
-        if (killer != null && !killer.isRemoved()) hurt(player, source(player, HEAD_TORN_OFF, killer));
-        // No grabber, or one the server does not let hurt other players (pvp off): the head is gone all the same.
-        if (player.isAlive()) hurt(player, source(player, DECAPITATED, null));
-    }
-
-    private static void hurt(ServerPlayer player, DamageSource source) {
-        //? if >=26.1 {
-        /*player.hurtServer(player.level(), source, Float.MAX_VALUE);
-        *///?} else {
-        player.hurt(source, Float.MAX_VALUE);
-        //?}
-    }
-
-    private static DamageSource source(ServerPlayer player, ResourceKey<DamageType> type, @Nullable Entity attacker) {
-        return new DamageSource(player.level().registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(type), attacker);
-    }
-
-    private static ResourceKey<DamageType> damageType(String name) {
-        return ResourceKey.create(Registries.DAMAGE_TYPE, LimbByLimb.id(name));
+        ModDamage.kill(player, ModDamage.HEAD_TORN_OFF, killer, ModDamage.DECAPITATED);
     }
 }

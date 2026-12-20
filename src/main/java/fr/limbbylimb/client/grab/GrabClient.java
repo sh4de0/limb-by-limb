@@ -3,11 +3,13 @@ package fr.limbbylimb.client.grab;
 import fr.limbbylimb.client.ClientConfig;
 import fr.limbbylimb.client.Hud;
 import fr.limbbylimb.client.KeyBindings;
+import fr.limbbylimb.client.gore.Blood;
 import fr.limbbylimb.client.gore.TearEffects;
 import fr.limbbylimb.client.limb.LimbPresence;
 import fr.limbbylimb.grab.GrabGeometry;
 import fr.limbbylimb.grab.GrabTuning;
 import fr.limbbylimb.limb.BodyFrame;
+import fr.limbbylimb.limb.BodyKind;
 import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.limb.LimbBodies;
 import fr.limbbylimb.network.GrabActionPayload;
@@ -21,9 +23,11 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -74,6 +78,12 @@ public final class GrabClient {
         Limb tearing;
         Limb hand = Limb.RIGHT_ARM;
         float tearStart;
+        /** Whether the grabber is splitting the held body in half, and since when (this client's clock). */
+        boolean splitting;
+        float splitStart;
+        /** The split's tear stage at the last tick, to play each of its events once. */
+        int splitStage = -1;
+        private final RandomSource sounds = RandomSource.create();
         float snapAt = Float.NaN;
         float releasedAt = Float.NaN;
         float releasedYaw;
@@ -86,6 +96,11 @@ public final class GrabClient {
         private float pitchSpeed;
         @Nullable
         private Vec3 lastMotion;
+
+        /** A little variety in the pitch of a sound (0 to 1). */
+        float random() {
+            return sounds.nextFloat();
+        }
 
         Hold(int grabberId, int heldId, boolean fresh, float start) {
             this.grabberId = grabberId;
@@ -167,6 +182,10 @@ public final class GrabClient {
                 play(held, cry(held), 0.6F, 1.2F);
             }
         }
+        if (state.split() && state.fresh() && !current.splitting) {
+            current.splitting = true;
+            current.splitStart = received();
+        }
         if (state.tearing() != null && state.fresh()) {
             current.tearing = state.tearing();
             current.hand = state.hand() != null ? state.hand() : Limb.RIGHT_ARM;
@@ -244,6 +263,22 @@ public final class GrabClient {
         ModNetwork.sendToServer(GrabActionPayload.tear(limb));
     }
 
+    /** The wheel's button: split the held body in half. */
+    public static void split() {
+        ModNetwork.sendToServer(GrabActionPayload.split());
+    }
+
+    /**
+     * Whether {@code grabber} could split {@code held} in half now (the server checks it again): both of
+     * the grabber's arms, the held body's head, grown, and nothing else under way.
+     */
+    public static boolean canSplit(Player grabber, LivingEntity held) {
+        Hold hold = holding(grabber);
+        return hold != null && hold.heldId == held.getId() && hold.tearing == null && !hold.splitting && !held.isBaby()
+                && LimbPresence.isPresent(held, Limb.HEAD) && LimbPresence.isPresent(grabber, Limb.RIGHT_ARM)
+                && LimbPresence.isPresent(grabber, Limb.LEFT_ARM);
+    }
+
     /** The end of a client tick: the clock, the bodies' turns and swing, the end of tears and releases. */
     public static void tick(Minecraft mc) {
         if (mc.level != level) {
@@ -265,6 +300,7 @@ public final class GrabClient {
             // The bodies turn with the grabber's facing (as on the server): wounds and blood are placed from them.
             grabbing.yBodyRot = grabbing.getYRot();
             if (mc.level.getEntity(hold.heldId) instanceof LivingEntity held) held.yBodyRot = GrabGeometry.heldYaw(grabbing.getYRot());
+            if (hold.splitting) splitting(mc, hold, grabbing, now - hold.splitStart);
             if (hold.tearing != null) {
                 boolean head = hold.tearing.isHead();
                 int afterSnap = head ? GrabTuning.HEAD_TOTAL_TICKS - GrabTuning.HEAD_SNAP_TICK : GrabTuning.TEAR_FOLLOW_TICKS + GrabTuning.TEAR_RETURN_TICKS;
@@ -277,6 +313,142 @@ public final class GrabClient {
             }
         }
         tellHeld(mc);
+    }
+
+    /**
+     * {@code ticks} into a split, its sounds and blood, from what the tear is doing ({@link SplitTear}): a
+     * cry as the hands squeeze and each time the body holds; and at each anatomical event, layered
+     * cracks of bone and wet tearing, played where the tear is ({@link #tearSound}), with blood; the halves
+     * coming apart, then landing.
+     */
+    private static void splitting(Minecraft mc, Hold hold, Player grabber, float ticks) {
+        if (!(mc.level.getEntity(hold.heldId) instanceof LivingEntity held)) return;
+        BodyKind kind = TearEffects.kindOf(held);
+        boolean gore = ClientConfig.gore() && kind.bleeds();
+        int tearTick = GrabTuning.SPLIT_TEAR_TICK;
+        if (ticks == tearTick - GrabTuning.SPLIT_WINDUP_TICKS) play(held, cry(held), 0.8F, 1.3F);
+        if (ticks >= tearTick && ticks < GrabTuning.SPLIT_APART_TICK) {
+            SplitTear tear = SplitTear.at(ticks - tearTick);
+            boolean newStage = tear.stage() != hold.splitStage;
+            hold.splitStage = tear.stage();
+            GrabScene scene = GrabScene.compute(hold, grabber, held, 1.0F);
+            Vec3 at = scene.splitTear() != null ? scene.splitTear() : held.position();
+            if (newStage) {
+                tearSound(held.level(), at, tear.event(), kind, hold.random());
+                if (tear.kind() == SplitTear.Kind.HOLD && tear.event() != SplitTear.Event.PELVIS_STRAIN) play(held, cry(held), 0.8F, 1.2F + 0.3F * hold.random());
+                if (tear.kind() == SplitTear.Kind.GIVE) bleed(scene, gore, 6, 2);
+            }
+            if (tear.kind() == SplitTear.Kind.RIP && (int) ticks % 2 == 0) bleed(scene, gore, 2, 1);
+        }
+        if (ticks == GrabTuning.SPLIT_APART_TICK) {
+            GrabScene scene = GrabScene.compute(hold, grabber, held, 1.0F);
+            tearSound(held.level(), scene.splitTear() != null ? scene.splitTear() : held.position(), null, kind, hold.random());
+            bleed(scene, gore, 8, 3);
+        }
+        if (ticks == GrabTuning.SPLIT_LAID_TICK - 2) landing(held.level(), GrabScene.compute(hold, grabber, held, 1.0F).heldFrame().feet(), kind);
+    }
+
+    /**
+     * The sounds of {@code event} (null: the halves coming apart), layered, at {@code at}. Without gore a
+     * body that bleeds only thuds like wool; bone (a skeleton) and wood crack all the same.
+     */
+    private static void tearSound(Level level, Vec3 at, @Nullable SplitTear.Event event, BodyKind kind, float random) {
+        boolean gore = ClientConfig.gore() && kind.bleeds();
+        float jitter = (random - 0.5F) * 0.12F;
+        if (!gore && kind.bleeds()) {
+            playAt(level, at, event == null ? SoundEvents.WOOL_BREAK : SoundEvents.WOOL_HIT, 0.85F, 0.75F + jitter);
+            return;
+        }
+        if (event == null) {
+            playAt(level, at, SoundEvents.TURTLE_EGG_BREAK, 1.0F, 0.45F + jitter);
+            playAt(level, at, SoundEvents.BONE_BLOCK_BREAK, 1.0F, 0.48F + jitter);
+            if (gore) {
+                playAt(level, at, SoundEvents.MUD_BREAK, 0.95F, 0.50F + jitter);
+                playAt(level, at, SoundEvents.SLIME_SQUISH, 0.95F, 0.45F + jitter);
+            }
+            return;
+        }
+        switch (event) {
+            case SKULL_STRAIN -> {
+                playAt(level, at, SoundEvents.TURTLE_EGG_CRACK, 0.7F, 0.65F);
+                playAt(level, at, SoundEvents.HONEY_BLOCK_SLIDE, 0.6F, 0.55F);
+            }
+            case CROWN_CRACK -> {
+                playAt(level, at, SoundEvents.TURTLE_EGG_CRACK, 0.95F, 0.72F + jitter);
+                playAt(level, at, SoundEvents.BONE_BLOCK_BREAK, 0.85F, 0.70F + jitter);
+                if (gore) playAt(level, at, SoundEvents.HONEY_BLOCK_BREAK, 0.70F, 0.60F + jitter);
+            }
+            case SKULL_SHATTER -> {
+                playAt(level, at, SoundEvents.TURTLE_EGG_BREAK, 1.0F, 0.55F + jitter);
+                playAt(level, at, SoundEvents.BONE_BLOCK_BREAK, 0.95F, 0.62F + jitter);
+                if (gore) playAt(level, at, SoundEvents.SLIME_SQUISH, 0.75F, 0.65F + jitter);
+            }
+            case JAW_SNAP -> {
+                playAt(level, at, SoundEvents.BONE_BLOCK_BREAK, 0.90F, 0.98F + jitter);
+                playAt(level, at, SoundEvents.TURTLE_EGG_CRACK, 0.85F, 1.05F + jitter);
+                if (gore) playAt(level, at, SoundEvents.HONEY_BLOCK_SLIDE, 0.75F, 0.70F + jitter);
+            }
+            case STERNUM_STRAIN -> {
+                playAt(level, at, SoundEvents.BONE_BLOCK_STEP, 0.85F, 0.55F + jitter);
+                if (gore) {
+                    playAt(level, at, SoundEvents.HONEY_BLOCK_SLIDE, 0.90F, 0.52F + jitter);
+                    playAt(level, at, SoundEvents.MUD_BREAK, 0.65F, 0.65F + jitter);
+                }
+            }
+            case UPPER_RIBS_SNAP -> {
+                playAt(level, at, SoundEvents.TURTLE_EGG_BREAK, 0.95F, 0.68F + jitter);
+                playAt(level, at, SoundEvents.BONE_BLOCK_BREAK, 0.95F, 0.86F + jitter);
+                if (gore) playAt(level, at, SoundEvents.SLIME_SQUISH_SMALL, 0.80F, 0.60F + jitter);
+            }
+            case LOWER_RIBS_CRACK -> {
+                playAt(level, at, SoundEvents.BONE_BLOCK_BREAK, 0.90F, 1.08F + jitter);
+                playAt(level, at, SoundEvents.TURTLE_EGG_CRACK, 0.85F, 0.88F + jitter);
+                if (gore) playAt(level, at, SoundEvents.MUD_BREAK, 0.75F, 0.70F + jitter);
+            }
+            case BELLY_RIP -> {
+                if (gore) {
+                    playAt(level, at, SoundEvents.HONEY_BLOCK_BREAK, 0.95F, 0.68F + jitter);
+                    playAt(level, at, SoundEvents.SLIME_SQUISH, 0.90F, 0.55F + jitter);
+                    playAt(level, at, SoundEvents.MUD_BREAK, 0.80F, 0.55F + jitter);
+                } else {
+                    playAt(level, at, SoundEvents.BONE_BLOCK_STEP, 0.75F, 0.95F + jitter);
+                }
+            }
+            case PELVIS_STRAIN -> {
+                playAt(level, at, SoundEvents.BONE_BLOCK_STEP, 0.90F, 0.50F + jitter);
+                playAt(level, at, SoundEvents.TURTLE_EGG_CRACK, 0.80F, 0.62F + jitter);
+                if (gore) playAt(level, at, SoundEvents.HONEY_BLOCK_SLIDE, 0.90F, 0.48F + jitter);
+            }
+            case PELVIS_CRACK -> {
+                playAt(level, at, SoundEvents.TURTLE_EGG_BREAK, 1.0F, 0.50F + jitter);
+                playAt(level, at, SoundEvents.BONE_BLOCK_BREAK, 1.0F, 0.56F + jitter);
+                if (gore) playAt(level, at, SoundEvents.SLIME_SQUISH, 0.85F, 0.50F + jitter);
+            }
+            // The body holding on between two gives: nothing new to hear.
+            case SKULL_HOLD, RIBS_HOLD -> {}
+        }
+    }
+
+    /** The halves hitting the ground at {@code feet}. */
+    private static void landing(Level level, Vec3 feet, BodyKind kind) {
+        Vec3 at = feet.add(0.0, 0.2, 0.0);
+        if (ClientConfig.gore() && kind.bleeds()) {
+            playAt(level, at, SoundEvents.MUD_FALL, 0.95F, 0.55F);
+            playAt(level, at, SoundEvents.SLIME_SQUISH_SMALL, 0.65F, 0.50F);
+        } else if (!kind.bleeds()) {
+            playAt(level, at, SoundEvents.BONE_BLOCK_STEP, 0.90F, 0.60F);
+        } else {
+            playAt(level, at, SoundEvents.WOOL_HIT, 0.85F, 0.55F);
+        }
+    }
+
+    /** Blood out of the tear of {@code scene}, outwards and up: {@code drops} drops and {@code bits} bits of flesh. */
+    private static void bleed(GrabScene scene, boolean gore, int drops, int bits) {
+        Vec3 at = scene.splitTear();
+        SplitPose split = scene.split();
+        if (!gore || at == null || split == null) return;
+        Vec3 out = at.subtract(scene.heldFrame().toWorld(new Vector3f(0.0F, split.hinge(), 0.0F))).normalize();
+        Blood.burst(at, out.add(0.0, 0.6, 0.0), Vec3.ZERO, drops, bits);
     }
 
     /** The pull begins: the held player cries out, the limb creaks. */
@@ -328,6 +500,12 @@ public final class GrabClient {
         return hold != null && hold.tearing == Limb.HEAD;
     }
 
+    /** Whether {@code player} is held by someone splitting them in half. */
+    public static boolean isBeingSplit(Entity player) {
+        Hold hold = heldBy(player);
+        return hold != null && hold.splitting;
+    }
+
     /** The scene {@code player} takes part in this frame as grabber (also while letting go), or null. */
     @Nullable
     public static GrabScene asGrabber(Player player, float partialTick) {
@@ -354,7 +532,7 @@ public final class GrabClient {
      * it began, since its tear began and since the tear snapped (NaN when it did not), and the limb being
      * torn; null when {@code grabber} holds nobody.
      */
-    public record Timing(float sinceGrab, float sinceTear, float sinceSnap, @Nullable Limb tearing, float snapAfter) {}
+    public record Timing(float sinceGrab, float sinceTear, float sinceSnap, @Nullable Limb tearing, float snapAfter, float sinceSplit) {}
 
     @Nullable
     public static Timing timing(Entity grabber) {
@@ -362,7 +540,7 @@ public final class GrabClient {
         if (hold == null) return null;
         float now = ticks;
         return new Timing(now - hold.start, hold.tearing == null ? Float.NaN : now - hold.tearStart, now - hold.snapAt, hold.tearing,
-                hold.snapAt - hold.tearStart);
+                hold.snapAt - hold.tearStart, hold.splitting ? now - hold.splitStart : Float.NaN);
     }
 
     /** The local player's view roll from a grab they are in (degrees). */
@@ -415,6 +593,10 @@ public final class GrabClient {
 
     private static void play(Entity at, SoundEvent sound, float volume, float pitch) {
         at.level().playLocalSound(at.getX(), at.getY() + 1.0, at.getZ(), sound, SoundSource.PLAYERS, volume, pitch, false);
+    }
+
+    private static void playAt(Level level, Vec3 at, SoundEvent sound, float volume, float pitch) {
+        level.playLocalSound(at.x, at.y, at.z, sound, SoundSource.PLAYERS, volume, pitch, false);
     }
 
     /** Leaving the world. */

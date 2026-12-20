@@ -103,6 +103,42 @@ final class GrabAnimationTuning {
     static final float ARM_LIMP_SPREAD = 14.0F;
     static final float LIMP_TWITCH = 0.35F;
 
+    // --- Splitting the body in half (the timing is the server's) ---
+
+    /** Where the hands' ends take the skull, on each side of it: its half width (4) plus the hand's half thickness (2), and its middle's height. */
+    static final float SPLIT_GRIP_SIDE = 6.0F;
+    static final float SPLIT_GRIP_Y = -4.5F;
+    /** The hands squeeze the skull this much before pulling, and ease off over the first ticks of the tear. */
+    static final float SPLIT_SQUEEZE = 0.7F;
+    static final float SPLIT_SQUEEZE_TICKS = 6.0F;
+    /**
+     * How far the top of each half turns away from the other (radians), reached early in the tear: as it
+     * runs on down, the same turn spreads over a longer half, whose arc flattens.
+     */
+    static final float SPLIT_TIP = 1.0F;
+    static final float SPLIT_TIP_SHARE = 0.6F;
+    /** Held, the halves bend this much further at the height of the strain, and shake (radians). */
+    static final float SPLIT_STRAIN_TIP = 0.28F;
+    static final float SPLIT_TREMBLE = 0.035F;
+    /** Given way, they spring back: a damped swing (radians, ticks). */
+    static final float SPLIT_RECOIL = -0.16F;
+    static final float SPLIT_RECOIL_DAMPING = 2.5F;
+    static final float SPLIT_RECOIL_PERIOD = 4.0F;
+    /** The view kicks each time the body gives way (degrees of roll). */
+    static final float SPLIT_CAMERA_GIVE = 1.1F;
+    /** Never bent tighter than this radius at the hinge (pixels): the halves' outer sides would fold into themselves. */
+    static final float SPLIT_MIN_RADIUS = 5.0F;
+    /** Apart, each half falls this far to its side (radians: propped on its arm), straightening to this bend. */
+    static final float SPLIT_FALL_ANGLE = 1.22F;
+    static final float SPLIT_REST_TIP = 0.25F;
+    /** The hands let go of the halves over this long once apart. */
+    static final float SPLIT_LET_GO_TICKS = 5.0F;
+    /** The body goes limp as the tear comes down past the neck (where the hinge is, pixels, and over how far). */
+    static final float SPLIT_LIMP_FROM = -2.0F;
+    static final float SPLIT_LIMP_OVER = 8.0F;
+    /** Blood comes out of the front of the body at the tear, this far in front of the cut's middle (pixels). */
+    static final float SPLIT_TEAR_FRONT = 2.2F;
+
     // --- Camera ---
 
     /** The view shakes this much (degrees of roll) while pulling, kicks at the snap and settles. */

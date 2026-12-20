@@ -5,11 +5,14 @@ import com.mojang.math.Axis;
 import fr.limbbylimb.client.grab.GrabClient;
 import fr.limbbylimb.client.grab.GrabScene;
 import fr.limbbylimb.client.grab.HeldFrame;
+import fr.limbbylimb.client.grab.SplitPose;
+import fr.limbbylimb.client.mob.ModelChanges;
 import fr.limbbylimb.client.render.Poses;
 import fr.limbbylimb.client.render.mc1.EntityFrame;
 import fr.limbbylimb.limb.Limb;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -19,6 +22,8 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Function;
 
 /**
@@ -34,6 +39,10 @@ public final class GrabPose {
     private GrabScene asGrabber;
     @Nullable
     private GrabScene asHeld;
+    /** The parts a split moved, as vanilla had them: put back once the entity is drawn ({@link #restore}). */
+    private final List<Moved> moved = new ArrayList<>();
+
+    private record Moved(ModelPart part, float x, float y, float z, float zRot) {}
 
     public static GrabPose of(EntityFrame frame) {
         return frame.grab();
@@ -138,6 +147,62 @@ public final class GrabPose {
             head.setRotation(angles.x, angles.y, angles.z);
             head.setPos(head.x + pulled.x() * w, head.y + pulled.y() * w, head.z + pulled.z() * w);
         }
+        // Split in half: each limb goes with its half, turned as the half is where it hangs from. From where
+        // the limb hangs at rest: vanilla does not set a leg's place again for each frame (26.x resets the pose).
+        SplitPose split = held.holdsBody() ? held.split() : null;
+        if (split == null) return;
+        Vector3f at = new Vector3f();
+        GrabPose pose = of(frame);
+        for (Limb limb : Limb.LIMBS) {
+            ModelPart part = parts.apply(limb);
+            if (pose.moved.stream().noneMatch(m -> m.part() == part)) pose.moved.add(new Moved(part, part.x, part.y, part.z, part.zRot));
+            PartPose rest = part.getInitialPose();
+            float side = limb.isRight() ? -1.0F : 1.0F;
+            split.place(side, rest.x, rest.y, rest.z, at);
+            part.zRot += split.turn(side, rest.y);
+            part.setPos(at.x, at.y, at.z);
+        }
+    }
+
+    /**
+     * The entity of {@code frame} is drawn: the limbs its split moved go back where vanilla had them. The
+     * models are shared, and vanilla does not set a leg's place again for each frame: the next body drawn
+     * with them would have its legs apart.
+     */
+    public static void restore(EntityFrame frame) {
+        GrabPose pose = of(frame);
+        for (Moved m : pose.moved) {
+            m.part().setPos(m.x(), m.y(), m.z());
+            m.part().zRot = m.zRot();
+        }
+        pose.moved.clear();
+    }
+
+    /** How the held body is bent apart this frame, being split in half; null when it is not. */
+    @Nullable
+    public static SplitPose split(EntityFrame frame) {
+        GrabScene held = of(frame).asHeld;
+        return held == null || !held.holdsBody() ? null : held.split();
+    }
+
+    /** Where the held body's model is placed this frame (only while it is held). */
+    @Nullable
+    public static HeldFrame heldFrame(EntityFrame frame) {
+        GrabScene held = of(frame).asHeld;
+        return held == null || !held.holdsBody() ? null : held.heldFrame();
+    }
+
+    /**
+     * A model about to be drawn for a body being split in half: its head and torso parts (and what hangs
+     * from them) are left out, the mod draws them cut apart ({@code client.gore.SplitRenderer}). Returns what
+     * to {@link ModelChanges#undo} once it is drawn, or null if it is not being split.
+     */
+    @Nullable
+    public static ModelChanges hideSplit(EntityFrame frame, ModelPart... parts) {
+        if (split(frame) == null) return null;
+        ModelChanges changes = new ModelChanges();
+        for (ModelPart part : parts) if (part != null) changes.hide(part);
+        return changes;
     }
 
     /** How far the held player's head is pulled up off the neck, still on, as drawn (model pixels); null when it is not pulled up. */

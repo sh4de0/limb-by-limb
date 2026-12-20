@@ -127,4 +127,11 @@ public final class GoreTuning {
     public static final int MAX_SPLATTERS = 500;
     /** Splatters are only made, and drawn, this close to the camera (blocks). */
     public static final double DRAW_DISTANCE = 64.0;
+
+    // --- A body split in half, on the ground ---
+
+    /** How long its halves lie there (ticks), sinking into the ground at the end, how long and how deep (blocks). */
+    public static final int SPLIT_REMAINS_TICKS = 1200;
+    public static final float SPLIT_SINK_TICKS = 40.0F;
+    public static final float SPLIT_SINK_DEPTH = 0.45F;
 }

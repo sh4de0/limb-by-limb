@@ -10,6 +10,7 @@ import fr.limbbylimb.client.gore.BloodRenderer;
 import fr.limbbylimb.client.gore.BodyLooks;
 import fr.limbbylimb.client.gore.Decapitations;
 import fr.limbbylimb.client.gore.HeadRenderer;
+import fr.limbbylimb.client.gore.SplitRemains;
 import fr.limbbylimb.client.gore.TearEffects;
 import fr.limbbylimb.client.grab.GrabClient;
 import fr.limbbylimb.client.dev.DevAutoTest;
@@ -58,6 +59,7 @@ public final class ClientEvents {
         VictimCamera.tick(Minecraft.getInstance());
         Decapitations.tick(Minecraft.getInstance());
         Blood.tick(Minecraft.getInstance());
+        SplitRemains.tick(Minecraft.getInstance());
         DevAutoTest.tick();
     }
 
@@ -71,6 +73,7 @@ public final class ClientEvents {
         Vec3 camera = Minecraft.getInstance().gameRenderer.mainCamera().position();
         float partialTick = ClientTime.partialTick();
         HeadRenderer.draw(target, poseStack, camera, partialTick);
+        SplitRemains.draw(target, poseStack, camera, partialTick);
         BloodRenderer.draw(target, poseStack, camera, partialTick);
     }
     *///?} else {
@@ -82,6 +85,7 @@ public final class ClientEvents {
     public static void onAfterEntities(Camera camera, float partialTick, @Nullable PoseStack levelPose) {
         PoseStack view = WorldView.newPoseStack(levelPose);
         HeadRenderer.draw(WORLD, view, camera.getPosition(), partialTick);
+        SplitRemains.draw(WORLD, view, camera.getPosition(), partialTick);
         BloodRenderer.draw(WORLD, view, camera.getPosition(), partialTick);
         WORLD.flush();
     }
@@ -93,6 +97,7 @@ public final class ClientEvents {
         LimbPresence.clear();
         Blood.clear();
         Decapitations.clear();
+        SplitRemains.clear();
         TearEffects.clear();
         GrabClient.clear();
         VictimCamera.clear();

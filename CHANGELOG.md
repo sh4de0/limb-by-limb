@@ -5,6 +5,13 @@ Every release of Limb by Limb, newest first. Changes waiting for the next releas
 
 ## Unreleased
 
+### Added
+- **Split in half**: a button in the bottom left corner of the limb wheel. The grabber sets the body down,
+  takes its skull in both hands and tears it in two down the middle, the spine split along its length;
+  each half bends away like a ruler pushed at its tip, then they fall to either side and lie on the
+  ground for a minute, the cut facing up. It kills, the grabber credited. Players and humanoid mobs
+  (grown ones), both hands needed.
+
 ## 0.1.1
 
 ### Changed

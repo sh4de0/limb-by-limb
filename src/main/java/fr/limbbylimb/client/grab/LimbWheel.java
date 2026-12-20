@@ -13,7 +13,8 @@ import org.jetbrains.annotations.Nullable;
  * {@code mc26.LimbWheelScreen}, only draw it and pass the mouse on). Five sectors laid out the way the
  * grabber sees the held player, who faces them: the head on top, their right arm up on the left, their
  * left arm up on the right, the legs below. The cursor's direction from the centre picks a sector; in
- * the middle, none. Sizes in GUI pixels.
+ * the middle, none. Outside the wheel, in the bottom left corner, a button splits the held body in half
+ * instead. Sizes in GUI pixels.
  */
 public final class LimbWheel {
 
@@ -38,6 +39,11 @@ public final class LimbWheel {
     public static final int COLOR_MISSING = 0x60181818;
     public static final int TEXT = 0xFFFFFFFF;
     public static final int TEXT_MISSING = 0xFF808080;
+
+    /** The split button, in the bottom left corner, outside the wheel. */
+    private static final int SPLIT_WIDTH = 110;
+    private static final int SPLIT_HEIGHT = 20;
+    private static final int SPLIT_MARGIN = 12;
 
     /** A quick click of the use button (let go within this) leaves the wheel open, to choose with a click. */
     private static final long QUICK_CLICK_MILLIS = 300;
@@ -101,10 +107,25 @@ public final class LimbWheel {
         if (limb != null && isAvailable(limb)) GrabClient.tear(limb);
     }
 
-    /** Whether the wheel must close by itself: no longer holding that player, or a tear began. */
+    /** Whether the wheel must close by itself: no longer holding that player, or a tear or a split began. */
     public boolean isStale(Player local) {
         GrabClient.Hold hold = GrabClient.holding(local);
-        return hold == null || hold.heldId != held.getId() || hold.tearing != null || !held.isAlive();
+        return hold == null || hold.heldId != held.getId() || hold.tearing != null || hold.splitting || !held.isAlive();
+    }
+
+    /** Whether the split button can be pressed now ({@link GrabClient#canSplit}). */
+    public boolean canSplit(Player local) {
+        return GrabClient.canSplit(local, held);
+    }
+
+    /** The split button is pressed: split the held body in half. */
+    public void split(Player local) {
+        if (canSplit(local)) GrabClient.split();
+    }
+
+    /** Where the split button sits on a screen {@code width} by {@code height}: x, y, width, height (bottom left). */
+    public static int[] splitButton(int width, int height) {
+        return new int[] {SPLIT_MARGIN, height - SPLIT_MARGIN - SPLIT_HEIGHT, SPLIT_WIDTH, SPLIT_HEIGHT};
     }
 
     public static String labelKey(Limb limb) {
