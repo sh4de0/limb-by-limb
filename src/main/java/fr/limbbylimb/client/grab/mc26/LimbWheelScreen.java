@@ -4,8 +4,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import fr.limbbylimb.client.grab.LimbWheel;
 import fr.limbbylimb.limb.Limb;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -18,14 +16,12 @@ import org.jetbrains.annotations.Nullable;
  * The limb wheel on screen (26.x; twin of {@code mc1.LimbWheelScreen}): opened while holding the use
  * button with someone held, it frees the cursor over the game, which keeps running behind it. Letting
  * the button go over a sector, or clicking one, tears that limb off; in the middle, or with Escape,
- * nothing (a quick click leaves it open, to choose with a click). The button in the bottom left corner
- * splits the held body in half instead. Layout and choice: {@link LimbWheel}.
+ * nothing (a quick click leaves it open, to choose with a click). The button by the ring's bottom left
+ * splits the held body in half instead (clicked, or the use button let go over it). Layout and choice: {@link LimbWheel}.
  */
 public final class LimbWheelScreen extends Screen {
 
     private final LimbWheel wheel;
-    @Nullable
-    private Button splitButton;
 
     public LimbWheelScreen(LivingEntity held) {
         super(Component.translatable("gui.limbbylimb.wheel.title"));
@@ -43,27 +39,8 @@ public final class LimbWheelScreen extends Screen {
     }
 
     @Override
-    protected void init() {
-        int[] place = LimbWheel.splitButton(width, height);
-        splitButton = addRenderableWidget(Button.builder(Component.translatable("gui.limbbylimb.wheel.split"), button -> split())
-                .bounds(place[0], place[1], place[2], place[3]).build());
-        updateSplitButton();
-    }
-
-    @Override
     public void tick() {
-        if (minecraft.player == null || wheel.isStale(minecraft.player)) {
-            onClose();
-            return;
-        }
-        updateSplitButton();
-    }
-
-    private void updateSplitButton() {
-        if (splitButton == null || minecraft.player == null) return;
-        boolean can = wheel.canSplit(minecraft.player);
-        splitButton.active = can;
-        splitButton.setTooltip(Tooltip.create(Component.translatable(can ? "gui.limbbylimb.wheel.split.tooltip" : "gui.limbbylimb.wheel.split.unavailable")));
+        if (minecraft.player == null || wheel.isStale(minecraft.player)) onClose();
     }
 
     /** Splits the held body in half and closes (the button, or the automatic test). */
@@ -97,16 +74,28 @@ public final class LimbWheelScreen extends Screen {
             graphics.centeredText(font, Component.translatable(LimbWheel.labelKey(limb)), x, y,
                     wheel.isAvailable(limb) ? LimbWheel.TEXT : LimbWheel.TEXT_MISSING);
         }
-        Component middle = hovered == null ? Component.translatable("gui.limbbylimb.wheel.cancel") : Component.translatable("gui.limbbylimb.wheel.tear");
+        boolean overSplit = LimbWheel.overSplit(mouseX - cx, mouseY - cy);
+        boolean canSplit = minecraft.player != null && wheel.canSplit(minecraft.player);
+        int[] b = LimbWheel.splitButton();
+        graphics.fill(cx + b[0], cy + b[1], cx + b[0] + b[2], cy + b[1] + b[3], minecraft.player == null ? LimbWheel.COLOR_MISSING
+                : wheel.splitColor(minecraft.player, overSplit));
+        graphics.centeredText(font, Component.translatable("gui.limbbylimb.wheel.split"), cx + b[0] + b[2] / 2, cy + b[1] + (b[3] - font.lineHeight) / 2 + 1,
+                canSplit ? LimbWheel.TEXT : LimbWheel.TEXT_MISSING);
+        Component middle = overSplit && canSplit ? Component.translatable("gui.limbbylimb.wheel.split.go")
+                : hovered == null ? Component.translatable("gui.limbbylimb.wheel.cancel") : Component.translatable("gui.limbbylimb.wheel.tear");
         graphics.centeredText(font, middle, cx, cy - font.lineHeight / 2, LimbWheel.TEXT);
         graphics.centeredText(font, title, cx, cy - r - 8 - font.lineHeight, LimbWheel.TEXT);
-        graphics.centeredText(font, Component.translatable("gui.limbbylimb.wheel.hint"), cx, cy + r + 8, LimbWheel.TEXT_MISSING);
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        graphics.centeredText(font, Component.translatable(!overSplit ? "gui.limbbylimb.wheel.hint"
+                : canSplit ? "gui.limbbylimb.wheel.split.tooltip" : "gui.limbbylimb.wheel.split.unavailable"), cx, cy + r + 8, LimbWheel.TEXT_MISSING);
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
         if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
+            if (overSplit(event.x(), event.y())) {
+                split();
+                return true;
+            }
             Limb limb = hoveredAt(event.x(), event.y());
             if (wheel.closesOnRelease(limb)) confirm(limb);
             return true;
@@ -117,7 +106,10 @@ public final class LimbWheelScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
-            if (super.mouseClicked(event, doubleClick)) return true;
+            if (overSplit(event.x(), event.y())) {
+                split();
+                return true;
+            }
             Limb limb = hoveredAt(event.x(), event.y());
             if (limb != null) confirm(limb);
             return true;
@@ -131,8 +123,13 @@ public final class LimbWheelScreen extends Screen {
         onClose();
     }
 
+    /** The sector under the cursor; none over the split button, which is outside the ring. */
     @Nullable
     private Limb hoveredAt(double mouseX, double mouseY) {
-        return wheel.hovered(mouseX - width / 2.0, mouseY - height / 2.0);
+        return overSplit(mouseX, mouseY) ? null : wheel.hovered(mouseX - width / 2.0, mouseY - height / 2.0);
+    }
+
+    private boolean overSplit(double mouseX, double mouseY) {
+        return LimbWheel.overSplit(mouseX - width / 2.0, mouseY - height / 2.0);
     }
 }

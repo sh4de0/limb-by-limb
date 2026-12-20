@@ -33,6 +33,7 @@
   "gui.limbbylimb.wheel.tear": "Tear!",
   "gui.limbbylimb.wheel.hint": "Let go of the button over a limb, or click it",
   "gui.limbbylimb.wheel.split": "Split in half",
+  "gui.limbbylimb.wheel.split.go": "Split!",
   "gui.limbbylimb.wheel.split.tooltip": "Set them down, take their skull in both hands and tear them in two, down the spine.",
   "gui.limbbylimb.wheel.split.unavailable": "Needs both your hands and their head.",
   "death.attack.limbbylimb.decapitated": "%1$s lost their head",

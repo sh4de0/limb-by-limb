@@ -13,8 +13,8 @@ import org.jetbrains.annotations.Nullable;
  * {@code mc26.LimbWheelScreen}, only draw it and pass the mouse on). Five sectors laid out the way the
  * grabber sees the held player, who faces them: the head on top, their right arm up on the left, their
  * left arm up on the right, the legs below. The cursor's direction from the centre picks a sector; in
- * the middle, none. Outside the wheel, in the bottom left corner, a button splits the held body in half
- * instead. Sizes in GUI pixels.
+ * the middle, none. By the ring's bottom left, a button drawn like the sectors splits the held body in
+ * half instead. Sizes in GUI pixels.
  */
 public final class LimbWheel {
 
@@ -40,10 +40,11 @@ public final class LimbWheel {
     public static final int TEXT = 0xFFFFFFFF;
     public static final int TEXT_MISSING = 0xFF808080;
 
-    /** The split button, in the bottom left corner, outside the wheel. */
-    private static final int SPLIT_WIDTH = 110;
-    private static final int SPLIT_HEIGHT = 20;
-    private static final int SPLIT_MARGIN = 12;
+    /** The split button, by the ring's bottom left: its right edge and top from the centre, its size. */
+    private static final int SPLIT_RIGHT = -56;
+    private static final int SPLIT_TOP = 58;
+    private static final int SPLIT_WIDTH = 96;
+    private static final int SPLIT_HEIGHT = 18;
 
     /** A quick click of the use button (let go within this) leaves the wheel open, to choose with a click. */
     private static final long QUICK_CLICK_MILLIS = 300;
@@ -123,9 +124,20 @@ public final class LimbWheel {
         if (canSplit(local)) GrabClient.split();
     }
 
-    /** Where the split button sits on a screen {@code width} by {@code height}: x, y, width, height (bottom left). */
-    public static int[] splitButton(int width, int height) {
-        return new int[] {SPLIT_MARGIN, height - SPLIT_MARGIN - SPLIT_HEIGHT, SPLIT_WIDTH, SPLIT_HEIGHT};
+    /** Where the split button sits, from the wheel's centre (x, y, width, height): by the ring's bottom left, clear of it. */
+    public static int[] splitButton() {
+        return new int[] {SPLIT_RIGHT - SPLIT_WIDTH, SPLIT_TOP, SPLIT_WIDTH, SPLIT_HEIGHT};
+    }
+
+    /** Whether a cursor {@code dx}, {@code dy} from the centre (y down) is over the split button. */
+    public static boolean overSplit(double dx, double dy) {
+        int[] b = splitButton();
+        return dx >= b[0] && dx < b[0] + b[2] && dy >= b[1] && dy < b[1] + b[3];
+    }
+
+    /** The split button's colour, as the sectors': hovered, idle, or out of reach. */
+    public int splitColor(Player local, boolean hovered) {
+        return !canSplit(local) ? COLOR_MISSING : hovered ? COLOR_HOVERED : COLOR_IDLE;
     }
 
     public static String labelKey(Limb limb) {
