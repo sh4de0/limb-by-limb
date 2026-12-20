@@ -140,7 +140,7 @@ final class SplitSteps {
             steps.add(new Step(shot + "-shot", 0, () -> DevAutoTest.shot(mc, shot)));
         }
         steps.add(new Step(name + "-laid-check", 0, () -> {
-            if (SplitRemains.count() != remainsBefore + 1) DevAutoTest.fail("the " + kind + "'s halves not kept on the ground");
+            if (SplitRemains.count() != remainsBefore + 2) DevAutoTest.fail("the " + kind + "'s two halves not kept on the ground");
             if (body != null && !SplitRemains.hides(body)) DevAutoTest.fail("the " + kind + " still drawn whole, lying in halves");
             DevAutoTest.waitUntil("the split " + kind + " dead", 60, () -> body == null || body.isDeadOrDying() || body.isRemoved());
         }));
@@ -158,8 +158,35 @@ final class SplitSteps {
         steps.add(new Step(name + "-above", 3, () -> DevCamera.lookAt(new Vec3(X + 0.2, Y + 3.4, Z + 3.0), new Vec3(X, Y + 0.1, Z + 1.3))));
         steps.add(new Step(name + "-above-shot", 0, () -> DevAutoTest.shot(mc, name + "-laid-above")));
         if (everyMoment) {
+            // Close up on each half, low: the cut, the skin, the ground under them.
+            for (int sideIndex = 0; sideIndex < 2; sideIndex++) {
+                double side = sideIndex == 0 ? 1.0 : -1.0;
+                String shot = name + "-laid-close-" + (sideIndex == 0 ? "east" : "west");
+                steps.add(new Step(shot, 3, () -> DevCamera.lookAt(new Vec3(X + 0.35 * side, Y + 0.75, Z + 0.55),
+                        new Vec3(X + 1.25 * side, Y + 0.1, Z + 1.5))));
+                steps.add(new Step(shot + "-shot", 0, () -> DevAutoTest.shot(mc, shot)));
+            }
+            // The ground under them dug away: they fall onto what is below (two blocks down).
+            steps.add(new Step(name + "-dig", 0, () -> {
+                DevGame.command(mc, format("fill %d %d %d %d %d %d minecraft:air", (int) X - 4, (int) Y - 2, (int) Z - 1, (int) X + 4, (int) Y - 1, (int) Z + 4));
+                DevAutoTest.waitUntil("the halves fallen two blocks", 60, () -> SplitRemains.lowestDrop() < -1.9);
+            }));
+            steps.add(new Step(name + "-dug", 10, () -> {
+                double drop = SplitRemains.lowestDrop();
+                if (drop < -2.1) DevAutoTest.fail("a half fell through the ground below, " + drop + " blocks");
+                // The blood on the ground dug away fell too, onto what is below.
+                int floating = Blood.floatingSplatters(mc.level);
+                if (floating > 0) DevAutoTest.fail(floating + " blood splatters left in the air");
+                DevCamera.lookAt(new Vec3(X - 2.6, Y + 0.4, Z + 3.4), new Vec3(X, Y - 1.8, Z + 1.3));
+            }));
+            steps.add(new Step(name + "-dug-shot", 0, () -> DevAutoTest.shot(mc, name + "-laid-fallen")));
             steps.add(new Step(name + "-back", 3, () -> DevCamera.lookAt(new Vec3(X - 2.6, Y + 1.2, Z + 3.4), new Vec3(X, Y + 0.3, Z + 1.3))));
             steps.add(new Step(name + "-back-shot", 0, () -> DevAutoTest.shot(mc, name + "-laid-back")));
+            steps.add(new Step(name + "-refill", 5, () -> {
+                DevGame.command(mc, "kill @e[type=minecraft:item]");
+                DevGame.command(mc, format("fill %d %d %d %d %d %d minecraft:dirt", (int) X - 4, (int) Y - 2, (int) Z - 1, (int) X + 4, (int) Y - 2, (int) Z + 4));
+                DevGame.command(mc, format("fill %d %d %d %d %d %d minecraft:grass_block", (int) X - 4, (int) Y - 1, (int) Z - 1, (int) X + 4, (int) Y - 1, (int) Z + 4));
+            }));
         }
     }
 

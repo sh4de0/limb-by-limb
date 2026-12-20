@@ -9,6 +9,7 @@ import fr.limbbylimb.limb.LimbBodies;
 import fr.limbbylimb.limb.SeveredLimb;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -57,6 +58,8 @@ public final class Blood {
         int age;
         /** When it came to rest (a bit), in {@link #now} ticks; -1 while it moves. */
         long restingSince = -1;
+        /** A splatter fallen off a block that went: the size it splats at again (0: as a drop's splatter). */
+        float splatSize;
 
         Drop(Vec3 at, Vec3 velocity, float size, boolean bit) {
             x = xo = at.x;
@@ -82,9 +85,9 @@ public final class Blood {
 
     /**
      * Blood on a block face: {@code center} on the face's plane, {@code face} looking out of it, its size
-     * (blocks), turn (radians) and which picture of the splatter texture.
+     * (blocks), turn (radians) and which picture of the splatter texture, and the block it is on.
      */
-    public record Splatter(Vec3 center, Direction face, float size, float angle, int variant, long born) {
+    public record Splatter(Vec3 center, Direction face, float size, float angle, int variant, long born, BlockPos on) {
 
         public float alpha(float partialTick) {
             return fade(born, partialTick);
@@ -196,11 +199,48 @@ public final class Blood {
         now++;
         tickBleeds(level);
         tickSevered(level);
+        if (now % GoreTuning.SUPPORT_CHECK_TICKS == 0) fallOffGone(level);
         tickDrops(mc, level);
         long oldest = now - (GoreTuning.SPLAT_SECONDS + GoreTuning.SPLAT_FADE_SECONDS) * (long) TICKS_PER_SECOND;
         while (!SPLATTERS.isEmpty() && (SPLATTERS.peekFirst().born() < oldest || SPLATTERS.size() > GoreTuning.MAX_SPLATTERS)) {
             SPLATTERS.removeFirst();
         }
+    }
+
+    /**
+     * Blood and bits on blocks that are not there any more (broken, or turned to air) do not stay in the
+     * air: a splatter drips off, a drop that falls to the next thing below and splats there again, as big;
+     * a bit lying there falls on.
+     */
+    private static void fallOffGone(ClientLevel level) {
+        List<Drop> fallen = new ArrayList<>();
+        for (Iterator<Splatter> it = SPLATTERS.iterator(); it.hasNext(); ) {
+            Splatter splatter = it.next();
+            if (holds(level, splatter.on())) continue;
+            it.remove();
+            Vec3 out = new Vec3(splatter.face().getStepX(), splatter.face().getStepY(), splatter.face().getStepZ()).scale(GoreTuning.FALLEN_OFF);
+            Drop drop = new Drop(splatter.center().add(out), new Vec3(0.0, -0.02, 0.0), GoreTuning.DROP_MIN, false);
+            drop.splatSize = splatter.size();
+            fallen.add(drop);
+        }
+        for (Drop drop : fallen) add(drop);
+        for (Drop drop : DROPS) {
+            if (drop.restingSince < 0 || holds(level, BlockPos.containing(drop.x, drop.y - drop.size / 2.0 - GoreTuning.FALLEN_OFF, drop.z))) continue;
+            drop.restingSince = -1;
+            drop.age = 0;
+        }
+    }
+
+    /** For the automatic test: how many splatters are on blocks that are not there. */
+    public static int floatingSplatters(ClientLevel level) {
+        int floating = 0;
+        for (Splatter splatter : SPLATTERS) if (!holds(level, splatter.on())) floating++;
+        return floating;
+    }
+
+    /** Whether there is something at {@code pos} to hold blood up. */
+    private static boolean holds(ClientLevel level, BlockPos pos) {
+        return !level.getBlockState(pos).getCollisionShape(level, pos).isEmpty();
     }
 
     /** Spurts on each heartbeat, weaker each time, then drips, slower and slower. */
@@ -306,7 +346,8 @@ public final class Blood {
             }
             Vec3 at = hit.getLocation();
             if (!drop.bit) {
-                float size = Math.min(GoreTuning.SPLAT_MAX, drop.size * (GoreTuning.SPLAT_SCALE + GoreTuning.SPLAT_SPEED_SCALE * (float) drop.speed()));
+                float size = drop.splatSize > 0.0F ? drop.splatSize
+                        : Math.min(GoreTuning.SPLAT_MAX, drop.size * (GoreTuning.SPLAT_SCALE + GoreTuning.SPLAT_SPEED_SCALE * (float) drop.speed()));
                 splat(hit, size);
                 if (RANDOM.nextFloat() < 0.08F) {
                     level.playLocalSound(at.x, at.y, at.z, SoundEvents.POINTED_DRIPSTONE_DRIP_LAVA, SoundSource.PLAYERS, 0.35F,
@@ -352,7 +393,7 @@ public final class Blood {
         double z = keepInside(at.z, hit.getBlockPos().getZ(), face.getAxis() == Direction.Axis.Z ? 0 : half);
         int variant = face.getAxis() == Direction.Axis.Y ? RANDOM.nextInt(GoreMaterial.SPLATTER_VARIANTS) : 4 + RANDOM.nextInt(3);
         float angle = face.getAxis() == Direction.Axis.Y ? RANDOM.nextFloat() * Mth.TWO_PI : (RANDOM.nextFloat() - 0.5F) * 0.6F;
-        SPLATTERS.addLast(new Splatter(new Vec3(x, y, z), face, size, angle, variant, now));
+        SPLATTERS.addLast(new Splatter(new Vec3(x, y, z), face, size, angle, variant, now, hit.getBlockPos()));
     }
 
     private static double keepInside(double value, int block, double margin) {

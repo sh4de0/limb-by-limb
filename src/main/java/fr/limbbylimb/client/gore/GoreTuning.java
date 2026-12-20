@@ -128,6 +128,13 @@ public final class GoreTuning {
     /** Splatters are only made, and drawn, this close to the camera (blocks). */
     public static final double DRAW_DISTANCE = 64.0;
 
+    /**
+     * How often blood on blocks checks the block is still there (ticks), and how far off its face a
+     * splatter (or a bit) is when it falls off one that went (blocks).
+     */
+    public static final int SUPPORT_CHECK_TICKS = 4;
+    public static final double FALLEN_OFF = 0.02;
+
     // --- A body split in half, on the ground ---
 
     /** How long its halves lie there (ticks), sinking into the ground at the end, how long and how deep (blocks). */

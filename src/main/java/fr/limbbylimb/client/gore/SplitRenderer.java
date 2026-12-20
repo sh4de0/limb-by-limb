@@ -38,13 +38,11 @@ public final class SplitRenderer {
      * laid, keeps the halves of {@code entity} (null: an entity this client does not know).
      */
     public static void draw(Body body, SplitPose split, HeldFrame frame, @Nullable Entity entity, PoseStack poseStack, DrawTarget target) {
-        boolean laid = split.isLaid() && entity != null && !SplitRemains.hides(entity);
-        SplitMesh mesh = SplitMesh.of(body, split, laid);
-        if (laid) {
-            SplitRemains.keep(entity, mesh, body.texture(), frame);
+        if (split.isLaid() && entity != null && !SplitRemains.hides(entity)) {
+            SplitRemains.keep(entity, SplitMesh.half(body, split, 1.0F), SplitMesh.half(body, split, -1.0F), body.texture(), frame);
             return;
         }
-        draw(mesh, body.texture(), body.light(), body.overlay(), poseStack, target);
+        draw(SplitMesh.of(body, split), body.texture(), body.light(), body.overlay(), poseStack, target);
     }
 
     /** Draws {@code mesh} in model space, as {@code poseStack} places it. */

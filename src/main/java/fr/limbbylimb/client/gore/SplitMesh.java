@@ -27,17 +27,16 @@ import fr.limbbylimb.client.render.mc1.ModelGeometry;
  * included, each slice cut on the torn edge there. The cut itself shows inside each half ({@link #cut}),
  * strands of flesh across it until they snap: flesh, the spine split down its length
  * and the skull's bone with gore on, the body's own texels darkened without (and a skeleton's or an armour
- * stand's, which do not bleed). With its limbs ({@code withLimbs}) the whole body, for the halves left on
- * the ground once the body is gone ({@link SplitRemains}). Built anew each frame: a pure function of the
+ * stand's, which do not bleed). One half with its limbs ({@link #half}): what lies on the ground once the
+ * body is gone ({@link SplitRemains}). Built anew each frame: a pure function of the
  * parts and the pose.
  */
 final class SplitMesh {
 
     /** The slices the faces are cut into above the hinge (pixels): enough for the bend to look round. */
     private static final float SLICE = 0.5F;
-    /** The cut's faces sit this far inside each half, its bone and spine a little less (no z-fighting). */
+    /** The cut's faces sit this far inside each half: the two halves' never meet, even where they still almost touch. */
     private static final float CUT_INSET = 0.06F;
-    private static final float DETAIL_INSET = 0.03F;
     /** The skull's bone around the cut head, the spine's column down the cut torso (pixels from the back). */
     private static final float SKULL_BONE = 0.8F;
     private static final float SPINE_BACK = 0.35F;
@@ -52,7 +51,12 @@ final class SplitMesh {
     private static final float STRAND_END_WIDTH = 0.7F;
     private static final float STRAND_DROOP = 0.6F;
 
+    /** Both halves, for {@link #of}. */
+    private static final float BOTH = 0.0F;
+
     final List<TornMesh.Quad> skin = new ArrayList<>();
+    /** The halves this mesh is made of: both, or one ({@link #half}). */
+    private float[] sides;
     final List<TornMesh.Quad> cut = new ArrayList<>();
     /** Whether {@link #cut} is in the gore texture (else in the body's). */
     final boolean gore;
@@ -61,9 +65,44 @@ final class SplitMesh {
         this.gore = gore;
     }
 
-    /** The halves of {@code body} bent as {@code split} says, with its limbs as posed if {@code withLimbs}. */
-    static SplitMesh of(SplitRenderer.Body body, SplitPose split, boolean withLimbs) {
+    /** The lowest any of it goes (the largest y: model pixels, y down). */
+    float lowest() {
+        float lowest = -Float.MAX_VALUE;
+        for (List<TornMesh.Quad> quads : List.of(skin, cut)) {
+            for (TornMesh.Quad quad : quads) for (float[] c : quad.corners()) lowest = Math.max(lowest, c[1]);
+        }
+        return lowest;
+    }
+
+    /** Its extent across the ground (model pixels): min x, max x, min z, max z. */
+    float[] extent() {
+        float[] extent = {Float.MAX_VALUE, -Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE};
+        for (List<TornMesh.Quad> quads : List.of(skin, cut)) {
+            for (TornMesh.Quad quad : quads) {
+                for (float[] c : quad.corners()) {
+                    extent[0] = Math.min(extent[0], c[0]);
+                    extent[1] = Math.max(extent[1], c[0]);
+                    extent[2] = Math.min(extent[2], c[2]);
+                    extent[3] = Math.max(extent[3], c[2]);
+                }
+            }
+        }
+        return extent;
+    }
+
+    /** Both halves of {@code body} bent as {@code split} says, without its limbs (the model's own are drawn). */
+    static SplitMesh of(SplitRenderer.Body body, SplitPose split) {
+        return of(body, split, BOTH);
+    }
+
+    /** One half of {@code body} ({@code side}, 1: its left, -1: its right) as it lies, its limbs with it. */
+    static SplitMesh half(SplitRenderer.Body body, SplitPose split, float side) {
+        return of(body, split, side);
+    }
+
+    private static SplitMesh of(SplitRenderer.Body body, SplitPose split, float only) {
         SplitMesh mesh = new SplitMesh(body.gore() && body.kind().bleeds());
+        mesh.sides = only == BOTH ? new float[] {1.0F, -1.0F} : new float[] {only};
         Matrix4f root = new Matrix4f();
         if (body.root() != null) transform(body.root(), root);
         float[] noGoreUv = null;
@@ -71,12 +110,15 @@ final class SplitMesh {
         for (ModelPart part : body.torso()) noGoreUv = mesh.split(part, root, split, noGoreUv);
         Box head = body.head().isEmpty() ? null : box(body.head().get(0), root);
         Box torso = body.torso().isEmpty() ? null : box(body.torso().get(0), root);
-        for (float side : new float[] {1.0F, -1.0F}) {
+        for (float side : mesh.sides) {
             if (head != null) mesh.cutHead(head, side, split, noGoreUv);
             if (torso != null) mesh.cutTorso(torso, side, split, noGoreUv, body.kind());
         }
-        if (mesh.gore) mesh.strands(split);
-        if (withLimbs) for (ModelPart part : body.limbs()) mesh.rigid(part, root);
+        if (mesh.gore && only == BOTH && !split.isApart()) mesh.strands(split);
+        if (only != BOTH) {
+            // The limbs of that half: on its side of the middle, where the split put them.
+            for (ModelPart part : body.limbs()) if (Math.signum(part.x) == only) mesh.rigid(part, root);
+        }
         return mesh;
     }
 
@@ -94,7 +136,7 @@ final class SplitMesh {
                     List<float[]> corners = corners(face, matrix);
                     Vector3f normal = normals.transform(new Vector3f(face.normal())).normalize();
                     if (noGoreUv == null) noGoreUv = middleUv(corners);
-                    for (float side : new float[] {1.0F, -1.0F}) bent(corners, normal, side, split, skin, -1, Float.NaN);
+                    for (float side : sides) bent(corners, normal, side, split, skin, -1, Float.NaN);
                 }
             }
         }
@@ -186,12 +228,12 @@ final class SplitMesh {
         if (bottom <= box.minY) return;
         float bone = SKULL_BONE;
         if (gore) {
-            cutRect(side, split, CUT_INSET, box.minY + bone, bottom, box.minZ + bone, box.maxZ - bone, GoreMaterial.FLESH_DARK, -1);
-            cutRect(side, split, DETAIL_INSET, box.minY, Math.min(bottom, box.minY + bone), box.minZ, box.maxZ, GoreMaterial.BONE, -1);
-            cutRect(side, split, DETAIL_INSET, box.minY + bone, bottom, box.minZ, box.minZ + bone, GoreMaterial.BONE, -1);
-            cutRect(side, split, DETAIL_INSET, box.minY + bone, bottom, box.maxZ - bone, box.maxZ, GoreMaterial.BONE, -1);
+            cutRect(side, split, box.minY + bone, bottom, box.minZ + bone, box.maxZ - bone, GoreMaterial.FLESH_DARK, -1);
+            cutRect(side, split, box.minY, Math.min(bottom, box.minY + bone), box.minZ, box.maxZ, GoreMaterial.BONE, -1);
+            cutRect(side, split, box.minY + bone, bottom, box.minZ, box.minZ + bone, GoreMaterial.BONE, -1);
+            cutRect(side, split, box.minY + bone, bottom, box.maxZ - bone, box.maxZ, GoreMaterial.BONE, -1);
         } else if (noGoreUv != null) {
-            cutRect(side, split, CUT_INSET, box.minY, bottom, box.minZ, box.maxZ, noGoreUv, GoreFaces.grey(NO_GORE_SHADE));
+            cutRect(side, split, box.minY, bottom, box.minZ, box.maxZ, noGoreUv, GoreFaces.grey(NO_GORE_SHADE));
         }
     }
 
@@ -201,45 +243,56 @@ final class SplitMesh {
         if (bottom <= box.minY) return;
         float spineBack = box.maxZ - SPINE_BACK;
         float spineFront = spineBack - SPINE_DEPTH;
-        boolean spine = kind != BodyKind.WOOD;
-        if (gore) {
-            cutRect(side, split, CUT_INSET, box.minY, bottom, box.minZ, box.maxZ, GoreMaterial.FLESH, -1);
-        } else if (noGoreUv != null) {
-            cutRect(side, split, CUT_INSET, box.minY, bottom, box.minZ, box.maxZ, noGoreUv, GoreFaces.grey(NO_GORE_SHADE));
+        if (kind == BodyKind.WOOD) {
+            // No spine: the cut is all of one stuff.
+            cutFlesh(side, split, box.minY, bottom, box.minZ, box.maxZ, noGoreUv);
+            return;
         }
-        if (!spine) return;
+        // Side by side, never over one another (they would flicker): the flesh in front of the spine and
+        // behind it, the spine's vertebrae and discs either side of the cord down its middle.
+        cutFlesh(side, split, box.minY, bottom, box.minZ, spineFront, noGoreUv);
+        cutFlesh(side, split, box.minY, bottom, spineBack, box.maxZ, noGoreUv);
+        float middle = (spineFront + spineBack) / 2.0F;
+        float cordFront = middle - CORD / 2.0F;
+        float cordBack = middle + CORD / 2.0F;
         float pitch = LimbTuning.SPINE_PITCH;
         for (float y = box.minY; y < bottom; y += pitch) {
             float discTop = Math.min(bottom, y + pitch * (1.0F - DISC_SHARE));
             float next = Math.min(bottom, y + pitch);
-            if (gore) {
-                cutRect(side, split, DETAIL_INSET, y, discTop, spineFront, spineBack, GoreMaterial.VERTEBRA, -1);
-                if (next > discTop) cutRect(side, split, DETAIL_INSET, discTop, next, spineFront, spineBack, GoreMaterial.DISC, -1);
-            } else if (noGoreUv != null) {
-                cutRect(side, split, DETAIL_INSET, y, discTop, spineFront, spineBack, noGoreUv, GoreFaces.grey(NO_GORE_BONE_SHADE));
+            for (float[] z : new float[][] {{spineFront, cordFront}, {cordBack, spineBack}}) {
+                if (gore) {
+                    cutRect(side, split, y, discTop, z[0], z[1], GoreMaterial.VERTEBRA, -1);
+                    if (next > discTop) cutRect(side, split, discTop, next, z[0], z[1], GoreMaterial.DISC, -1);
+                } else if (noGoreUv != null) {
+                    cutRect(side, split, y, next, z[0], z[1], noGoreUv, GoreFaces.grey(NO_GORE_BONE_SHADE));
+                }
             }
         }
-        // The cord, down the spine's middle.
-        if (gore) {
-            float middle = (spineFront + spineBack) / 2.0F;
-            cutRect(side, split, DETAIL_INSET / 2.0F, box.minY, bottom, middle - CORD / 2.0F, middle + CORD / 2.0F, GoreMaterial.MARROW, -1);
-        }
+        if (gore) cutRect(side, split, box.minY, bottom, cordFront, cordBack, GoreMaterial.MARROW, -1);
+        else if (noGoreUv != null) cutRect(side, split, box.minY, bottom, cordFront, cordBack, noGoreUv, GoreFaces.grey(NO_GORE_BONE_SHADE));
+    }
+
+    /** Flesh across the cut (the body's own texels darkened, without gore). */
+    private void cutFlesh(float side, SplitPose split, float y0, float y1, float z0, float z1, @Nullable float[] noGoreUv) {
+        if (gore) cutRect(side, split, y0, y1, z0, z1, GoreMaterial.FLESH, -1);
+        else if (noGoreUv != null) cutRect(side, split, y0, y1, z0, z1, noGoreUv, GoreFaces.grey(NO_GORE_SHADE));
     }
 
     /** A rectangle of the cut in a gore tile, mapped onto it from its corners (no repeat: each piece is small). */
-    private void cutRect(float side, SplitPose split, float inset, float y0, float y1, float z0, float z1, GoreMaterial material, int color) {
+    private void cutRect(float side, SplitPose split, float y0, float y1, float z0, float z1, GoreMaterial material, int color) {
         float u0 = material.u() / GoreMaterial.TEXTURE_SIZE;
         float u1 = (material.u() + material.width()) / GoreMaterial.TEXTURE_SIZE;
         float v0 = material.v() / GoreMaterial.TEXTURE_SIZE;
         float v1 = (material.v() + material.height()) / GoreMaterial.TEXTURE_SIZE;
-        cutRect(side, split, inset, y0, y1, z0, z1, new float[] {u0, v0, u1, v1}, color);
+        cutRect(side, split, y0, y1, z0, z1, new float[] {u0, v0, u1, v1}, color);
     }
 
     /**
      * A rectangle of the cut, on the torn edge seen from the other half, its texture spanning {@code uv}
      * (u0, v0, u1, v1); with the steps between the edge's teeth, which would show inside the body otherwise.
      */
-    private void cutRect(float side, SplitPose split, float inset, float y0, float y1, float z0, float z1, float[] uv, int color) {
+    private void cutRect(float side, SplitPose split, float y0, float y1, float z0, float z1, float[] uv, int color) {
+        float inset = CUT_INSET;
         if (y1 - y0 < 1.0E-4F || z1 - z0 < 1.0E-4F) return;
         List<float[]> rect = new ArrayList<>(4);
         rect.add(new float[] {0.0F, y0, z0, uv[0], uv[1]});
