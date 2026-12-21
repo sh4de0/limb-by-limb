@@ -5,12 +5,21 @@ Every release of Limb by Limb, newest first. Changes waiting for the next releas
 
 ## Unreleased
 
+## 0.2.0
+
 ### Added
 - **Split in half**: a button in the bottom left corner of the limb wheel. The grabber sets the body down,
   takes its skull in both hands and tears it in two down the middle, the spine split along its length;
   each half bends away like a ruler pushed at its tip, then they fall to either side and lie on the
   ground for a minute, the cut facing up. It kills, the grabber credited. Players and humanoid mobs
   (grown ones), both hands needed.
+- Blood splatters and bits of flesh fall when the block under them is broken.
+
+### Fixed
+- Minecraft 1.20.1 and 1.21.1: after a grab tore off a limb or the head, the next body of the same kind
+  could be drawn with a stretched limb or its head off its neck.
+- NeoForge 26.3: no more warning screen at launch about the mod's icon (`iconFile` instead of the
+  deprecated `logoFile`).
 
 ## 0.1.1
 
