@@ -38,7 +38,7 @@ import net.minecraft.client.resources.PlayerSkin;
  * {@link EntityFrame}, into the entity's buffers ({@code mixin.client.mc1.LivingEntityRendererMixin}) once
  * vanilla has posed its model. Players ({@link #submit}), in the third person and in the first-person
  * body; mobs built like them ({@link #submitMob}), whose bone or wood shows no gore. A body being split in
- * half has its halves drawn instead ({@link SplitRenderer}): no stumps then. Twin of {@code mc26.Stumps}.
+ * half has its halves drawn instead ({@link SplitRenderer}), its stumps with them. Twin of {@code mc26.Stumps}.
  */
 public final class Stumps {
 
@@ -56,6 +56,8 @@ public final class Stumps {
                 limbs.add(BentLimbs.outerLayer(model, limb));
             }
             SplitRenderer.Body body = new SplitRenderer.Body(null, List.of(model.head, model.hat), List.of(model.body, model.jacket), limbs,
+                    new SplitRenderer.Stumps(limb -> part(model, limb), pose::isPresent, BodyShape.player(slim(player)),
+                            limb -> player.isModelPartShown(outerLayer(limb)), pose.variantSeed()),
                     texture(player), BodyKind.FLESH, ClientConfig.gore(), light, LivingEntityRenderer.getOverlayCoords(player, 0.0F));
             SplitRenderer.draw(body, split, GrabPose.heldFrame(frame), player, poseStack, new BufferTarget(buffers));
             return;
@@ -82,7 +84,9 @@ public final class Stumps {
                 limbParts.add(parts.part(limb));
                 if (parts.outerLayer(limb) != parts.part(limb)) limbParts.add(parts.outerLayer(limb));
             }
-            SplitRenderer.Body body = new SplitRenderer.Body(parts.root(), head, torso, limbParts, texture, limbs.kind(), ClientConfig.gore(), light,
+            SplitRenderer.Body body = new SplitRenderer.Body(parts.root(), head, torso, limbParts,
+                    new SplitRenderer.Stumps(parts::part, limbs::isPresent, shape, limb -> false, limbs.variantSeed()), texture, limbs.kind(),
+                    ClientConfig.gore(), light,
                     LivingEntityRenderer.getOverlayCoords(frame.entity(), 0.0F));
             SplitRenderer.draw(body, split, GrabPose.heldFrame(frame), frame.entity(), poseStack, new BufferTarget(buffers));
             return;

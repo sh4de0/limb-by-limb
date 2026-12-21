@@ -3,6 +3,7 @@ package fr.limbbylimb.client.gore;
 import fr.limbbylimb.client.grab.SplitPose;
 import fr.limbbylimb.client.render.ModelFace;
 import fr.limbbylimb.limb.BodyKind;
+import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.limb.LimbTuning;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.util.Mth;
@@ -119,7 +120,53 @@ final class SplitMesh {
             // The limbs of that half: on its side of the middle, where the split put them.
             for (ModelPart part : body.limbs()) if (Math.signum(part.x) == only) mesh.rigid(part, root);
         }
+        mesh.stumps(body.stumps(), split, root);
         return mesh;
+    }
+
+    /**
+     * The stumps of the limbs {@code stumps}' body lost, each where its limb hangs from its half: turned
+     * with the half, and a little of the limb's own swing, as {@link StumpRenderer} keeps it.
+     */
+    private void stumps(SplitRenderer.Stumps stumps, SplitPose split, Matrix4f root) {
+        for (Limb limb : Limb.LIMBS) {
+            if (stumps.present().test(limb)) continue;
+            float side = limb.isRight() ? -1.0F : 1.0F;
+            if (!onSides(side)) continue;
+            ModelPart part = stumps.parts().apply(limb);
+            //? if >=26.1 {
+            /*float turn = split.turn(side, part.getInitialPose().y());
+            *///?} else {
+            float turn = split.turn(side, part.getInitialPose().y);
+            //?}
+            float swing = GoreTuning.STUMP_SWING;
+            Matrix4f matrix = new Matrix4f(root).translate(part.x, part.y, part.z)
+                    .rotateZYX(turn + swing * (part.zRot - turn), swing * part.yRot, swing * part.xRot);
+            Matrix3f normals = matrix.normal(new Matrix3f());
+            TornMesh mesh = TornMesh.of(limb, stumps.shape(), stumps.seed(), TornMesh.Part.STUMP, gore);
+            placeAll(mesh.quads(TornMesh.Layer.SKIN), matrix, normals, skin);
+            if (stumps.showsOuterLayer().test(limb)) placeAll(mesh.quads(TornMesh.Layer.SLEEVE), matrix, normals, skin);
+            if (gore) placeAll(mesh.quads(TornMesh.Layer.GORE), matrix, normals, cut);
+        }
+    }
+
+    private boolean onSides(float side) {
+        for (float s : sides) if (s == side) return true;
+        return false;
+    }
+
+    /** {@code quads} placed by {@code matrix} (texels kept), added to {@code into}. */
+    private static void placeAll(List<TornMesh.Quad> quads, Matrix4f matrix, Matrix3f normals, List<TornMesh.Quad> into) {
+        Vector3f at = new Vector3f();
+        for (TornMesh.Quad quad : quads) {
+            float[][] corners = new float[quad.corners().length][];
+            for (int i = 0; i < corners.length; i++) {
+                float[] c = quad.corners()[i];
+                matrix.transformPosition(c[0], c[1], c[2], at);
+                corners[i] = new float[] {at.x, at.y, at.z, c[3], c[4]};
+            }
+            into.add(new TornMesh.Quad(corners, normals.transform(new Vector3f(quad.normal())).normalize(), quad.color()));
+        }
     }
 
     // --- The skin, cut and bent ---

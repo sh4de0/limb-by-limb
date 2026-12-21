@@ -35,7 +35,8 @@ import fr.limbbylimb.client.grab.mc1.LimbWheelScreen;
  * button pressed, filmed from behind at each step of the split (set down, the skull taken, the skull
  * straining then cracked, the ribs, the belly, the pelvis holding, the halves apart, then on the ground,
  * also from above and behind), and
- * since 26.1 a mannequin too, which the player's own drawing draws. Checks: the split begun, the body dead
+ * then a zombie already short of an arm and a leg (their stumps go with the halves), and since 26.1 a
+ * mannequin too, which the player's own drawing draws. Checks: the split begun, the body dead
  * once the halves lie on the ground, the halves kept and drawn for it, the body hidden, the grab over.
  * Screenshots {@code split-*}.
  */
@@ -82,6 +83,14 @@ final class SplitSteps {
         split(steps, mc, "split", () -> DevGame.command(mc, format(
                 "summon minecraft:zombie %.2f %.2f %.2f {NoAI:1b,PersistenceRequired:1b,Silent:1b,IsBaby:0b,Rotation:[180f,0f],Tags:[\"%s\"]}",
                 X, Y, Z + 1.15, TAG)), "zombie", true);
+        // Its right arm and left leg already gone: their stumps go with the halves.
+        split(steps, mc, "split-maimed", () -> {
+            DevGame.command(mc, format(
+                    "summon minecraft:zombie %.2f %.2f %.2f {NoAI:1b,PersistenceRequired:1b,Silent:1b,IsBaby:0b,Rotation:[180f,0f],Tags:[\"%s\"]}",
+                    X, Y, Z + 1.15, TAG));
+            DevGame.command(mc, "limb @e[tag=" + TAG + ",limit=1,sort=nearest] right_arm remove");
+            DevGame.command(mc, "limb @e[tag=" + TAG + ",limit=1,sort=nearest] left_leg remove");
+        }, "zombie", false);
         //? if >=26.1 {
         /*split(steps, mc, "split-player", () -> TestMannequin.summon(mc, X, Y, Z + 1.15, TAG), "mannequin", false);
         *///?}

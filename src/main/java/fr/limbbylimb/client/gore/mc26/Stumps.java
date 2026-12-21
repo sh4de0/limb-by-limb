@@ -35,7 +35,7 @@ import java.util.List;
  * submitted with the body's model ({@code mixin.client.mc26.gore.LivingEntityRendererMixin}) once vanilla
  * has posed it for its layers. Players and mannequins ({@link #submit}), in the third person and in the
  * first-person body; mobs built like them ({@link #submitMob}), whose bone or wood shows no gore. A body
- * being split in half has its halves drawn instead ({@link SplitRenderer}): no stumps then.
+ * being split in half has its halves drawn instead ({@link SplitRenderer}), its stumps with them.
  */
 public final class Stumps {
 
@@ -48,7 +48,10 @@ public final class Stumps {
         if (split != null) {
             List<ModelPart> limbs = new ArrayList<>();
             for (Limb limb : Limb.LIMBS) if (pose.isPresent(limb)) limbs.add(part(model, limb));
-            SplitRenderer.Body body = new SplitRenderer.Body(model.root(), List.of(model.head), List.of(model.body), limbs, state.skin.body().texturePath(),
+            SplitRenderer.Body body = new SplitRenderer.Body(model.root(), List.of(model.head), List.of(model.body), limbs,
+                    new SplitRenderer.Stumps(limb -> part(model, limb), pose::isPresent, BodyShape.player(state.skin.model() == PlayerModelType.SLIM),
+                            limb -> showsOuterLayer(state, limb), pose.variantSeed()),
+                    state.skin.body().texturePath(),
                     BodyKind.FLESH, ClientConfig.gore(), state.lightCoords, LivingEntityRenderer.getOverlayCoords(state, 0.0F));
             SplitRenderer.draw(body, split, GrabPose.heldFrame(state), entity(state.id), poseStack, new SubmitTarget(collector));
             return;
@@ -73,7 +76,8 @@ public final class Stumps {
             if (parts.crossedArms() != null) torso.add(parts.crossedArms());
             List<ModelPart> limbParts = new ArrayList<>();
             for (Limb limb : Limb.LIMBS) if (limbs.isPresent(limb)) limbParts.add(parts.part(limb));
-            SplitRenderer.Body body = new SplitRenderer.Body(parts.root(), List.of(parts.head()), torso, limbParts, texture, limbs.kind(),
+            SplitRenderer.Body body = new SplitRenderer.Body(parts.root(), List.of(parts.head()), torso, limbParts,
+                    new SplitRenderer.Stumps(parts::part, limbs::isPresent, shape, limb -> false, limbs.variantSeed()), texture, limbs.kind(),
                     ClientConfig.gore(), state.lightCoords, LivingEntityRenderer.getOverlayCoords(state, 0.0F));
             SplitRenderer.draw(body, split, GrabPose.heldFrame(state), entity(limbs.entityId()), poseStack, new SubmitTarget(collector));
             return;
