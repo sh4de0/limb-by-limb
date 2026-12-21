@@ -9,7 +9,8 @@ version="${version}"
 displayName="${name}"
 authors="sh4de0"
 displayURL="${homepage}"
-logoFile="assets/${id}/icon.png"
+# NeoForge 26.x reads a square icon from iconFile, and warns on every launch about logoFile.
+${generation == "mc26" ? "iconFile" : "logoFile"}="assets/${id}/icon.png"
 description='''
 Limb by Limb: realistic dismemberment. Grab a player, tear off the limb you pick, and fight on with what is left.
 '''
