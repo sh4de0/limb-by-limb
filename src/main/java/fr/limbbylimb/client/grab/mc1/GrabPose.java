@@ -39,10 +39,10 @@ public final class GrabPose {
     private GrabScene asGrabber;
     @Nullable
     private GrabScene asHeld;
-    /** The parts a split moved, as vanilla had them: put back once the entity is drawn ({@link #restore}). */
+    /** The parts the held pose moved, as vanilla had them: put back once the entity is drawn ({@link #restore}). */
     private final List<Moved> moved = new ArrayList<>();
 
-    private record Moved(ModelPart part, float x, float y, float z, float zRot) {}
+    private record Moved(ModelPart part, PartPose pose, float xScale, float yScale, float zScale) {}
 
     public static GrabPose of(EntityFrame frame) {
         return frame.grab();
@@ -125,13 +125,15 @@ public final class GrabPose {
 
     /** The same for a body whose parts are {@code parts} (a mob's, once vanilla posed it). */
     public static void poseHeld(Function<Limb, ModelPart> parts, EntityFrame frame) {
-        GrabScene held = of(frame).asHeld;
+        GrabPose pose = of(frame);
+        GrabScene held = pose.asHeld;
         if (held == null || held.heldWeight() <= 0) return;
         float weight = held.heldWeight();
         for (Limb limb : Limb.LIMBS) {
             Vector3fc rotation = held.rotation(limb);
             if (rotation == null) continue;
             ModelPart part = parts.apply(limb);
+            pose.remember(part);
             part.xRot = Mth.lerp(weight, part.xRot, rotation.x());
             part.yRot = Mth.lerp(weight, part.yRot, rotation.y());
             part.zRot = Mth.lerp(weight, part.zRot, rotation.z());
@@ -142,6 +144,7 @@ public final class GrabPose {
             // The head pulled up off the neck, turned as the hand holds it.
             float w = held.headWeight() * weight;
             ModelPart head = parts.apply(Limb.HEAD);
+            pose.remember(head);
             Quaternionf own = new Quaternionf().rotationZYX(head.zRot, head.yRot, head.xRot);
             Vector3f angles = own.slerp(held.headTurn(), w).getEulerAnglesZYX(new Vector3f());
             head.setRotation(angles.x, angles.y, angles.z);
@@ -152,10 +155,9 @@ public final class GrabPose {
         SplitPose split = held.holdsBody() ? held.split() : null;
         if (split == null) return;
         Vector3f at = new Vector3f();
-        GrabPose pose = of(frame);
         for (Limb limb : Limb.LIMBS) {
             ModelPart part = parts.apply(limb);
-            if (pose.moved.stream().noneMatch(m -> m.part() == part)) pose.moved.add(new Moved(part, part.x, part.y, part.z, part.zRot));
+            pose.remember(part);
             PartPose rest = part.getInitialPose();
             float side = limb.isRight() ? -1.0F : 1.0F;
             split.place(side, rest.x, rest.y, rest.z, at);
@@ -164,16 +166,26 @@ public final class GrabPose {
         }
     }
 
+    /** Keeps {@code part} as vanilla posed it this frame, the first time the held pose changes it. */
+    private void remember(ModelPart part) {
+        for (Moved m : moved) if (m.part() == part) return;
+        moved.add(new Moved(part, part.storePose(), part.xScale, part.yScale, part.zScale));
+    }
+
     /**
-     * The entity of {@code frame} is drawn: the limbs its split moved go back where vanilla had them. The
-     * models are shared, and vanilla does not set a leg's place again for each frame: the next body drawn
-     * with them would have its legs apart.
+     * The entity of {@code frame} is drawn: the parts its held pose moved go back as vanilla had them. The
+     * models are shared, and 1.x vanilla never sets again a leg's sideways place, the head's place forward
+     * and its roll, nor any scale: the next body drawn with them would have its legs apart (a split), its
+     * head off its neck (a head pulled) or a limb stretched (a tear).
      */
     public static void restore(EntityFrame frame) {
         GrabPose pose = of(frame);
         for (Moved m : pose.moved) {
-            m.part().setPos(m.x(), m.y(), m.z());
-            m.part().zRot = m.zRot();
+            // loadPose sets the scales to 1.
+            m.part().loadPose(m.pose());
+            m.part().xScale = m.xScale();
+            m.part().yScale = m.yScale();
+            m.part().zScale = m.zScale();
         }
         pose.moved.clear();
     }
