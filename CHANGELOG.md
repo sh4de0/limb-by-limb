@@ -5,6 +5,13 @@ Every release of Limb by Limb, newest first. Changes waiting for the next releas
 
 ## Unreleased
 
+## 0.2.1
+
+### Fixed
+- Fabric: the mod no longer asks for a newer Fabric Loader than Fabric API does. It now loads on Fabric
+  Loader 0.19.3 or newer on Minecraft 26.3 (0.20.1 before), and 0.16.10 or newer on 1.21.1 and 1.20.1
+  (0.16.14 before).
+
 ## 0.2.0
 
 ### Added
