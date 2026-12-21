@@ -65,7 +65,6 @@ fun Project.modCommon(platform: String, property: (String) -> String?) {
         "issues" to prop("mod.issues"),
         "mc_compat" to prop("mod.mc_compat"),
         "loader_compat" to (property("mod.loader_compat") ?: ""),
-        "fabric_loader" to prop("deps.fabric_loader"),
         "java" to javaVersion.toString(),
         "generation" to generation,
         // Before 1.20.5 a mob's jump has no attribute to modify: the mixin config adds a mixin of its own.

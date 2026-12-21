@@ -21,7 +21,7 @@
   "mixins": ["${id}.mixins.json", "${id}-${generation}.mixins.json"],
   "accessWidener": "${id}.accesswidener",
   "depends": {
-    "fabricloader": ">=${fabric_loader}",
+    "fabricloader": "${loader_compat}",
     "minecraft": "${mc_compat}",
     "java": ">=${java}",
     "fabric-api": "*"
