@@ -35,8 +35,8 @@ public final class LimbTearRenderer {
     /** When the cloth and the skin split around the limb, as shares of the opening. */
     private static final float CLOTH_FROM = 0.02F;
     private static final float CLOTH_TO = 0.2F;
-    private static final float SKIN_FROM = 0.08F;
-    private static final float SKIN_TO = 0.62F;
+    private static final float SKIN_FROM = 0.12F;
+    private static final float SKIN_TO = 0.7F;
     /** The strands: how many, how thick (pixels), and when they snap (shares of the opening). */
     private static final int FLESH_STRANDS = 6;
     private static final float FLESH_MIN = 0.7F;
@@ -59,8 +59,8 @@ public final class LimbTearRenderer {
     /** What sticks out of the wounds (lumps of flesh) stays under the skin until the joint is this open. */
     private static final float TUCKED_IN = 0.06F;
     private static final float STICKS_OUT = 1.8F;
-    private static final float OUT_FROM = 0.06F;
-    private static final float OUT_TO = 0.7F;
+    private static final float OUT_FROM = 0.3F;
+    private static final float OUT_TO = 0.85F;
     /** The sides a stump leaves out, seen while it is pulled out sideways: just under the skin. */
     private static final float LINING = 0.04F;
 
@@ -104,9 +104,10 @@ public final class LimbTearRenderer {
         boolean flesh = tear.kind() == BodyKind.FLESH;
         int seed = body.seed() * 31 + limb.ordinal();
         float tearY = box.tearY(limb);
+        Direction against = limb.isArm() ? limb.isRight() ? Direction.EAST : Direction.WEST : null;
         if (present && flesh) {
-            new SkinStrips(skin, box.skin(), tearY, stump, piece, tear.gap(), body.gore()).add(SKIN_FROM, SKIN_TO, seed, tear::brokenFor);
-            if (outer) new SkinStrips(skin, box.outer(), tearY, stump, piece, tear.gap(), false).add(CLOTH_FROM, CLOTH_TO, seed + 7, tear::brokenFor);
+            new SkinStrips(skin, box.skin(), tearY, stump, piece, tear.gap(), body.gore(), against).add(SKIN_FROM, SKIN_TO, seed, tear::brokenFor);
+            if (outer) new SkinStrips(skin, box.outer(), tearY, stump, piece, tear.gap(), false, against).add(CLOTH_FROM, CLOTH_TO, seed + 7, tear::brokenFor);
         }
         List<Strand> strands = flesh ? tissue(box, tearY, seed) : splinters(box, tearY, seed);
         TissueStrands.add(body.gore() ? gore : skin, strands, stump, piece, tear.maxGap(), tear::brokenFor, tear.remains(), present,

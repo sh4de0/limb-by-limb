@@ -41,7 +41,7 @@ final class TissueStrands {
     private static final float THINNING = 0.68F;
     private static final float TAPER = 0.55F;
     private static final float MIN_HALF = 0.09F;
-    private static final float MAX_SAG = 1.3F;
+    private static final float MAX_SAG = 0.4F;
     /** A snapped end springs back to about this length (pixels), over this long (ticks), whips and droops. */
     private static final float HANGING = 1.0F;
     private static final float HANGING_MORE = 1.1F;
@@ -137,24 +137,25 @@ final class TissueStrands {
         float[] aroundV = {1.0F, -1.0F, -1.0F, 1.0F};
         for (int side = 0; side < 4; side++) {
             int next = (side + 1) % 4;
-            Vector3f normal = new Vector3f(u).mul(aroundU[side] + aroundU[next]).add(new Vector3f(v).mul(aroundV[side] + aroundV[next]))
-                    .normalize().add(0.0F, -WET_LIFT, 0.0F).normalize();
+            Vector3f outwards = new Vector3f(u).mul(aroundU[side] + aroundU[next]).add(new Vector3f(v).mul(aroundV[side] + aroundV[next])).normalize();
+            Vector3f normal = new Vector3f(outwards).add(0.0F, -WET_LIFT, 0.0F).normalize();
             for (int i = 0; i < last; i++) {
                 float v0 = Mth.lerp((float) i / last, paint.v0(), paint.v1());
                 float v1 = Mth.lerp((i + 1.0F) / last, paint.v0(), paint.v1());
-                into.add(new TornMesh.Quad(new float[][] {
+                into.add(new TornMesh.Quad(GoreFaces.wound(new float[][] {
                         corner(nodes[i], u, v, half[i] * aroundU[side], half[i] * aroundV[side], paint.u0(), v0),
                         corner(nodes[i], u, v, half[i] * aroundU[next], half[i] * aroundV[next], paint.u1(), v0),
                         corner(nodes[i + 1], u, v, half[i + 1] * aroundU[next], half[i + 1] * aroundV[next], paint.u1(), v1),
                         corner(nodes[i + 1], u, v, half[i + 1] * aroundU[side], half[i + 1] * aroundV[side], paint.u0(), v1)
-                }, normal, paint.color()));
+                }, outwards), normal, paint.color()));
             }
         }
         float[][] end = new float[4][];
         for (int side = 0; side < 4; side++) {
             end[side] = corner(nodes[last], u, v, half[last] * aroundU[side], half[last] * aroundV[side], paint.u0(), paint.v1());
         }
-        into.add(new TornMesh.Quad(end, new Vector3f(axis).normalize(), paint.color()));
+        axis.normalize();
+        into.add(new TornMesh.Quad(GoreFaces.wound(end, axis), axis, paint.color()));
     }
 
     private static float[] corner(Vector3f at, Vector3f u, Vector3f v, float du, float dv, float texU, float texV) {

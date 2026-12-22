@@ -74,8 +74,8 @@ final class GrabAnimationTuning {
     /** The limb's own give before its joint does (pixels). */
     static final float LIMB_STRETCH = 1.3F;
     /** How far out of its joint the limb is as the last of it gives (pixels): flesh, longest at the hip; a crack in bone or wood. */
-    static final float ARM_GAP = 4.6F;
-    static final float LEG_GAP = 5.0F;
+    static final float ARM_GAP = 5.8F;
+    static final float LEG_GAP = 6.2F;
     static final float CRACK_GAP = 1.4F;
     /** Out of its joint, the limb slips aside (pixels) and hangs askew (degrees), by the time it is open by this share. */
     static final float JOINT_SLIP = 0.45F;

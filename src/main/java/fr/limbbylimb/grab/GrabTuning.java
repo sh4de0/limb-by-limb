@@ -43,7 +43,7 @@ public final class GrabTuning {
     public static final int TEAR_FOLLOW_TICKS = 4;
     public static final int TEAR_RETURN_TICKS = 8;
     /** How far out of its joint the limb is when the last of it gives way (model pixels along the pull): thrown from there. */
-    public static final float TEAR_SNAP_PULL = 6.0F;
+    public static final float TEAR_SNAP_PULL = 7.5F;
 
     // --- Tearing the head off, ticks from the request: the spine comes out with it ---
 

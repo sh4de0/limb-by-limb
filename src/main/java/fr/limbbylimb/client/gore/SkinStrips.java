@@ -2,6 +2,7 @@ package fr.limbbylimb.client.gore;
 
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -24,15 +25,17 @@ final class SkinStrips {
     /** The strips lie this far over the skin. */
     private static final float LIFT = 0.05F;
     /** Fully stretched, the middle of a strip keeps this share of its width, and sinks in by this much. */
-    private static final float WAIST = 0.3F;
+    private static final float WAIST = 0.25F;
     private static final float EDGE_WAIST = 0.88F;
-    private static final float SINK = 0.9F;
+    private static final float SINK = 0.35F;
     /** The gap at which strips are half as stretched as they go (pixels). */
-    private static final float HALF_STRETCHED = 1.6F;
+    private static final float HALF_STRETCHED = 2.4F;
     /** Split, the ends peel back over this long (ticks), curling out by this much. */
     private static final float PEEL_TICKS = 4.0F;
     private static final float SPRING_TICKS = 1.4F;
-    private static final float CURL = 0.7F;
+    private static final float CURL = 0.1F;
+    /** The middle, sunk in, comes back up this fast once split (ticks): its ends must not cut through the skin they peel off. */
+    private static final float RISE_TICKS = 0.6F;
     /** How unevenly the split runs. */
     private static final float UNEVEN = 0.09F;
     private static final Direction[] SIDES = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
@@ -46,6 +49,9 @@ final class SkinStrips {
     private final Matrix4f second;
     private final float stretched;
     private final boolean raw;
+    /** The side against the body: its strips do not curl out into it. */
+    @Nullable
+    private final Direction against;
 
     /**
      * @param into   where the quads go
@@ -55,8 +61,10 @@ final class SkinStrips {
      * @param second places the piece below it
      * @param gap    how far they have parted (pixels)
      * @param raw    whether the stretched skin reddens
+     * @param against the side against the body, if any
      */
-    SkinStrips(List<TornMesh.Quad> into, SkinMap map, float tearY, Matrix4f first, Matrix4f second, float gap, boolean raw) {
+    SkinStrips(List<TornMesh.Quad> into, SkinMap map, float tearY, Matrix4f first, Matrix4f second, float gap, boolean raw,
+               @Nullable Direction against) {
         this.into = into;
         this.map = map;
         this.tearY = tearY;
@@ -66,6 +74,7 @@ final class SkinStrips {
         this.second = second;
         stretched = Math.max(0.0F, gap) / (Math.max(0.0F, gap) + HALF_STRETCHED);
         this.raw = raw;
+        this.against = against;
     }
 
     /**
@@ -101,7 +110,7 @@ final class SkinStrips {
         float edge = Mth.lerp(stretched, 1.0F, EDGE_WAIST);
         float[][] top = ends(first, side, middle, half, tearY - up, 0.0F);
         float[][] high = ends(first, side, middle, half * edge, tearY - Math.min(STRETCHED, up), 0.0F);
-        float[][] waist = waist(side, middle, half);
+        float[][] waist = waist(side, middle, half, SINK * stretched);
         float[][] low = ends(second, side, middle, half * edge, tearY + Math.min(STRETCHED, down), 0.0F);
         float[][] bottom = ends(second, side, middle, half, tearY + down, 0.0F);
         quad(top, high, side, first, 0.0F);
@@ -111,10 +120,10 @@ final class SkinStrips {
     }
 
     /** The middle of a strip, half way between the pieces, narrowed and sunk in. */
-    private float[][] waist(Direction side, float middle, float half) {
+    private float[][] waist(Direction side, float middle, float half, float sink) {
         float width = half * Mth.lerp(stretched, 1.0F, WAIST);
-        float[][] above = ends(first, side, middle, width, tearY, -SINK * stretched);
-        float[][] below = ends(second, side, middle, width, tearY, -SINK * stretched);
+        float[][] above = ends(first, side, middle, width, tearY, -sink);
+        float[][] below = ends(second, side, middle, width, tearY, -sink);
         return between(above, below, 0.5F);
     }
 
@@ -122,8 +131,8 @@ final class SkinStrips {
     private void split(Direction side, float middle, float half, float ago) {
         float peel = GoreFaces.smooth(ago / PEEL_TICKS);
         float spring = GoreFaces.smooth(ago / SPRING_TICKS);
-        float curl = CURL * Mth.sin(Mth.PI * peel);
-        float[][] waist = waist(side, middle, half);
+        float curl = side == against ? 0.0F : CURL * Mth.sin(Mth.PI * peel);
+        float[][] waist = waist(side, middle, half, SINK * stretched * Math.max(0.0F, 1.0F - ago / RISE_TICKS));
         for (int end = 0; end < 2; end++) {
             Matrix4f piece = end == 0 ? first : second;
             float away = end == 0 ? -up : down;
@@ -161,7 +170,7 @@ final class SkinStrips {
 
     private void quad(float[][] a, float[][] b, Direction side, Matrix4f piece, float strain) {
         Vector3f normal = piece.transformDirection(side.getStepX(), 0.0F, side.getStepZ(), new Vector3f()).normalize();
-        into.add(new TornMesh.Quad(new float[][] {a[0], a[1], b[1], b[0]}, normal, colour(strain)));
+        into.add(new TornMesh.Quad(GoreFaces.wound(new float[][] {a[0], a[1], b[1], b[0]}, normal), normal, colour(strain)));
     }
 
     /** The skin's own colour, redder (or only darker) the more it is stretched. */

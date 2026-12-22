@@ -8,6 +8,7 @@ import fr.limbbylimb.limb.BodyKind;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -23,12 +24,16 @@ final class LimbTearEvents {
 
     private static final int POP_DROPS = 8;
     private static final int RIP_DROPS = 18;
-    private static final int RIP_BITS = 1;
+    /** How fast it spits out of the joint, and spreads (blocks per tick): far less than when the limb goes. */
+    private static final double SPIT_SPEED = 0.09;
+    private static final double SPIT_SPREAD = 0.11;
     private static final int TENDON_DROPS = 3;
-    private static final int CRACK_SHARDS = 6;
-    private static final int BREAK_SHARDS = 9;
+    private static final int CRACK_SHARDS = 3;
+    private static final int BREAK_SHARDS = 5;
     /** A leg's joint is bigger: everything sounds this much lower. */
     private static final float LEG_PITCH = 0.82F;
+
+    private static final RandomSource RANDOM = RandomSource.create();
 
     private LimbTearEvents() {}
 
@@ -52,12 +57,12 @@ final class LimbTearEvents {
             case SLACK -> sounds.play(TearEffects.cry(held), 0.8F, 1.35F);
             case JOINT_POPS -> {
                 sounds.play(TearEffects.cry(held), 0.9F, 1.15F);
-                if (blood) Blood.burst(at, out(scene, tear), Vec3.ZERO, POP_DROPS, 0);
+                if (blood) spit(at, out(scene, tear), POP_DROPS);
                 else TearEffects.chips(held, at, out(scene, tear), CRACK_SHARDS);
             }
             case MUSCLE_RIPS -> {
                 sounds.play(TearEffects.cry(held), 1.0F, 1.0F);
-                if (blood) Blood.burst(at, out(scene, tear), Vec3.ZERO, RIP_DROPS, RIP_BITS);
+                if (blood) spit(at, out(scene, tear), RIP_DROPS);
                 else TearEffects.chips(held, at, out(scene, tear), BREAK_SHARDS);
             }
             default -> {}
@@ -70,7 +75,15 @@ final class LimbTearEvents {
         if (event == LimbTear.Event.SKIN_TEARS || event == LimbTear.Event.TENDONS_HOLD) {
             Blood.drip(at, new Vec3((random - 0.5) * 0.05, -0.02, (0.5 - random) * 0.04));
         }
-        if (event == LimbTear.Event.TENDONS_HOLD && random < 0.6F) Blood.burst(at, out(scene, tear), Vec3.ZERO, TENDON_DROPS, 0);
+        if (event == LimbTear.Event.TENDONS_HOLD && random < 0.6F) spit(at, out(scene, tear), TENDON_DROPS);
+    }
+
+    /** {@code drops} drops out of the joint, around {@code direction}. */
+    private static void spit(Vec3 at, Vec3 direction, int drops) {
+        for (int i = 0; i < drops; i++) {
+            Vec3 spread = new Vec3(RANDOM.nextDouble() - 0.5, RANDOM.nextDouble() - 0.5, RANDOM.nextDouble() - 0.5).scale(2.0 * SPIT_SPREAD);
+            Blood.drip(at, direction.scale(SPIT_SPEED * (0.3 + RANDOM.nextDouble())).add(spread));
+        }
     }
 
     /** Out of the joint, along the pull and a little up. */
