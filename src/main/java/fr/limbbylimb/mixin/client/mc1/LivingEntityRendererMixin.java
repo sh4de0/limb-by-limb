@@ -135,6 +135,7 @@ public abstract class LivingEntityRendererMixin {
             if (frame.headGearHidden && (layer instanceof CustomHeadLayer<?, ?> || layer instanceof Deadmau5EarsLayer)) return;
             if (frame.firstPersonBody && (layer instanceof ParrotOnShoulderLayer<?> || layer instanceof StuckInBodyLayer<?, ?>)) return;
             if (frame.turned) netHeadYaw = frame.netHeadYaw;
+            buffers = GrabPose.layerBuffers(frame, buffers);
         }
         original.call(layer, poseStack, buffers, light, entity, limbSwing, limbSwingAmount, partialTick, ageInTicks, netHeadYaw, headPitch);
     }

@@ -50,29 +50,37 @@ public final class GrabTuning {
     /** The hand lets go of the body and grips the top of the head. */
     public static final int HEAD_REACH_TICKS = 5;
     /** Anticipation: the head pushed down into the neck. */
-    public static final int HEAD_WINDUP_TICKS = 4;
-    /** Tension: the head pulled up, the neck stretching, the body hanging from it. */
-    public static final int HEAD_TENSION_TICKS = 10;
+    public static final int HEAD_WINDUP_TICKS = 3;
+    /** Tension: the head pulled up, the neck holds, then gives little by little ({@code client.grab.HeadTear}). */
+    public static final int HEAD_TENSION_TICKS = 22;
     /** The neck gives way: the server takes the head off then (the head stays in the hand). */
     public static final int HEAD_SNAP_TICK = HEAD_REACH_TICKS + HEAD_WINDUP_TICKS + HEAD_TENSION_TICKS;
-    /** The spine is pulled out of the body, vertebra by vertebra. */
-    public static final int SPINE_PULL_TICKS = 14;
+    /** The spine is pulled out of the body, in heaves. */
+    public static final int SPINE_PULL_TICKS = 15;
     /** The head held up, the spine dangling under it, then thrown away: the server throws it then. */
-    public static final int HEAD_SHOW_TICKS = 5;
+    public static final int HEAD_SHOW_TICKS = 7;
     public static final int HEAD_THROW_TICK = HEAD_SNAP_TICK + SPINE_PULL_TICKS + HEAD_SHOW_TICKS;
     /** After the throw, the hand carries on, then comes back to the body. */
     public static final int HEAD_FOLLOW_TICKS = 3;
-    public static final int HEAD_RETURN_TICKS = 7;
+    public static final int HEAD_RETURN_TICKS = 5;
     /** From the request to the hand back on the body. */
     public static final int HEAD_TOTAL_TICKS = HEAD_THROW_TICK + HEAD_FOLLOW_TICKS + HEAD_RETURN_TICKS;
 
-    /** How far the head is pushed down before the pull, and lifted at the snap (model pixels along the pull). */
+    /** How far the head is pushed down before the pull, and up when it comes off, its neck torn through (model pixels along the pull). */
     public static final float HEAD_WINDUP_PUSH = 0.5F;
-    public static final float HEAD_TENSION_LIFT = 1.6F;
-    /** Past the snap, how much further the head goes than the spine is long: slack, so that it hangs a little. */
-    public static final float SPINE_SLACK = 1.5F;
+    public static final float HEAD_SNAP_LIFT = 6.5F;
+    /** How far up it is held once the spine is all out: a little further than the spine is long. */
+    public static final float HEAD_HELD_LIFT = 15.5F;
+    /**
+     * Meanwhile the grabber lets the body down, by this much as the head comes off and once the spine is out
+     * (model pixels): the head stays within their reach and sight.
+     */
+    public static final float HEAD_SNAP_DROP = 2.5F;
+    public static final float HEAD_HELD_DROP = 9.5F;
+    /** With arms of normal length the body hangs lower already: this share of it. */
+    public static final float SHORT_ARMS_DROP = 0.6F;
     /** How fast the thrown head flies off (blocks per tick) and up. */
-    public static final double HEAD_THROW_SPEED = 0.3;
+    public static final double HEAD_THROW_SPEED = 0.36;
     public static final double HEAD_THROW_UP = 0.2;
 
     // --- Splitting the body in half, ticks from the request ---

@@ -28,7 +28,8 @@ import java.util.Locale;
  * Tearing a limb off, filmed every other tick from the hand's reach to its return ({@code tear-<take>-<tick>}):
  * a zombie's arm and leg from several places (the grabber's own eyes too), then bodies of other kinds
  * (bone, thin, armoured, a baby, a player's model), gore off, arms of normal length, and letting go half way. Run alone (
- * {@code <MOD ID>_AUTOTEST_FROM=tear}), every tick is filmed. Checks that each limb went.
+ * {@code <MOD ID>_AUTOTEST_FROM=tear}), every tick is filmed. Checks that each limb went. Then the same for heads
+ * ({@link #headSteps}, {@code FROM=tear-heads}), to the thrown head lying on the ground.
  */
 final class TearSteps {
 
@@ -39,6 +40,7 @@ final class TearSteps {
     private static final int ZOOMED_FOV = 40;
     /** How long a take is filmed from the start of the tear (ticks). */
     private static final int FILMED = 54;
+    private static final int FILMED_HEAD = 100;
     private static final int NEVER = Integer.MAX_VALUE;
 
     /** Where a take is filmed from; {@link #EYES}: the grabber's own view. */
@@ -48,6 +50,10 @@ final class TearSteps {
         BACK(new Vec3(0.9, 2.3, 4.3), new Vec3(0.35, 1.9, 1.4)),
         LEG(new Vec3(-2.9, 1.9, 2.8), new Vec3(-0.4, 1.3, 1.3)),
         LEG_FRONT(new Vec3(2.9, 1.1, 1.0), new Vec3(0.2, 1.3, 1.3)),
+        HEAD_SIDE(new Vec3(3.9, 2.7, 1.9), new Vec3(0.0, 2.15, 0.9)),
+        HEAD_FACE(new Vec3(-1.5, 3.0, -1.5), new Vec3(0.1, 2.3, 1.4)),
+        HEAD_BACK(new Vec3(-1.3, 3.0, 4.6), new Vec3(0.0, 2.2, 1.2)),
+        NECK(new Vec3(1.5, 2.7, 2.5), new Vec3(0.0, 2.35, 1.4)),
         EYES(Vec3.ZERO, Vec3.ZERO);
 
         private final Vec3 from;
@@ -104,6 +110,32 @@ final class TearSteps {
             new Take("short-eyes", Limb.RIGHT_ARM, View.EYES, true, false),
             new Take("let-go", "zombie", GROWN, Limb.RIGHT_ARM, View.SIDE, true, true, 21));
 
+    //? if >=26.1 {
+    /*private static final String HELMET = ",IsBaby:0b,equipment:{head:{id:\"minecraft:iron_helmet\",count:1}}";
+    *///?} else {
+    private static final String HELMET = ",IsBaby:0b,ArmorItems:[{},{},{},{id:\"minecraft:iron_helmet\",Count:1b,count:1}]";
+    //?}
+
+    private static final List<Take> HEADS = List.of(
+            new Take("head-side", "zombie", GROWN, Limb.HEAD, View.HEAD_SIDE),
+            new Take("head-face", "zombie", GROWN, Limb.HEAD, View.HEAD_FACE),
+            new Take("head-back", "zombie", GROWN, Limb.HEAD, View.HEAD_BACK),
+            new Take("head-neck", "zombie", GROWN, Limb.HEAD, View.NECK),
+            new Take("head-eyes", "zombie", GROWN, Limb.HEAD, View.EYES),
+            //? if >=26.1 {
+            /*new Take("head-player", "mannequin", "", Limb.HEAD, View.NECK),
+            *///?}
+            new Take("head-skeleton", "skeleton", "", Limb.HEAD, View.NECK),
+            new Take("head-enderman", "enderman", "", Limb.HEAD, View.HEAD_SIDE),
+            new Take("head-villager", "vindicator", "", Limb.HEAD, View.NECK),
+            new Take("head-stand", "armor_stand", ",ShowArms:1b", Limb.HEAD, View.NECK),
+            new Take("head-baby", "zombie", ",IsBaby:1b", Limb.HEAD, View.HEAD_SIDE),
+            new Take("head-helmet", "zombie", HELMET, Limb.HEAD, View.HEAD_SIDE),
+            new Take("head-plain", Limb.HEAD, View.NECK, false, true),
+            new Take("head-short", Limb.HEAD, View.HEAD_SIDE, true, false),
+            new Take("head-short-eyes", Limb.HEAD, View.EYES, true, false),
+            new Take("head-let-go", "zombie", GROWN, Limb.HEAD, View.HEAD_SIDE, true, true, 20));
+
     @Nullable
     private static LivingEntity body;
     private static long startedAt;
@@ -116,8 +148,16 @@ final class TearSteps {
 
     /** {@code everyTick}: films each tick rather than every other one. */
     static List<Step> steps(Minecraft mc, boolean everyTick) {
+        return steps(mc, "tear", TAKES, everyTick);
+    }
+
+    static List<Step> headSteps(Minecraft mc, boolean everyTick) {
+        return steps(mc, "tear-heads", HEADS, everyTick);
+    }
+
+    private static List<Step> steps(Minecraft mc, String name, List<Take> takes, boolean everyTick) {
         List<Step> steps = new ArrayList<>();
-        steps.add(new Step("tear", 20, () -> {
+        steps.add(new Step(name, 20, () -> {
             fov = mc.options.fov().get();
             clientSettings = DismemberSteps.read(DismemberSteps.clientSettingsFile());
             serverSettings = DismemberSteps.read(DismemberSteps.serverSettingsFile());
@@ -127,10 +167,10 @@ final class TearSteps {
             DevGame.command(mc, format("tp @s %.2f %.2f %.2f 0 5", X, Y, Z));
         }));
         // The undead would burn in the sun.
-        steps.add(new Step("tear-shade", 40, () ->
+        steps.add(new Step(name + "-shade", 40, () ->
                 DevGame.command(mc, format("fill %d -55 %d %d -55 %d minecraft:smooth_stone", (int) X - 6, (int) Z - 5, (int) X + 6, (int) Z + 7))));
-        for (Take take : TAKES) take(steps, mc, take, everyTick);
-        steps.add(new Step("tear-end", 5, () -> {
+        for (Take take : takes) take(steps, mc, take, everyTick);
+        steps.add(new Step(name + "-end", 5, () -> {
             setting(DismemberSteps.clientSettingsFile(), clientSettings);
             setting(DismemberSteps.serverSettingsFile(), serverSettings);
             DevCamera.lookAt(null, Vec3.ZERO);
@@ -189,7 +229,7 @@ final class TearSteps {
                 return true;
             });
         }));
-        for (int i = 0; i < FILMED; i++) {
+        for (int i = 0; i < (take.limb().isHead() ? FILMED_HEAD : FILMED); i++) {
             steps.add(new Step(name + "-shot", 0, () -> {
                 int tick = (int) (mc.level.getGameTime() - startedAt);
                 if (tick >= take.letGoAt() && !letGo) {
@@ -200,10 +240,12 @@ final class TearSteps {
             }));
         }
         steps.add(new Step(name + "-done", 5, () -> {
-            if (body == null || LimbPresence.isPresent(body, take.limb()) != letGo) {
+            // A mob dies of losing its head, and is forgotten then.
+            boolean lost = body != null && (!LimbPresence.isPresent(body, take.limb()) || take.limb().isHead() && !body.isAlive());
+            if (lost == letGo) {
                 DevAutoTest.fail("the " + take.kind() + (letGo ? " lost its " : " still has its ") + take.limb().id());
             }
-            if (!letGo) DevAutoTest.press(KeyBindings.GRAB);
+            if (GrabClient.timing(mc.player) != null) DevAutoTest.press(KeyBindings.GRAB);
             DevGame.command(mc, "kill @e[tag=" + TAG + "]");
         }));
         steps.add(new Step(name + "-clear", 22, () -> DevGame.command(mc, "kill @e[type=minecraft:item]")));

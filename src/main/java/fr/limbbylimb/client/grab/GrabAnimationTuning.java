@@ -128,22 +128,56 @@ final class GrabAnimationTuning {
     /** Where the tearing hand's end grips the head (the head's own pixels, the neck at 0): on top of it. */
     static final float HEAD_GRIP_Y = -8.8F;
     static final float HEAD_GRIP_Z = 0.0F;
-    /** The head nods forwards as it is pushed down, tips back as it is pulled up (radians). */
+    /** The head nods forwards as it is pushed down, is pulled back as the neck strains (radians). */
     static final float HEAD_WINDUP_NOD = 0.15F;
-    static final float HEAD_TILT_BACK = 0.45F;
-    /** The body hangs from the head: this share of the head's lift drags it up too. */
-    static final float HEAD_BODY_DRAG_SHARE = 0.4F;
+    static final float HEAD_TILT_BACK = 0.4F;
+    /** The neck is wrenched round while it holds, further with its crack (radians), easing off (ticks). */
+    static final float HEAD_WRENCH = 0.32F;
+    static final float HEAD_WRENCH_CRACK = 0.55F;
+    static final float HEAD_WRENCH_EASE = 6.0F;
+    /** Each time the neck gives, the head slips back by this much (pixels), and the body drops from the pull. */
+    static final float HEAD_SLIP_BACK = 0.7F;
+    static final float HEAD_BODY_RECOIL = 1.4F;
+    /** The body hangs from the head: how far the strain drags it up (pixels). */
+    static final float HEAD_BODY_DRAG = 2.0F;
+    /** A neck of bone or wood only gives this much before it cracks, and is this far up when it breaks (pixels). */
+    static final float NECK_CREAK = 0.5F;
+    static final float NECK_CRACK_LIFT = 4.4F;
+    /** What is left of the neck's strands draws back this long after the head came off, over as long. */
+    static final float NECK_SHREDS_TICKS = 5.0F;
     /** Once off, the head comes back upright over this long, wobbling on the spine (radians, a damped swing). */
     static final float HEAD_SETTLE_TICKS = 5.0F;
     static final float HEAD_WOBBLE = 0.2F;
     static final float HEAD_WOBBLE_PERIOD = 7.0F;
     static final float HEAD_WOBBLE_DAMPING_TICKS = 8.0F;
-    /** Each vertebra coming out jerks the body (pixels). */
-    static final float SPINE_JERK = 0.45F;
+    /** The spine catching drags the body up, and pulls the head back; popping out, it drops the body (pixels, radians). */
+    static final float SPINE_HEAVE = 2.2F;
+    static final float SPINE_RECOIL = 1.6F;
+    static final float SPINE_STRAIN_NOD = 0.16F;
+    /** The spine out, the head sinks in the hand (pixels), over this long. */
+    static final float HEAD_SAG = 1.8F;
+    static final float HEAD_SAG_TICKS = 4.0F;
+    /** Before the throw, the hand swings back over this long, this far away from the throw and down (pixels), the head turning with it (radians). */
+    static final float HEAD_SWING_BACK_TICKS = 4.0F;
+    static final float HEAD_SWING_BACK = 4.5F;
+    static final float HEAD_SWING_BACK_DOWN = 2.0F;
+    static final float HEAD_SWING_BACK_ROLL = 0.35F;
     /** The throw: the hand carries on this far the throw's way (pixels). */
-    static final float HEAD_FOLLOW_THROUGH = 4.0F;
+    static final float HEAD_FOLLOW_THROUGH = 9.0F;
+    /** The grabber turns away with the swing back, then with the throw (degrees). */
+    static final float THROW_WIND_TURN = 13.0F;
+    static final float THROW_TURN = 18.0F;
     /** After the throw, the hand still shows the head this long if the thrown one has not shown up yet. */
     static final float HEAD_HOLD_WAIT = 20.0F;
+    /** Where the other hand pushes the body down: on its shoulder (pixels, x on the hand's side). */
+    static final float BRACE_SHOULDER_X = 3.4F;
+    static final float BRACE_SHOULDER_Y = 1.6F;
+    /** The held body's arms reach up beside its head for the hand (degrees), trembling. */
+    static final float CLUTCH_PITCH = -166.0F;
+    static final float CLUTCH_SPREAD = -7.0F;
+    static final float CLUTCH_TREMBLE = 9.0F;
+    /** Limp, the arms and legs still jerk with each heave of the spine (degrees). */
+    static final float HEAVE_JERK = 26.0F;
     /** Headless, the body goes limp over this long: the arms drop, only twitching (share of the struggle left). */
     static final float LIMP_TICKS = 6.0F;
     static final float ARM_LIMP_RAISE = -6.0F;

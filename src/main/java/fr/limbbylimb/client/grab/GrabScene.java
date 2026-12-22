@@ -36,9 +36,10 @@ import org.joml.Vector3fc;
  * kicking and arms thrashing. A tear: the hand nearest the limb leaves the ribs and grips it (reach),
  * pushes it in (wind-up), pulls while the limb holds and gives little by little ({@link LimbTear}), the
  * body dragged, twisted and shaken, the grabber braced against it (tension); at the snap the limb is gone,
- * the hand carries on with the pull and comes back to the ribs, the body sways back. The head: the hand grips the top of it, pushes it down, pulls it up while the neck stretches
- * and the body hangs from it; at the snap it comes off in the hand, which pulls the spine out of the
- * body (the spine itself is {@code client.gore.Decapitations}'), holds it up and throws it, while the
+ * the hand carries on with the pull and comes back to the ribs, the body sways back. The head: the hand grips the top of it, pushes it down, pulls it up while the neck holds and gives
+ * little by little ({@link HeadTear}), the other hand pushing the body down and the body's arms clutching
+ * at the hand; at the snap it comes off in the hand, which pulls the spine out of the body in heaves (the
+ * spine itself is {@code client.gore.Decapitations}'), holds it up, swings it back and throws it, while the
  * headless body goes limp. A split: the body is set down on its feet, both hands take the skull, one on
  * each side, and pull it apart: the tear runs down the middle to the crotch, each half bending away from
  * the other as it goes ({@link SplitPose}), then the halves fall to either side. Everything is a smooth
@@ -96,6 +97,14 @@ public final class GrabScene {
     private Quaternionf snappedTurn;
     @Nullable
     private Vector3f snappedOffset;
+    /** A head being torn off, or off and still in the hand; null when there is none. */
+    @Nullable
+    HeadTear headTear;
+    /** Just let go, how far from its own place the body is still drawn (world): where the hands had it. */
+    @Nullable
+    Vec3 letDown;
+    /** How far the grabber turns with the throw of a head (degrees). */
+    float grabberTurn;
     /** How far the grabber braces, feet apart (0 to 1), the foot on their right in front or not. */
     float brace;
     boolean rightFootFirst;
@@ -198,6 +207,23 @@ public final class GrabScene {
         return limbTear;
     }
 
+    /** The head being torn off this frame, or off and in the hand; null when there is none. */
+    @Nullable
+    public HeadTear headTear() {
+        return headTear;
+    }
+
+    /** Just let go, how far from its own place the body is still drawn (world); null when it is not. */
+    @Nullable
+    public Vec3 letDown() {
+        return letDown;
+    }
+
+    /** How far the grabber turns with the throw of a head (degrees). */
+    public float grabberTurn() {
+        return grabberTurn;
+    }
+
     /** Where the joint of {@link #limbTear} opens (world). */
     @Nullable
     public Vec3 limbTearPoint() {
@@ -216,7 +242,7 @@ public final class GrabScene {
         return new HeadPlacement(heldFrame.toWorld(at), turn, heldFrame.scale());
     }
 
-    /** How far the grabber braces against a limb's pull, feet apart (0: standing as they do). */
+    /** How far the grabber braces against a limb's or the head's pull, feet apart (0: standing as they do). */
     public float brace() {
         return brace;
     }
@@ -247,23 +273,26 @@ public final class GrabScene {
         // The grabber's shoulders where their model is drawn: in first person, back under the camera.
         BodyKind kind = held != null ? TearEffects.kindOf(held) : BodyKind.FLESH;
         Tear tear = Tear.at(hold, kind, now);
-        float brace = tear.limbTear == null ? 0.0F : tear.limbTear.brace
+        float brace = tear.brace
                 * (1.0F - smooth(grabber.walkAnimation.speed(partialTick) / GrabAnimationTuning.BRACE_WALK_SPEED));
         // The grabber's shoulders, as low as they brace.
         double braceDrop = brace * GrabAnimationTuning.BRACE_DROP * Limb.PIXEL * grabberScale;
-        BodyFrame grabberFrame = new BodyFrame(grabberFeet.add(viewShift(grabber)).subtract(0.0, braceDrop, 0.0), grabberYaw, grabberScale);
+        BodyFrame grabberFrame = new BodyFrame(grabberFeet.add(viewShift(grabber)).subtract(0.0, braceDrop, 0.0), grabberYaw + tear.grabberTurn, grabberScale);
         float heldScale = held != null ? LimbBodies.frameScale(held) : 1.0F;
         float ageInTicks = held != null ? held.tickCount + partialTick : now;
         float struggleTime = now + hold.phaseSeed;
 
         if (hold.isReleased()) {
             float letGo = 1.0F - smooth((now - hold.releasedAt) / GrabAnimationTuning.RELEASE_TICKS);
-            HeldFrame frame = new HeldFrame(held != null ? drawnFeet(held, partialTick) : grabberFeet, hold.releasedYaw, heldScale,
+            Vec3 letDown = held == null || isOwnEyes(held) ? Vec3.ZERO : hold.releasedOffset.scale(letGo);
+            HeldFrame frame = new HeldFrame(held != null ? drawnFeet(held, partialTick).add(letDown) : grabberFeet, hold.releasedYaw, heldScale,
                     GoreTuning.JOLT_PIVOT_HEIGHT, new float[2], 0.0F, new float[2]);
             GrabScene scene = new GrabScene(false, frame, letGo, 0.0F, armScale(letGo));
             float limp = headless(held) ? 1.0F : 0.0F;
             for (Limb limb : Limb.LIMBS) scene.idle(limb, struggleTime, 1.0F, 0.0F, 0.0F, limp);
-            if (hold.releasedTear != null) scene.limbBack(hold, kind, letGo);
+            scene.letDown = letDown;
+            if (hold.releasedTear == Limb.HEAD) scene.headBack(hold, kind, letGo, now);
+            else if (hold.releasedTear != null) scene.limbBack(hold, kind, letGo);
             for (Limb arm : new Limb[] {Limb.RIGHT_ARM, Limb.LEFT_ARM}) {
                 Vector3f model = hold.releasedHands[arm.ordinal()];
                 if (model == null) continue;
@@ -287,7 +316,7 @@ public final class GrabScene {
         boolean head = tear.limb == Limb.HEAD;
         Vector3fc pull = tear.limb != null ? GrabGeometry.pullDirection(tear.limb) : DOWN;
         float shake = tear.tension * GrabAnimationTuning.SHAKE_PIXELS;
-        Vector3f bodyShift = new Vector3f(pull).mul(tear.bodyDrag)
+        Vector3f bodyShift = new Vector3f(pull).mul(tear.bodyDrag).add(0.0F, tear.bodyDrop, 0.0F)
                 .add(wave(now, 1.0F) * shake, wave(now, 1.7F) * shake * 0.6F, wave(now, 2.3F) * shake);
 
         float[] tilt = {hold.swingRoll(partialTick), hold.swingPitch(partialTick)};
@@ -296,6 +325,7 @@ public final class GrabScene {
             tilt[0] += lean + wave(now, 2.9F) * GrabAnimationTuning.SHAKE_DEGREES * tear.tension;
             yaw += twistSign(tear.limb, feet, yaw, heldScale) * GrabAnimationTuning.TENSION_TWIST * tear.twist;
         }
+        if (head) tilt[0] += wave(now, 2.9F) * GrabAnimationTuning.SHAKE_DEGREES * tear.tension;
         float[] jolt = new float[2];
         if (held != null) TearEffects.jolt(held.getId(), ageInTicks, jolt);
         float tiltPivot = HeldFrame.heightOf(GrabAnimationTuning.TORSO_GRIP_Y);
@@ -309,6 +339,7 @@ public final class GrabScene {
         for (Limb limb : Limb.LIMBS) draft.idle(limb, struggleTime, struggle, tilt[1], tilt[0], limp);
         Vector3f tornGrip = null;
         if (head) {
+            draft.clutch(tear.headTear, struggleTime);
             tornGrip = tear.headGrip();
         } else if (tear.limb != null && !tear.snapped) {
             Quaternionf stump = draft.idleTurn(tear.limb).slerp(pulled(tear, now), tear.grip);
@@ -330,7 +361,7 @@ public final class GrabScene {
             float side = arm.isRight() ? 1.0F : -1.0F;
             Vector3f ribs = new Vector3f(side * GrabAnimationTuning.TORSO_GRIP_SIDE, GrabAnimationTuning.TORSO_GRIP_Y, GrabAnimationTuning.TORSO_GRIP_DEPTH);
             if (tear.limb != null && arm == tear.hand) ribs = tear.hand(ribs, tornGrip);
-            else if (tear.limbTear != null) ribs.lerp(bracingHand(tear.limb, side), tear.limbTear.brace);
+            else if (tear.limb != null) ribs.lerp(bracingHand(tear.limb, side), tear.brace);
             handHeld[arm.ordinal()] = ribs;
         }
 
@@ -362,12 +393,16 @@ public final class GrabScene {
             scene.handModel[arm.ordinal()] = grabberFrame.toModel(target);
         }
         if (tear.limb != null) scene.tearingHand = tear.hand;
-        if (head) placeHead(scene, tear, frame, handHeld, now);
+        scene.brace = brace;
+        if (tear.hand != null) scene.rightFootFirst = !tear.hand.isRight();
+        if (head) {
+            placeHead(scene, tear, frame, handHeld, now);
+            scene.headTear = tear.headTear;
+            scene.grabberTurn = tear.grabberTurn;
+        }
         if (tear.limbTear != null) {
             scene.limbTear = tear.limbTear;
             scene.limbTearPoint = frame.toWorld(joint);
-            scene.brace = brace;
-            scene.rightFootFirst = !tear.hand.isRight();
             if (tear.snapped) {
                 scene.snappedTurn = tear.snapRotation;
                 scene.snappedOffset = tear.snapOffset;
@@ -400,6 +435,37 @@ public final class GrabScene {
         pose(limbTear, idleTurn(hold.releasedTear).slerp(pulled, limbTear.grip));
     }
 
+    /** Let go in the middle of a head's tear, the head goes back onto its neck as the arms do ({@code letGo}, 1 down to 0). */
+    private void headBack(GrabClient.Hold hold, BodyKind kind, float letGo, float now) {
+        Tear tear = Tear.headOn(new HeadTear(kind, hold.releasedTearFor * letGo, -1.0F), now);
+        headTear = tear.headTear;
+        headOffset = tear.headPivot;
+        headTurn = tear.headTurn;
+        headWeight = tear.grip;
+    }
+
+    /**
+     * The arms of a body whose head is being pulled off reach up beside it for the hand, one then the other
+     * losing hold; once it is off, they and the legs jerk with each heave of the spine.
+     */
+    private void clutch(HeadTear tear, float time) {
+        float jerk = GrabAnimationTuning.HEAVE_JERK * tear.limp * HeadTear.dampedSwing(tear.sinceGive(), GrabAnimationTuning.GIVE_RECOIL_PERIOD);
+        for (Limb limb : Limb.LIMBS) {
+            float side = limb.isRight() ? 1.0F : -1.0F;
+            Vector3f angles = rotation[limb.ordinal()];
+            if (limb.isArm()) {
+                float phase = limb.isRight() ? 0.0F : 0.45F;
+                float weight = tear.clutch * (0.78F + 0.22F * Mth.sin(Mth.TWO_PI * (time / 15.0F + phase)));
+                float tremble = GrabAnimationTuning.CLUTCH_TREMBLE * wave(time, limb.isRight() ? 0.9F : 1.1F);
+                angles.lerp(new Vector3f((GrabAnimationTuning.CLUTCH_PITCH + tremble) * Mth.DEG_TO_RAD, 0.0F,
+                        side * (GrabAnimationTuning.CLUTCH_SPREAD + 0.4F * tremble) * Mth.DEG_TO_RAD), weight);
+                angles.z += side * jerk * Mth.DEG_TO_RAD;
+            } else {
+                angles.x += 0.6F * side * jerk * Mth.DEG_TO_RAD;
+            }
+        }
+    }
+
     /** The pain of a limb's tear throws the held body's head back, away from the wound, tossing. */
     private void agony(LimbTear tear, float now) {
         float side = tear.limb().isRight() ? 1.0F : -1.0F;
@@ -411,6 +477,9 @@ public final class GrabScene {
 
     /** Where the hand that does not pull pushes on the body (held player's model pixels), on its {@code side}. */
     private static Vector3f bracingHand(Limb torn, float side) {
+        if (torn.isHead()) {
+            return new Vector3f(side * GrabAnimationTuning.BRACE_SHOULDER_X, GrabAnimationTuning.BRACE_SHOULDER_Y, GrabAnimationTuning.BRACE_FRONT);
+        }
         return torn.isArm()
                 ? new Vector3f(side * GrabAnimationTuning.BRACE_CHEST_X, GrabAnimationTuning.BRACE_CHEST_Y, GrabAnimationTuning.BRACE_FRONT)
                 : new Vector3f(side * GrabAnimationTuning.BRACE_HIP_X, GrabAnimationTuning.BRACE_HIP_Y, GrabAnimationTuning.BRACE_FRONT);
@@ -624,8 +693,9 @@ public final class GrabScene {
             float t = tear.sinceSnap;
             roll += GrabAnimationTuning.CAMERA_SNAP_ROLL * (float) Math.exp(-3.0F * t / GrabAnimationTuning.CAMERA_SNAP_TICKS)
                     * Mth.sin(Mth.PI * t / 2.5F + 0.6F);
-        } else if (tear.limbTear != null && tear.limbTear.sinceGive() < GrabAnimationTuning.CAMERA_SNAP_TICKS) {
-            float t = tear.limbTear.sinceGive();
+        }
+        float t = tear.limbTear != null && !tear.snapped ? tear.limbTear.sinceGive() : tear.headTear != null ? tear.headTear.sinceGive() : Float.MAX_VALUE;
+        if (t < GrabAnimationTuning.CAMERA_SNAP_TICKS && !(tear.snapped && t >= tear.sinceSnap)) {
             roll += GrabAnimationTuning.CAMERA_GIVE_ROLL * (float) Math.exp(-3.0F * t / GrabAnimationTuning.CAMERA_SNAP_TICKS)
                     * Mth.sin(Mth.PI * t / 2.5F);
         }
@@ -646,6 +716,12 @@ public final class GrabScene {
         return player == Minecraft.getInstance().player ? BodyView.shift() : Vec3.ZERO;
     }
 
+    /** Whether the frame is seen through {@code body}'s own eyes. */
+    private static boolean isOwnEyes(LivingEntity body) {
+        Minecraft mc = Minecraft.getInstance();
+        return body == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson();
+    }
+
     /** Where the renderer puts {@code player}'s feet this frame (from {@code xOld}, which is not always {@code xo}). */
     private static Vec3 drawnFeet(Entity player, float partialTick) {
         return new Vec3(Mth.lerp(partialTick, player.xOld, player.getX()), Mth.lerp(partialTick, player.yOld, player.getY()),
@@ -664,10 +740,6 @@ public final class GrabScene {
         return x * x * (3.0F - 2.0F * x);
     }
 
-    private static float square(float x) {
-        return x * x;
-    }
-
     private static float easeOut(float t) {
         float x = Mth.clamp(t, 0.0F, 1.0F);
         return 1.0F - (1.0F - x) * (1.0F - x);
@@ -681,12 +753,17 @@ public final class GrabScene {
         Limb hand;
         /** How much the limb is gripped and pulled to the tearing pose (0 to 1). */
         float grip;
-        /** How far the hand has pulled along the pull (pixels; negative: pushed in). */
-        float pull;
         float bodyDrag;
         /** A limb's (not the head's): how it holds and gives. */
         @Nullable
         LimbTear limbTear;
+        /** The head's: how it holds and gives. */
+        @Nullable
+        HeadTear headTear;
+        /** How far the held body is let down (pixels), how far the grabber braces (0 to 1) and turns with a throw (degrees). */
+        float bodyDrop;
+        float brace;
+        float grabberTurn;
         /** How hard it is pulling (0 to 1), and the body's twist (0 to 1). */
         float tension;
         float twist;
@@ -711,7 +788,7 @@ public final class GrabScene {
 
         static Tear at(GrabClient.Hold hold, BodyKind kind, float now) {
             if (hold.tearing == null) return new Tear();
-            if (hold.tearing == Limb.HEAD) return head(hold, now, true);
+            if (hold.tearing == Limb.HEAD) return head(hold, kind, now, true);
             if (Float.isNaN(hold.snapAt)) return limb(hold, new LimbTear(hold.tearing, kind, now - hold.tearStart, -1.0F));
             // From the moment it gave way, everything eases back from where it was then: no jump.
             float pulledFor = hold.snapAt - hold.tearStart;
@@ -736,6 +813,7 @@ public final class GrabScene {
             tear.bodyDrag = limbTear.bodyDrag;
             tear.tension = limbTear.tension;
             tear.twist = limbTear.twist;
+            tear.brace = limbTear.brace;
             return tear;
         }
 
@@ -743,58 +821,54 @@ public final class GrabScene {
          * The head's tear at {@code now} (on this client's clock: the snap is when it heard of it, the throw
          * as long after as on the server), the throw counted only if {@code withThrow}.
          */
-        private static Tear head(GrabClient.Hold hold, float now, boolean withThrow) {
-            Tear tear = new Tear();
+        private static Tear head(GrabClient.Hold hold, BodyKind kind, float now, boolean withThrow) {
+            boolean snapped = !Float.isNaN(hold.snapAt);
+            // Held at its height should the snap be late.
+            float pulledFor = snapped ? hold.snapAt - hold.tearStart : Math.min(now - hold.tearStart, GrabTuning.HEAD_SNAP_TICK);
+            float sinceSnap = snapped ? Math.max(0.0F, now - hold.snapAt) : -1.0F;
+            Tear tear = headOn(new HeadTear(kind, pulledFor, sinceSnap), now);
             tear.limb = Limb.HEAD;
             tear.hand = hold.hand;
-            float t = now - hold.tearStart;
-            int reach = GrabTuning.HEAD_REACH_TICKS;
-            int windup = reach + GrabTuning.HEAD_WINDUP_TICKS;
-            tear.grip = smooth(t / reach);
-            boolean snapped = !Float.isNaN(hold.snapAt) && now >= hold.snapAt;
-            // Before it gives, and held at its height should the snap be late.
-            float before = snapped ? hold.snapAt - hold.tearStart : t;
-            float nod = 0.0F;
-            if (before >= windup) {
-                float u = Mth.clamp((before - windup) / GrabTuning.HEAD_TENSION_TICKS, 0.0F, 1.0F);
-                nod = Mth.lerp(smooth(u), GrabAnimationTuning.HEAD_WINDUP_NOD, -GrabAnimationTuning.HEAD_TILT_BACK);
-                tear.tension = smooth(u * 1.4F);
-            } else if (before >= reach) {
-                nod = GrabAnimationTuning.HEAD_WINDUP_NOD * Mth.sin(Mth.HALF_PI * smooth((before - reach) / GrabTuning.HEAD_WINDUP_TICKS));
+            if (!snapped) return tear;
+            tear.snapped = true;
+            tear.sinceSnap = sinceSnap;
+            tear.grabberTurn = -GrabAnimationTuning.THROW_WIND_TURN * tear.headTear.swingBack;
+            float throwAt = hold.snapAt + (GrabTuning.HEAD_THROW_TICK - GrabTuning.HEAD_SNAP_TICK);
+            if (withThrow && now > throwAt) {
+                tear.thrown = true;
+                tear.sinceThrow = now - throwAt;
+                tear.throwGrip = head(hold, kind, throwAt, false).headGrip();
+                float turned = Mth.lerp(easeOut(tear.sinceThrow / GrabTuning.HEAD_FOLLOW_TICKS), tear.grabberTurn, GrabAnimationTuning.THROW_TURN);
+                tear.grabberTurn = turned * (1.0F - smooth((tear.sinceThrow - GrabTuning.HEAD_FOLLOW_TICKS) / GrabTuning.HEAD_RETURN_TICKS));
             }
-            float lift = GrabGeometry.headPull(Math.min(before, GrabTuning.HEAD_SNAP_TICK - 1.0E-3F));
-            float drag = Math.max(0.0F, lift) * GrabAnimationTuning.HEAD_BODY_DRAG_SHARE;
-            float wobbleX = 0.0F;
-            float wobbleZ = 0.0F;
-            if (!snapped) {
-                tear.pull = lift;
-                tear.bodyDrag = drag;
-                float shake = GrabAnimationTuning.SHAKE_DEGREES * tear.tension * Mth.DEG_TO_RAD;
-                wobbleX = wave(now, 3.1F) * shake;
-                wobbleZ = wave(now, 3.7F) * shake;
-            } else {
-                tear.snapped = true;
-                tear.sinceSnap = now - hold.snapAt;
-                float x = tear.sinceSnap / GrabTuning.SPINE_PULL_TICKS;
-                float settle = smooth(tear.sinceSnap / GrabAnimationTuning.HEAD_SETTLE_TICKS);
-                tear.pull = lift + GrabGeometry.spineOut(x);
-                tear.tension *= 1.0F - easeOut(tear.sinceSnap / GrabTuning.TEAR_FOLLOW_TICKS);
-                float jerk = x < 1.0F ? GrabAnimationTuning.SPINE_JERK * (1.0F - x) * square(Mth.sin(Mth.PI * LimbTuning.SPINE_VERTEBRAE * x)) : 0.0F;
-                tear.bodyDrag = drag * (1.0F - settle) + jerk;
-                nod *= 1.0F - settle;
-                float swing = GrabAnimationTuning.HEAD_WOBBLE * (float) Math.exp(-tear.sinceSnap / GrabAnimationTuning.HEAD_WOBBLE_DAMPING_TICKS);
-                wobbleX = swing * Mth.sin(Mth.TWO_PI * tear.sinceSnap / GrabAnimationTuning.HEAD_WOBBLE_PERIOD);
-                wobbleZ = 0.6F * swing * Mth.sin(Mth.TWO_PI * tear.sinceSnap / GrabAnimationTuning.HEAD_WOBBLE_PERIOD * 0.7F + 1.3F);
-                tear.limp = smooth(tear.sinceSnap / GrabAnimationTuning.LIMP_TICKS);
-                float throwAt = hold.snapAt + (GrabTuning.HEAD_THROW_TICK - GrabTuning.HEAD_SNAP_TICK);
-                if (withThrow && now > throwAt) {
-                    tear.thrown = true;
-                    tear.sinceThrow = now - throwAt;
-                    tear.throwGrip = head(hold, throwAt, false).headGrip();
-                }
+            return tear;
+        }
+
+        /** The head and the held body as {@code headTear} has them at {@code now}. */
+        private static Tear headOn(HeadTear headTear, float now) {
+            Tear tear = new Tear();
+            tear.headTear = headTear;
+            tear.grip = headTear.grip;
+            tear.bodyDrag = headTear.bodyDrag;
+            tear.bodyDrop = headTear.bodyDrop * GrabGeometry.dropShare();
+            tear.brace = headTear.brace;
+            tear.tension = headTear.tension;
+            tear.limp = headTear.limp;
+            float shake = GrabAnimationTuning.SHAKE_DEGREES * tear.tension * Mth.DEG_TO_RAD;
+            float wobbleX = wave(now, 3.1F) * shake;
+            float wobbleZ = wave(now, 3.7F) * shake;
+            if (headTear.isSnapped()) {
+                float since = headTear.sinceSnap();
+                float swing = GrabAnimationTuning.HEAD_WOBBLE * smooth(since) * (float) Math.exp(-since / GrabAnimationTuning.HEAD_WOBBLE_DAMPING_TICKS);
+                wobbleX += swing * Mth.sin(Mth.TWO_PI * since / GrabAnimationTuning.HEAD_WOBBLE_PERIOD);
+                wobbleZ += 0.6F * swing * Mth.sin(Mth.TWO_PI * since / GrabAnimationTuning.HEAD_WOBBLE_PERIOD * 0.7F + 1.3F);
             }
-            tear.headPivot.set(GrabGeometry.pullDirection(Limb.HEAD)).mul(tear.pull);
-            tear.headTurn.rotationX(nod + wobbleX).rotateZ(wobbleZ);
+            // Swung back away from the throw, which goes to the held body's left.
+            tear.headPivot.set(GrabGeometry.pullDirection(Limb.HEAD)).mul(headTear.lift)
+                    .add(-GrabAnimationTuning.HEAD_SWING_BACK * headTear.swingBack,
+                            headTear.sag + GrabAnimationTuning.HEAD_SWING_BACK_DOWN * headTear.swingBack, 0.0F);
+            tear.headTurn.rotationY(headTear.wrench).rotateX(headTear.nod + wobbleX)
+                    .rotateZ(wobbleZ - GrabAnimationTuning.HEAD_SWING_BACK_ROLL * headTear.swingBack);
             return tear;
         }
 

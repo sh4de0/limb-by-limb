@@ -20,7 +20,7 @@ final class GoreQuads {
         target.draw(poseStack, renderType, (pose, buffer) -> emit(quads, pose, buffer, light, overlay));
     }
 
-    private static void emit(List<TornMesh.Quad> quads, PoseStack.Pose pose, VertexConsumer buffer, int light, int overlay) {
+    static void emit(List<TornMesh.Quad> quads, PoseStack.Pose pose, VertexConsumer buffer, int light, int overlay) {
         Matrix4f matrix = pose.pose();
         Vector3f position = new Vector3f();
         Vector3f normal = new Vector3f();

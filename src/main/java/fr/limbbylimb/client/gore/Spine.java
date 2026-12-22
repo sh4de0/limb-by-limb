@@ -130,6 +130,7 @@ final class Spine {
         } else if (!free) {
             out = Math.max(out, Math.min(LENGTH, pixels(skull.distanceTo(channel.at(0.0F))) / SpineTuning.SLACK));
             free = out >= LENGTH - 1.0E-3F;
+            if (free) whip(skull.subtract(channel.at(0.0F)));
         }
         Vec3 gravity = new Vec3(0.0, -SpineTuning.GRAVITY, 0.0);
         for (int i = 1; i < NODES; i++) {
@@ -146,6 +147,17 @@ final class Spine {
             if (speed.lengthSqr() > SpineTuning.MAX_SPEED * SpineTuning.MAX_SPEED) {
                 last[i] = position[i].subtract(speed.normalize().scale(SpineTuning.MAX_SPEED));
             }
+        }
+    }
+
+    /** The last of it tears free of the body, pulled along {@code pull}: the tail whips up after it and aside. */
+    private void whip(Vec3 pull) {
+        // Across the pull's own lean (towards the grabber): to the body's side.
+        Vec3 aside = new Vec3(-pull.z, 0.0, pull.x).normalize();
+        Vec3 kick = pull.normalize().scale(SpineTuning.WHIP_UP).add(aside.scale(SpineTuning.WHIP_ASIDE)).scale(scale);
+        for (int i = 1; i < NODES; i++) {
+            double share = (double) i / (NODES - 1);
+            last[i] = position[i].subtract(kick.scale(share * share));
         }
     }
 
@@ -365,10 +377,10 @@ final class Spine {
      * {@code back} without twisting (each turned only as much as its link turns from the one above).
      */
     static Quaternionf[] turns(Vec3[] nodes, Vector3fc back) {
-        Quaternionf[] turns = new Quaternionf[NODES - 1];
+        Quaternionf[] turns = new Quaternionf[nodes.length - 1];
         Vector3f carried = new Vector3f(back);
         Vector3f previousAxis = null;
-        for (int i = 0; i < NODES - 1; i++) {
+        for (int i = 0; i < nodes.length - 1; i++) {
             Vec3 d = nodes[i + 1].subtract(nodes[i]);
             Vector3f axis = d.lengthSqr() < 1.0E-12 ? new Vector3f(0.0F, -1.0F, 0.0F) : new Vector3f((float) d.x, (float) d.y, (float) d.z).normalize();
             if (previousAxis != null) new Quaternionf().rotationTo(previousAxis, axis).transform(carried);

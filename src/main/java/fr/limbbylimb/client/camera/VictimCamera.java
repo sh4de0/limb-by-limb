@@ -24,7 +24,7 @@ import org.jetbrains.annotations.Nullable;
  * on, or the scene ends and the player lives on; at once on respawning or leaving the world. Meanwhile the
  * player cannot turn the view, and the game is kept in a detached view so that their own body is drawn.
  *
- * <p>The camera follows the pair (the middle of the grabber's and the victim's eyes, turning with the
+ * <p>It comes closer while a neck tears, and back out as the head goes up. The camera follows the pair (the middle of the grabber's and the victim's eyes, turning with the
  * grabber), keeps out of the blocks as vanilla's third person does (pulled in towards the scene), and stays
  * where it was once the hold is over. Decides each tick ({@link #tick}, from {@code ClientEvents}); the
  * frame's place is applied by {@code mixin.client.mcX.camera.CameraMixin}. Game thread only.
@@ -98,9 +98,10 @@ public final class VictimCamera {
     @Nullable
     public static Shot shot(Entity viewer, float partialTick) {
         if (phase == Phase.OFF || viewer != subject) return null;
-        Vec3 aim = targetO.lerp(target, partialTick);
+        float close = GrabClient.headCloseness(viewer, partialTick);
+        Vec3 aim = targetO.lerp(target, partialTick).subtract(0.0, CameraTuning.CLOSE_LOWER * close, 0.0);
         Vec3 away = direction(Mth.rotLerp(partialTick, yawO, yaw), side);
-        Vec3 place = aim.add(away.scale(room(viewer.level(), viewer, aim, away)));
+        Vec3 place = aim.add(away.scale(Math.min(room(viewer.level(), viewer, aim, away), CameraTuning.DISTANCE * (1.0 - CameraTuning.CLOSER * close))));
         Vec3 look = aim.subtract(place);
         float placeYaw = (float) Math.toDegrees(Math.atan2(-look.x, look.z));
         float placePitch = (float) Math.toDegrees(-Math.atan2(look.y, Math.sqrt(look.x * look.x + look.z * look.z)));

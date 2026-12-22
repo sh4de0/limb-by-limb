@@ -51,6 +51,7 @@ public abstract class AgeableListModelMixin {
             vanilla.run();
             return;
         }
+        GrabPose.noteHeadGear(frame, model, buffer, color);
         LimbPose pose = frame.limbs();
         ModelChanges missing = pose != null ? BentLimbs.hideMissing(model, pose) : MobModels.draw(model, frame);
         // A player split in half: the head and torso are drawn cut apart by the mod.

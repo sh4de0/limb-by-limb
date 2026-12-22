@@ -149,7 +149,8 @@ public final class DevAutoTest {
         all.addAll(DecapitationSteps.steps(mc));
         all.addAll(HandicapSteps.steps(mc));
         all.addAll(MobSteps.steps(mc));
-        all.addAll(TearSteps.steps(mc, FROM.startsWith("tear")));
+        all.addAll(TearSteps.steps(mc, FROM.startsWith("tear") && !FROM.startsWith("tear-head")));
+        all.addAll(TearSteps.headSteps(mc, FROM.startsWith("tear-head")));
         all.addAll(SplitSteps.steps(mc));
         all.addAll(SettingsScreenSteps.steps(mc));
         all.add(endStep(mc));

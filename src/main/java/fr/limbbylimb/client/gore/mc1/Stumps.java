@@ -4,8 +4,10 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import fr.limbbylimb.client.ClientConfig;
 import fr.limbbylimb.client.gore.BodyShape;
 import fr.limbbylimb.client.gore.LimbTearRenderer;
+import fr.limbbylimb.client.gore.NeckTearRenderer;
 import fr.limbbylimb.client.gore.SplitRenderer;
 import fr.limbbylimb.client.gore.StumpRenderer;
+import fr.limbbylimb.client.grab.HeadTear;
 import fr.limbbylimb.client.grab.LimbTear;
 import fr.limbbylimb.client.grab.SplitPose;
 import fr.limbbylimb.client.grab.mc1.GrabPose;
@@ -70,8 +72,9 @@ public final class Stumps {
         StumpRenderer.Body body = new StumpRenderer.Body(null, model.body, limb -> part(model, limb), BodyShape.player(slim(player)), texture(player),
                 limb -> player.isModelPartShown(outerLayer(limb)), ClientConfig.gore(), pose.variantSeed(), light,
                 LivingEntityRenderer.getOverlayCoords(player, 0.0F), 1.0F);
-        StumpRenderer.draw(body, pose.changesModel(), pose::isPresent, GrabPose.headPull(frame), poseStack, new BufferTarget(buffers));
+        StumpRenderer.draw(body, pose.changesModel(), pose::isPresent, null, poseStack, new BufferTarget(buffers));
         tornLimb(frame, body, pose::isPresent, model, poseStack, new BufferTarget(buffers));
+        tornNeck(frame, body, pose::isPresent, model, poseStack, new BufferTarget(buffers));
     }
 
     /**
@@ -83,6 +86,14 @@ public final class Stumps {
         if (tear == null || !tear.isOpen()) return;
         LimbTearRenderer.draw(body, tear, present.test(tear.limb()), GrabPose.heldWeight(frame), poseStack, target);
         GrabPose.drawnTorn(frame, model);
+    }
+
+    /** The neck of a head being torn off the held body, up to {@code model}'s own head, or what is left of it just after. */
+    private static void tornNeck(EntityFrame frame, StumpRenderer.Body body, Predicate<Limb> present, Object model, PoseStack poseStack, DrawTarget target) {
+        HeadTear tear = GrabPose.headTear(frame);
+        if (tear == null) return;
+        GrabPose.drawnNeck(frame, model);
+        NeckTearRenderer.draw(body, tear, present.test(Limb.HEAD), GrabPose.headPull(frame), poseStack, target);
     }
 
     /** A mob's stumps, {@code model}'s parts {@code parts}, its look {@code shape} and {@code texture}. */
@@ -112,8 +123,9 @@ public final class Stumps {
                 ClientConfig.gore() && limbs.kind().bleeds(), limbs.variantSeed(), light, LivingEntityRenderer.getOverlayCoords(frame.entity(), 0.0F), 1.0F);
         poseStack.pushPose();
         if (parts.humanoid() != null && parts.humanoid().young) babyBody(parts.humanoid(), poseStack);
-        StumpRenderer.draw(body, limbs.changesModel(), limbs::isPresent, GrabPose.headPull(frame), poseStack, new BufferTarget(buffers));
+        StumpRenderer.draw(body, limbs.changesModel(), limbs::isPresent, null, poseStack, new BufferTarget(buffers));
         tornLimb(frame, body, limbs::isPresent, model, poseStack, new BufferTarget(buffers));
+        tornNeck(frame, body, limbs::isPresent, model, poseStack, new BufferTarget(buffers));
         poseStack.popPose();
     }
 

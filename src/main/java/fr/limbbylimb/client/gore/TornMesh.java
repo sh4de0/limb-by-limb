@@ -86,6 +86,7 @@ public final class TornMesh {
 
     private final Map<Layer, List<Quad>> quads = new EnumMap<>(Layer.class);
     private final Vector3f center;
+    private int neckQuads;
 
     private TornMesh(Vector3f center) {
         this.center = center;
@@ -144,6 +145,11 @@ public final class TornMesh {
 
     public List<Quad> quads(Layer layer) {
         return quads.get(layer);
+    }
+
+    /** Of a torn-off head, only the neck's skin, without the head on it. */
+    List<Quad> neck() {
+        return quads.get(Layer.SKIN).subList(0, neckQuads);
     }
 
     /** The middle of the piece (model pixels): what a severed limb (or head) turns about. */
@@ -253,6 +259,7 @@ public final class TornMesh {
             for (int i = 0; i < columnsX; i++) for (int k = 0; k < columnsZ; k++) column(i, k);
             if (head) {
                 // The neck's kept end is inside the head, or on the torso's top: never seen.
+                mesh.neckQuads = mesh.quads.get(Layer.SKIN).size();
                 if (part == Part.SEVERED) headCube();
             } else {
                 // The kept end: the top of the shoulder, or the underside of the hand or foot (a leg stump's is under the body).

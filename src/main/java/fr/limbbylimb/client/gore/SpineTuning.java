@@ -37,6 +37,10 @@ final class SpineTuning {
     /** The first vertebrae follow the skull exactly between ticks, the next less and less: this many. */
     static final int ROOT_FOLLOW = 3;
 
+    /** As its last vertebra tears free of the body, its tail whips up and aside this fast (blocks per tick). */
+    static final double WHIP_UP = 0.1;
+    static final double WHIP_ASIDE = 0.2;
+
     // --- From the hand to the thrown head ---
 
     /** The head the server threw starts where the hand held it, and goes its own way over this long. */

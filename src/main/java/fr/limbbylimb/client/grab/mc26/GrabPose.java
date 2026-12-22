@@ -2,18 +2,23 @@ package fr.limbbylimb.client.grab.mc26;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import fr.limbbylimb.client.gore.HeadGear;
 import fr.limbbylimb.client.grab.GrabClient;
 import fr.limbbylimb.client.grab.GrabScene;
+import fr.limbbylimb.client.grab.HeadTear;
 import fr.limbbylimb.client.grab.HeldFrame;
 import fr.limbbylimb.client.grab.LimbTear;
 import fr.limbbylimb.client.grab.SplitPose;
 import fr.limbbylimb.client.mob.ModelChanges;
 import fr.limbbylimb.limb.Limb;
+import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.texture.UvMapping;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -23,6 +28,8 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
+import java.util.List;
+import java.util.UUID;
 import java.util.function.Function;
 
 /**
@@ -48,6 +55,11 @@ public final class GrabPose {
     /** The model whose limb the mod draws half torn off this frame, in its place. */
     @Nullable
     private Object tornModel;
+    /** The body's own model, its neck drawn torn this frame. */
+    @Nullable
+    private Object neckModel;
+    @Nullable
+    private UUID owner;
 
     public static GrabPose of(LivingEntityRenderState state) {
         return ((Holder) state).limbbylimb$grabPose();
@@ -62,6 +74,8 @@ public final class GrabPose {
         pose.asGrabber = null;
         pose.asHeld = null;
         pose.tornModel = null;
+        pose.neckModel = null;
+        pose.owner = entity.getUUID();
         // Only a grab mounts a body on a player: never drawn sitting.
         if (entity.getVehicle() instanceof Player && state instanceof HumanoidRenderState humanoid) humanoid.isPassenger = false;
         GrabScene grabbing = entity instanceof Player player ? GrabClient.asGrabber(player, partialTick) : null;
@@ -73,12 +87,17 @@ public final class GrabPose {
             pose.asGrabber = grabbing;
             // The body turns to face what the hands hold (and back, as they let go).
             float hands = Math.max(grabbing.handWeight(Limb.RIGHT_ARM), grabbing.handWeight(Limb.LEFT_ARM));
-            state.bodyRot = Mth.rotLerp(hands, state.bodyRot, GrabScene.viewYaw((Player) entity, partialTick));
+            state.bodyRot = Mth.rotLerp(hands, state.bodyRot, GrabScene.viewYaw((Player) entity, partialTick) + grabbing.grabberTurn());
             state.y -= grabbing.braceDrop() * Limb.PIXEL * state.scale;
         }
 
         if (held != null) {
             pose.asHeld = held;
+            if (held.letDown() != null) {
+                state.x += held.letDown().x;
+                state.y += held.letDown().y;
+                state.z += held.letDown().z;
+            }
             if (held.holdsBody()) {
                 HeldFrame frame = held.heldFrame();
                 state.x = frame.feet().x;
@@ -172,11 +191,12 @@ public final class GrabPose {
         if (pulled != null) {
             // The head pulled up off the neck, turned as the hand holds it (its hat layer with it, a child).
             float w = held.headWeight() * weight;
+            float moved = w * state.ageScale;
             ModelPart head = parts.apply(Limb.HEAD);
             Quaternionf own = new Quaternionf().rotationZYX(head.zRot, head.yRot, head.xRot);
             Vector3f angles = own.slerp(held.headTurn(), w).getEulerAnglesZYX(new Vector3f());
             head.setRotation(angles.x, angles.y, angles.z);
-            head.setPos(head.x + pulled.x() * w, head.y + pulled.y() * w, head.z + pulled.z() * w);
+            head.setPos(head.x + pulled.x() * moved, head.y + pulled.y() * moved, head.z + pulled.z() * moved);
         }
         // Split in half: each limb goes with its half, turned as the half is where it hangs from.
         SplitPose split = held.holdsBody() ? held.split() : null;
@@ -223,6 +243,29 @@ public final class GrabPose {
     public static LimbTear limbTear(LivingEntityRenderState state) {
         GrabScene held = of(state).asHeld;
         return held == null ? null : held.limbTear();
+    }
+
+    /** The head being torn off the held body this frame, or off and still in the hand; null when there is none. */
+    @Nullable
+    public static HeadTear headTear(LivingEntityRenderState state) {
+        GrabScene held = of(state).asHeld;
+        return held == null ? null : held.headTear();
+    }
+
+    /** {@code model} is the body's own, whose neck is drawn torn this frame: what other models draw over its head is headgear ({@link #noteHeadGear}). */
+    public static void drawnNeck(LivingEntityRenderState state, Object model) {
+        of(state).neckModel = model;
+    }
+
+    /**
+     * {@code model} is about to be drawn for {@code state} with {@code renderType}: over a head being torn off,
+     * still on, its head part is what that head wears ({@link HeadGear}).
+     */
+    public static void noteHeadGear(LivingEntityRenderState state, HumanoidModel<?> model, RenderType renderType, int color, @Nullable UvMapping texels) {
+        GrabPose pose = of(state);
+        HeadTear tear = headTear(state);
+        if (tear == null || tear.isSnapped() || pose.neckModel == null || pose.neckModel == model || pose.owner == null) return;
+        HeadGear.record(pose.owner, renderType, List.of(model.head), model.head.xScale / state.ageScale, color, texels == null ? buffer -> buffer : texels::wrap);
     }
 
     /** How much the held body's limbs follow the grab (1 while held, down to 0 once let go). */

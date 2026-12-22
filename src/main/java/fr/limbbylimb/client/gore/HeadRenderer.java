@@ -14,6 +14,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
 /**
@@ -51,9 +52,12 @@ public final class HeadRenderer {
             view.translate(-center.x() / 16.0F, -center.y() / 16.0F, -center.z() / 16.0F);
             GoreQuads.draw(target, view, RenderType.entityTranslucent(skin), mesh.quads(TornMesh.Layer.SKIN), light, overlay);
             GoreQuads.draw(target, view, RenderType.entityTranslucent(skin), mesh.quads(TornMesh.Layer.SLEEVE), light, overlay);
-            if (gore) GoreQuads.draw(target, view, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.GORE), light, overlay);
+            RenderType inside = gore ? RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE) : RenderType.entityTranslucent(skin);
+            if (gore) GoreQuads.draw(target, view, inside, mesh.quads(TornMesh.Layer.GORE), light, overlay);
+            HeadGear.draw(target, view, head.gear(), light, overlay);
+            if (head.tear() != null) GoreQuads.draw(target, view, inside, NeckTearRenderer.shredsUnderHead(head.tear(), look.shape(), seed, gore), light, overlay);
             view.popPose();
-            RenderType vertebrae = gore ? RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE) : RenderType.entityTranslucent(skin);
+            if (head.tear() != null && head.hole() != null) threads(target, view, camera, head, look.shape(), seed, gore, inside, scale, light);
             Vec3[] nodes = head.nodes();
             for (int i = 0; i < nodes.length - 1; i++) {
                 Vec3 middle = nodes[i].add(nodes[i + 1]).scale(0.5);
@@ -62,10 +66,27 @@ public final class HeadRenderer {
                 view.translate(v.x, v.y, v.z);
                 Poses.rotate(view, head.turns()[i]);
                 view.scale(scale, scale, scale);
-                GoreQuads.draw(target, view, vertebrae, SpineMesh.of(i, seed, gore, look.shape()),
+                GoreQuads.draw(target, view, inside, SpineMesh.of(i, seed, gore, look.shape()),
                         LevelRenderer.getLightColor(level, BlockPos.containing(middle)), overlay);
                 view.popPose();
             }
         }
+    }
+
+    /** The threads between the spine and the hole it comes out of, in pixels of the body around the hole. */
+    private static void threads(DrawTarget target, PoseStack view, Vec3 camera, Decapitations.DrawnHead head, BodyShape shape, int seed, boolean gore,
+                                RenderType texture, float scale, int light) {
+        Vector3f[] nodes = new Vector3f[head.nodes().length];
+        for (int i = 0; i < nodes.length; i++) {
+            Vec3 from = head.nodes()[i].subtract(head.hole()).scale(16.0 / scale);
+            nodes[i] = new Vector3f((float) -from.x, (float) -from.y, (float) from.z);
+        }
+        TissueStrands.Paint paint = NeckTearRenderer.paint(gore, new NeckTearRenderer.NeckSkin(shape.head(), shape.neckWidth() / 2.0F), true);
+        view.pushPose();
+        Vec3 at = head.hole().subtract(camera);
+        view.translate(at.x, at.y, at.z);
+        view.scale(-scale, -scale, scale);
+        GoreQuads.draw(target, view, texture, SpineThreads.of(head.tear(), nodes, new Vector3f(), seed, paint), light, OverlayTexture.NO_OVERLAY);
+        view.popPose();
     }
 }

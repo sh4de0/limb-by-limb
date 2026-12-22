@@ -4,6 +4,7 @@ import fr.limbbylimb.client.KeyBindings;
 import fr.limbbylimb.client.dev.DevAutoTest.Step;
 import fr.limbbylimb.client.gore.Blood;
 import fr.limbbylimb.client.grab.GrabClient;
+import fr.limbbylimb.grab.GrabTuning;
 import fr.limbbylimb.client.limb.LimbPresence;
 import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.limb.SeveredLimb;
@@ -268,7 +269,7 @@ final class MobSteps {
                 () -> grabbed != null && !LimbPresence.isPresent(grabbed, Limb.RIGHT_ARM))));
         steps.add(new Step("mobs-grab-torn-wait", 3, () -> {}));
         steps.add(new Step("mobs-grab-torn-shot", 25, () -> DevAutoTest.shot(mc, "mobs-grab-torn")));
-        steps.add(new Step("mobs-grab-head", 24, () -> GrabClient.tear(Limb.HEAD)));
+        steps.add(new Step("mobs-grab-head", GrabTuning.HEAD_SNAP_TICK + 6, () -> GrabClient.tear(Limb.HEAD)));
         steps.add(new Step("mobs-grab-head-shot", 0, () -> {
             DevAutoTest.shot(mc, "mobs-grab-head");
             DevAutoTest.waitUntil("the grabbed zombie dead", 60, () -> grabbed == null || grabbed.isDeadOrDying());

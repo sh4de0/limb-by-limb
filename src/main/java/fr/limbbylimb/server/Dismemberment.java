@@ -89,10 +89,10 @@ final class Dismemberment {
     /**
      * The head a grabber tore off, thrown away from their hand: where it was then, its pull
      * {@code pullPixels} along {@link GrabGeometry#pullDirection} from the neck of the body placed as
-     * {@code frame}, carried along with the grabber's {@code carried} motion.
+     * {@code frame} and let down by {@code dropPixels}, carried along with the grabber's {@code carried} motion.
      */
-    static void throwHead(LivingEntity body, BodyFrame frame, float pullPixels, Vec3 carried) {
-        Vector3f center = new Vector3f(GrabGeometry.pullDirection(Limb.HEAD)).mul(pullPixels).add(SeveredLimb.HEAD_CENTER);
+    static void throwHead(LivingEntity body, BodyFrame frame, float pullPixels, float dropPixels, Vec3 carried) {
+        Vector3f center = new Vector3f(GrabGeometry.pullDirection(Limb.HEAD)).mul(pullPixels).add(SeveredLimb.HEAD_CENTER).add(0.0F, dropPixels, 0.0F);
         Vec3 motion = GrabGeometry.toWorldDirection(frame, GrabGeometry.headThrowDirection()).normalize()
                 .scale(GrabTuning.HEAD_THROW_SPEED)
                 .add(0.0, GrabTuning.HEAD_THROW_UP, 0.0)

@@ -65,6 +65,13 @@ public final class ModelShapes {
         return new BodyShape(limbs, CubeSkin.of(head), null, headModel, Math.max(Math.abs(body.minX), Math.abs(body.maxX)), body.minY);
     }
 
+    /** Every face of {@code part}'s boxes and its visible children's, in its own space (model pixels). */
+    static List<TornMesh.Quad> quads(ModelPart part) {
+        List<TornMesh.Quad> quads = new ArrayList<>();
+        addQuads(part, new Matrix4f(), quads);
+        return quads;
+    }
+
     @Nullable
     private static ModelPart.Cube firstCube(ModelPart part) {
         List<ModelPart.Cube> cubes = ModelGeometry.cubes(part);

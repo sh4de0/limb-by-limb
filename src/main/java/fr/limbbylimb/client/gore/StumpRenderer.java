@@ -120,7 +120,7 @@ public final class StumpRenderer {
      * Into the torso's space, from the top of its box (where a player's torso has its pivot), at its gore's
      * scale: in place of the torso's own scale (a small armour stand's), as for the limbs.
      */
-    private static void torsoTop(Body body, PoseStack poseStack) {
+    static void torsoTop(Body body, PoseStack poseStack) {
         if (body.root() != null) body.root().translateAndRotate(poseStack);
         ModelPart torso = body.torso();
         poseStack.translate(torso.x / 16.0F, torso.y / 16.0F, torso.z / 16.0F);

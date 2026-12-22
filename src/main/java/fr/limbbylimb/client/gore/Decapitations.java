@@ -3,6 +3,7 @@ package fr.limbbylimb.client.gore;
 import fr.limbbylimb.client.ClientConfig;
 import fr.limbbylimb.client.grab.GrabClient;
 import fr.limbbylimb.client.grab.GrabScene;
+import fr.limbbylimb.client.grab.HeadTear;
 import fr.limbbylimb.client.grab.HeldFrame;
 import fr.limbbylimb.client.limb.LimbPresence;
 import fr.limbbylimb.limb.BodyFrame;
@@ -47,7 +48,7 @@ import java.util.UUID;
 public final class Decapitations {
 
     /** Where the spine leaves the head (its own pixels): the socket at the back of its neck. */
-    private static final Vector3fc SPINE_ROOT = new Vector3f(0.0F, Limb.HEAD.tearY() - GoreTuning.NECK_SOCKET, LimbTuning.SPINE_DEPTH);
+    static final Vector3fc SPINE_ROOT = new Vector3f(0.0F, Limb.HEAD.tearY() - GoreTuning.NECK_SOCKET, LimbTuning.SPINE_DEPTH);
     private static final Vector3fc BACK = new Vector3f(0.0F, 0.0F, 1.0F);
     /** Down the neck, out of the head (the head's own space, y down). */
     private static final Vector3fc NECK = new Vector3f(0.0F, 1.0F, 0.0F);
@@ -77,6 +78,8 @@ public final class Decapitations {
         int popped;
         /** Head entities of the same owner from before this tear (earlier heads still lying about): never this one's. */
         final Set<Integer> earlier = new HashSet<>();
+        /** What it wears. */
+        List<HeadGear.Layer> gear = List.of();
 
         Severed(UUID owner, BodyKind kind, @Nullable BodyFrame body, boolean held) {
             this.owner = owner;
@@ -89,10 +92,12 @@ public final class Decapitations {
     /**
      * One head as a frame draws it ({@code id}: which head torn off on this client, the latest the highest):
      * its placement, its spine's nodes and each vertebra's turn (world), and for the automatic test, where
-     * the grabber's hand grips it and is aimed (null once thrown).
+     * the grabber's hand grips it and is aimed (null once thrown); and while it is in the hand, its tear and
+     * the hole its spine comes out of (world); and what the head wears.
      */
     public record DrawnHead(UUID owner, int id, BodyKind kind, float time, HeadPlacement placement, Vec3[] nodes, Quaternionf[] turns,
-                            @Nullable Vec3 grip, @Nullable Vec3 handTarget) {}
+                            @Nullable Vec3 grip, @Nullable Vec3 handTarget, @Nullable HeadTear tear, @Nullable Vec3 hole,
+                            List<HeadGear.Layer> gear) {}
 
     private static final Map<UUID, Severed> HEADS = new HashMap<>();
     /** Earlier heads of owners who lost a new one since (respawned in between), followed as long as their entity lasts. */
@@ -117,6 +122,7 @@ public final class Decapitations {
         boolean held = owner != null && GrabClient.isTearingHead(owner);
         BodyFrame body = owner == null || held ? null : new BodyFrame(owner.position(), owner.yBodyRot, LimbBodies.frameScale(owner));
         Severed head = new Severed(player, kind, body, held);
+        if (held) head.gear = HeadGear.take(player);
         for (Entity entity : level.entitiesForRendering()) {
             if (entity instanceof SeveredLimb severed && severed.limb().isHead() && severed.owner().equals(player)) head.earlier.add(severed.getId());
         }
@@ -186,8 +192,7 @@ public final class Decapitations {
         }
         if (placement == null) return head.age < SpineTuning.LOST_TICKS;
         Vec3 skull = placement.toWorld(SPINE_ROOT);
-        Vector3f down = placement.direction(NECK).normalize();
-        Vec3 neck = new Vec3(down.x, down.y, down.z);
+        Vec3 neck = neck(placement);
         if (head.spine == null) {
             Vec3 previousSkull = before != null ? before.toWorld(SPINE_ROOT) : skull;
             head.spine = new Spine(level, skull, previousSkull, neck, placement.scale(), channel, laid(head));
@@ -199,6 +204,12 @@ public final class Decapitations {
             Blood.drip(head.spine.end(), new Vec3((RANDOM.nextDouble() - 0.5) * 0.02, -0.02, (RANDOM.nextDouble() - 0.5) * 0.02));
         }
         return thrown != null || inHand || head.age < SpineTuning.LOST_TICKS;
+    }
+
+    /** The way the neck points out of a head placed as {@code placement} (world, unit). */
+    private static Vec3 neck(HeadPlacement placement) {
+        Vector3f down = placement.direction(NECK).normalize();
+        return new Vec3(down.x, down.y, down.z);
     }
 
     /** Each vertebra coming out of the body cracks. */
@@ -266,7 +277,6 @@ public final class Decapitations {
         List<Severed> heads = new ArrayList<>(EARLIER);
         heads.addAll(HEADS.values());
         for (Severed head : heads) {
-            if (head.spine == null) continue;
             SeveredLimb thrown = head.entityId >= 0 && level.getEntity(head.entityId) instanceof SeveredLimb severed ? severed : null;
             // Its entity gone from this client (sunk away, out of sight, or the dead viewer left the world): forgotten at the tick's end.
             if (head.entityId >= 0 && thrown == null) continue;
@@ -274,6 +284,8 @@ public final class Decapitations {
             Spine.Channel channel = null;
             Vec3 grip = null;
             Vec3 handTarget = null;
+            HeadTear tear = null;
+            Vec3 hole = null;
             float sink = 0.0F;
             if (thrown != null) {
                 placement = placement(head, thrown, partialTick);
@@ -284,6 +296,8 @@ public final class Decapitations {
                 if (scene != null && scene.heldHead() != null) {
                     placement = scene.heldHead();
                     channel = channel(scene.heldFrame());
+                    hole = channel.at(0.0F);
+                    tear = scene.headTear();
                     grip = scene.headGrip();
                     handTarget = scene.tearingHandTarget();
                 } else {
@@ -291,10 +305,16 @@ public final class Decapitations {
                 }
             }
             if (placement == null) continue;
+            if (head.spine == null) {
+                // Torn off since the last tick: this frame already shows it in the hand.
+                if (channel == null) continue;
+                Vec3 skull = placement.toWorld(SPINE_ROOT);
+                head.spine = new Spine(level, skull, skull, neck(placement), placement.scale(), channel, null);
+            }
             Vec3[] nodes = head.spine.drawn(partialTick, placement.toWorld(SPINE_ROOT), channel);
             // A thrown head sinking away at the end of its time takes its spine down with it.
             if (sink > 0) for (int i = 0; i < nodes.length; i++) nodes[i] = nodes[i].subtract(0.0, sink, 0.0);
-            DrawnHead frame = new DrawnHead(head.owner, head.id, head.kind, time, placement, nodes, Spine.turns(nodes, placement.direction(BACK)), grip, handTarget);
+            DrawnHead frame = new DrawnHead(head.owner, head.id, head.kind, time, placement, nodes, Spine.turns(nodes, placement.direction(BACK)), grip, handTarget, tear, hole, head.gear);
             drawn.add(frame);
             if (recording) RECORDED.add(frame);
         }
@@ -336,5 +356,6 @@ public final class Decapitations {
         HEADS.clear();
         EARLIER.clear();
         RECORDED.clear();
+        HeadGear.clear();
     }
 }

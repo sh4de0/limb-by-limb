@@ -14,6 +14,9 @@ public final class CameraTuning {
     public static final double SIDE_ANGLE = 15.0;
     /** What it looks at, this much above the middle between the grabber's eyes and the victim's. */
     public static final double TARGET_RAISE = 0.2;
+    /** While a neck tears, it comes this much closer (share of the way), looking lower, at the neck; then back out with the head. */
+    public static final double CLOSER = 0.3;
+    public static final double CLOSE_LOWER = 0.2;
     /** The camera keeps this far from the blocks, as vanilla's third person does. */
     public static final double WALL_MARGIN = 0.1;
 

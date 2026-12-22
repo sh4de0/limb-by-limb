@@ -2,7 +2,7 @@ package fr.limbbylimb.grab;
 
 import fr.limbbylimb.limb.BodyFrame;
 import fr.limbbylimb.limb.Limb;
-import fr.limbbylimb.limb.LimbTuning;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
@@ -84,40 +84,26 @@ public final class GrabGeometry {
     }
 
     /**
-     * How far the head being torn off has moved along its pull ({@link #pullDirection}), {@code ticks}
-     * into the tear on the server's timeline (model pixels, negative: pushed down): pushed in, lifted while
-     * the neck stretches, then, past the snap, out as the spine comes after it, in jerks, one per vertebra.
-     * The server throws the head from there; the clients start from it and add the shaking.
+     * How far the torn-off head is from its place along its pull ({@link #pullDirection}), {@code ticks} into
+     * the tear on the server's timeline (model pixels): up as the spine comes out. The server throws the
+     * head from about there; the clients draw it going up in heaves ({@code client.grab.HeadTear}).
      */
     public static float headPull(float ticks) {
-        int windup = GrabTuning.HEAD_REACH_TICKS + GrabTuning.HEAD_WINDUP_TICKS;
-        if (ticks < GrabTuning.HEAD_REACH_TICKS) return 0.0F;
-        if (ticks < windup) {
-            float x = smooth((ticks - GrabTuning.HEAD_REACH_TICKS) / GrabTuning.HEAD_WINDUP_TICKS);
-            return -GrabTuning.HEAD_WINDUP_PUSH * (float) Math.sin(Math.PI / 2 * x);
-        }
-        if (ticks < GrabTuning.HEAD_SNAP_TICK) {
-            float u = Math.min(1.0F, (ticks - windup) / GrabTuning.HEAD_TENSION_TICKS);
-            return -GrabTuning.HEAD_WINDUP_PUSH + (GrabTuning.HEAD_TENSION_LIFT + GrabTuning.HEAD_WINDUP_PUSH) * u * u;
-        }
-        return GrabTuning.HEAD_TENSION_LIFT + spineOut((ticks - GrabTuning.HEAD_SNAP_TICK) / GrabTuning.SPINE_PULL_TICKS);
+        return Mth.lerp(spineOut(ticks), GrabTuning.HEAD_SNAP_LIFT, GrabTuning.HEAD_HELD_LIFT);
     }
 
-    /**
-     * How far the head has gone past the snap, {@code x} (0 to 1) through the spine's pull (model pixels):
-     * fast at first, slower as more of the spine is out, catching once per vertebra (never going back).
-     */
-    public static float spineOut(float x) {
-        float t = Math.min(1.0F, Math.max(0.0F, x));
-        float eased = 1.0F - (1.0F - t) * (1.0F - t);
-        int vertebrae = LimbTuning.SPINE_VERTEBRAE;
-        float jerks = eased - 0.7F * (float) Math.sin(2.0 * Math.PI * vertebrae * eased) / (2.0F * (float) Math.PI * vertebrae);
-        return (vertebrae * LimbTuning.SPINE_PITCH + GrabTuning.SPINE_SLACK) * jerks;
+    /** How far the grabber has let the body down by then (model pixels). */
+    public static float headDrop(float ticks) {
+        return dropShare() * Mth.lerp(spineOut(ticks), GrabTuning.HEAD_SNAP_DROP, GrabTuning.HEAD_HELD_DROP);
     }
 
-    private static float smooth(float t) {
-        float x = Math.min(1.0F, Math.max(0.0F, t));
-        return x * x * (3.0F - 2.0F * x);
+    /** How much of its fall the body is let down by, as low as it is held. */
+    public static float dropShare() {
+        return longArms ? 1.0F : GrabTuning.SHORT_ARMS_DROP;
+    }
+
+    private static float spineOut(float ticks) {
+        return Mth.clamp((ticks - GrabTuning.HEAD_SNAP_TICK) / GrabTuning.SPINE_PULL_TICKS, 0.0F, 1.0F);
     }
 
     /** Where the tearing hand grips {@code limb}, down from its pivot (model pixels): the forearm, just above the knee, or (up) the head. */

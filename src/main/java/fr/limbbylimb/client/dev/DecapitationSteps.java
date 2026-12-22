@@ -304,7 +304,7 @@ final class DecapitationSteps {
             if (!host) checkVictimCamera(mc, "as the head tear starts");
         });
         GrabSteps.at(steps, name + "-windup", grabber, GrabClient.Timing::sinceTear, 7.0F, () -> DevAutoTest.shot(mc, name + "-windup"));
-        GrabSteps.at(steps, name + "-tension", grabber, GrabClient.Timing::sinceTear, 16.0F, () -> {
+        GrabSteps.at(steps, name + "-tension", grabber, GrabClient.Timing::sinceTear, GrabTuning.HEAD_SNAP_TICK - 5.0F, () -> {
             DevAutoTest.shot(mc, name + "-tension");
             if (host) GrabSteps.filmFromFront();
             else checkCameraAway(mc);
@@ -320,7 +320,7 @@ final class DecapitationSteps {
             if (host) GrabSteps.filmFromSide(mc);
         });
         if (host) steps.add(new Step(name + "-spine-side", 0, () -> DevAutoTest.shot(mc, name + "-spine-side")));
-        GrabSteps.at(steps, name + "-out", grabber, GrabClient.Timing::sinceSnap, 16.0F, () -> {
+        GrabSteps.at(steps, name + "-out", grabber, GrabClient.Timing::sinceSnap, GrabTuning.SPINE_PULL_TICKS + 1.0F, () -> {
             DevAutoTest.shot(mc, name + "-out");
             checkSpineComingOut(mc, grabber.get(), LimbTuning.SPINE_VERTEBRAE, LimbTuning.SPINE_VERTEBRAE);
             if (host) GrabSteps.firstPerson(mc);

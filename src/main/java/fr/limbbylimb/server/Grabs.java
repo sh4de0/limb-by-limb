@@ -267,7 +267,7 @@ public final class Grabs {
     private static void throwHead(Hold hold) {
         if (!hold.headInHand) return;
         hold.headInHand = false;
-        Dismemberment.throwHead(hold.held, heldFrame(hold), GrabGeometry.headPull(hold.tearTicks), carried(hold));
+        Dismemberment.throwHead(hold.held, heldFrame(hold), GrabGeometry.headPull(hold.tearTicks), GrabGeometry.headDrop(hold.tearTicks), carried(hold));
         if (!(hold.held instanceof ServerPlayer)) Dismemberment.decapitated(hold.held, hold.grabber);
     }
 

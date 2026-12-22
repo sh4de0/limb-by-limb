@@ -4,8 +4,10 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import fr.limbbylimb.client.ClientConfig;
 import fr.limbbylimb.client.gore.BodyShape;
 import fr.limbbylimb.client.gore.LimbTearRenderer;
+import fr.limbbylimb.client.gore.NeckTearRenderer;
 import fr.limbbylimb.client.gore.SplitRenderer;
 import fr.limbbylimb.client.gore.StumpRenderer;
+import fr.limbbylimb.client.grab.HeadTear;
 import fr.limbbylimb.client.grab.LimbTear;
 import fr.limbbylimb.client.grab.SplitPose;
 import fr.limbbylimb.client.grab.mc26.GrabPose;
@@ -65,8 +67,9 @@ public final class Stumps {
         StumpRenderer.Body body = new StumpRenderer.Body(model.root(), model.body, limb -> part(model, limb), shape, state.skin.body().texturePath(),
                 limb -> showsOuterLayer(state, limb), ClientConfig.gore(), pose.variantSeed(), state.lightCoords,
                 LivingEntityRenderer.getOverlayCoords(state, 0.0F), 1.0F);
-        StumpRenderer.draw(body, pose.changesModel(), pose::isPresent, GrabPose.headPull(state), poseStack, new SubmitTarget(collector));
+        StumpRenderer.draw(body, pose.changesModel(), pose::isPresent, null, poseStack, new SubmitTarget(collector));
         tornLimb(state, body, pose::isPresent, model, poseStack, new SubmitTarget(collector));
+        tornNeck(state, body, pose::isPresent, model, poseStack, new SubmitTarget(collector));
     }
 
     /**
@@ -78,6 +81,14 @@ public final class Stumps {
         if (tear == null || !tear.isOpen()) return;
         LimbTearRenderer.draw(body, tear, present.test(tear.limb()), GrabPose.heldWeight(state), poseStack, target);
         GrabPose.drawnTorn(state, model);
+    }
+
+    /** The neck of a head being torn off the held body, up to {@code model}'s own head, or what is left of it just after. */
+    private static void tornNeck(LivingEntityRenderState state, StumpRenderer.Body body, Predicate<Limb> present, Object model, PoseStack poseStack, DrawTarget target) {
+        HeadTear tear = GrabPose.headTear(state);
+        if (tear == null) return;
+        GrabPose.drawnNeck(state, model);
+        NeckTearRenderer.draw(body, tear, present.test(Limb.HEAD), GrabPose.headPull(state), poseStack, target);
     }
 
     /**
@@ -102,8 +113,9 @@ public final class Stumps {
         StumpRenderer.Body body = new StumpRenderer.Body(parts.root(), parts.body(), parts::part, shape, texture, limb -> false,
                 ClientConfig.gore() && limbs.kind().bleeds(), limbs.variantSeed(), state.lightCoords,
                 LivingEntityRenderer.getOverlayCoords(state, 0.0F), scale);
-        StumpRenderer.draw(body, limbs.changesModel(), limbs::isPresent, GrabPose.headPull(state), poseStack, new SubmitTarget(collector));
+        StumpRenderer.draw(body, limbs.changesModel(), limbs::isPresent, null, poseStack, new SubmitTarget(collector));
         tornLimb(state, body, limbs::isPresent, model, poseStack, new SubmitTarget(collector));
+        tornNeck(state, body, limbs::isPresent, model, poseStack, new SubmitTarget(collector));
     }
 
     @Nullable

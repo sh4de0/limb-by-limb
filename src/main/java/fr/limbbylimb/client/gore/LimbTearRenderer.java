@@ -136,14 +136,18 @@ public final class LimbTearRenderer {
         GoreQuads.draw(target, poseStack, texture, mesh.quads(TornMesh.Layer.SKIN), body.light(), body.overlay());
         if (outer) GoreQuads.draw(target, poseStack, texture, mesh.quads(TornMesh.Layer.SLEEVE), body.light(), body.overlay());
         if (body.gore()) {
-            float out = Mth.lerp(GoreFaces.smooth((tear.opening() - OUT_FROM) / (OUT_TO - OUT_FROM)), -TUCKED_IN, STICKS_OUT);
-            tuckedIn(body, mesh.quads(TornMesh.Layer.GORE), box, out, poseStack, target);
+            tuckedIn(body, mesh.quads(TornMesh.Layer.GORE), box, sticksOut(tear.opening()), poseStack, target);
         }
         poseStack.popPose();
     }
 
+    /** How far what sticks out of a wound shows past the skin (model pixels) once it is open by {@code opening} (0 to 1). */
+    static float sticksOut(float opening) {
+        return Mth.lerp(GoreFaces.smooth((opening - OUT_FROM) / (OUT_TO - OUT_FROM)), -TUCKED_IN, STICKS_OUT);
+    }
+
     /** {@code quads} kept within {@code box}'s sides, but for {@code out} (model pixels). */
-    private static void tuckedIn(StumpRenderer.Body body, List<TornMesh.Quad> quads, BodyShape.LimbBox box, float out, PoseStack poseStack,
+    static void tuckedIn(StumpRenderer.Body body, List<TornMesh.Quad> quads, BodyShape.LimbBox box, float out, PoseStack poseStack,
                                  DrawTarget target) {
         int light = body.light();
         int overlay = body.overlay();

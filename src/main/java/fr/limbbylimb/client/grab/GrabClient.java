@@ -4,6 +4,7 @@ import fr.limbbylimb.client.ClientConfig;
 import fr.limbbylimb.client.Hud;
 import fr.limbbylimb.client.KeyBindings;
 import fr.limbbylimb.client.gore.Blood;
+import fr.limbbylimb.client.gore.HeadGear;
 import fr.limbbylimb.client.gore.HeadPlacement;
 import fr.limbbylimb.client.gore.SeveredLimbDrawing;
 import fr.limbbylimb.client.gore.TearEffects;
@@ -99,6 +100,12 @@ public final class GrabClient {
         float snapAt = Float.NaN;
         float releasedAt = Float.NaN;
         float releasedYaw;
+        /** From the held body's own place to where it was drawn when let go (world). */
+        Vec3 releasedOffset = Vec3.ZERO;
+        /** The head's tear, as it was at the last tick, to play each of its events once. */
+        @Nullable
+        private HeadTear.Event headEvent;
+        private int heave = -1;
         final Vector3f[] releasedHands = new Vector3f[Limb.values().length];
         private float roll;
         private float pitch;
@@ -204,6 +211,9 @@ public final class GrabClient {
             current.tearStart = received();
             current.snapAt = Float.NaN;
             current.tearEvent = null;
+            current.headEvent = null;
+            if (current.tearing.isHead() && held != null) HeadGear.forget(held.getUUID());
+            current.heave = -1;
             current.limbHandedOver = false;
         }
     }
@@ -228,11 +238,12 @@ public final class GrabClient {
             GrabScene last = GrabScene.compute(hold, grabbing, held instanceof LivingEntity living ? living : null, 1.0F);
             for (Limb arm : new Limb[] {Limb.RIGHT_ARM, Limb.LEFT_ARM}) hold.releasedHands[arm.ordinal()] = last.handModel[arm.ordinal()];
             hold.releasedYaw = last.heldFrame().bodyYaw();
+            hold.releasedOffset = last.heldFrame().feet().subtract(GrabGeometry.heldFeet(grabbing.position(), grabbing.getYRot(), grabbing.getScale()));
             if (held instanceof LivingEntity living) {
                 living.yBodyRot = living.yBodyRotO = hold.releasedYaw;
             }
         }
-        if (hold.tearing != null && !hold.tearing.isHead() && Float.isNaN(hold.snapAt)) {
+        if (hold.tearing != null && Float.isNaN(hold.snapAt)) {
             hold.releasedTear = hold.tearing;
             hold.releasedTearFor = Math.min(received() - hold.tearStart, GrabTuning.snapTick(hold.tearing));
         }
@@ -320,16 +331,19 @@ public final class GrabClient {
             if (mc.level.getEntity(hold.heldId) instanceof LivingEntity held) held.yBodyRot = GrabGeometry.heldYaw(grabbing.getYRot());
             if (hold.splitting) splitting(mc, hold, grabbing, now - hold.splitStart);
             if (hold.tearing != null) {
-                boolean head = hold.tearing.isHead();
                 int snapTick = GrabTuning.snapTick(hold.tearing);
                 int afterSnap = GrabTuning.totalTicks(hold.tearing) - snapTick;
-                int strainTick = GrabTuning.HEAD_REACH_TICKS + GrabTuning.HEAD_WINDUP_TICKS;
                 boolean snapDone = !Float.isNaN(hold.snapAt) && now - hold.snapAt >= afterSnap;
                 boolean snapMissed = Float.isNaN(hold.snapAt) && now - hold.tearStart > snapTick + GrabAnimationTuning.SNAP_WAIT_TICKS;
                 if (snapDone || snapMissed) hold.tearing = null;
-                else if (head && now - hold.tearStart == strainTick) strain(mc, hold);
-                else if (!head && mc.level.getEntity(hold.heldId) instanceof LivingEntity held) {
-                    hold.tearEvent = LimbTearEvents.tick(GrabScene.compute(hold, grabbing, held, 0.0F), held, hold.tearEvent, hold.random());
+                else if (mc.level.getEntity(hold.heldId) instanceof LivingEntity held) {
+                    GrabScene scene = GrabScene.compute(hold, grabbing, held, 0.0F);
+                    if (scene.headTear() == null) {
+                        hold.tearEvent = LimbTearEvents.tick(scene, held, hold.tearEvent, hold.random());
+                    } else {
+                        hold.headEvent = HeadTearEvents.neck(scene, held, hold.headEvent, hold.random());
+                        hold.heave = HeadTearEvents.spine(scene, held, hold.heave, hold.random());
+                    }
                 }
             }
         }
@@ -495,14 +509,6 @@ public final class GrabClient {
         }
     }
 
-    /** The pull begins: the held player cries out, the limb creaks. */
-    private static void strain(Minecraft mc, Hold hold) {
-        Entity held = mc.level.getEntity(hold.heldId);
-        if (held == null) return;
-        play(held, cry(held), 0.8F, 1.35F);
-        play(held, ClientConfig.gore() ? SoundEvents.HONEY_BLOCK_SLIDE : SoundEvents.WOOL_HIT, 1.0F, 0.6F);
-    }
-
     /** Replaces vanilla's "press sneak to dismount" (sneaking does not let go here) with who holds the local player. */
     private static void tellHeld(Minecraft mc) {
         LocalPlayer player = mc.player;
@@ -542,6 +548,12 @@ public final class GrabClient {
     public static boolean isTearingHead(Entity player) {
         Hold hold = heldBy(player);
         return hold != null && hold.tearing == Limb.HEAD;
+    }
+
+    /** How close to look at {@code player}'s neck being torn through (0 to 1; 0 when their head is not being torn off). */
+    public static float headCloseness(Entity player, float partialTick) {
+        GrabScene scene = player instanceof LivingEntity body ? asHeld(body, partialTick) : null;
+        return scene == null || scene.headTear() == null ? 0.0F : scene.headTear().closeness();
     }
 
     /** Whether {@code player} is held by someone whose hand has {@code limb}, to tear it off. */
