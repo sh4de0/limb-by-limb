@@ -62,7 +62,7 @@ public final class HeadGear {
 
     static void draw(DrawTarget target, PoseStack poseStack, List<Layer> layers, int light, int overlay) {
         for (Layer layer : layers) {
-            target.draw(poseStack, layer.renderType(), (pose, buffer) -> GoreQuads.emit(layer.quads(), pose, layer.texels().apply(buffer), light, overlay));
+            target.draw(poseStack, layer.renderType(), (pose, buffer) -> GoreQuads.emit(layer.quads(), pose, layer.texels().apply(buffer), light, overlay, GoreQuads.UNTINTED));
         }
     }
 

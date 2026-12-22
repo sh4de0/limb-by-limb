@@ -1,6 +1,7 @@
 package fr.limbbylimb.client.gore.mc1;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.limbbylimb.client.ClientConfig;
 import fr.limbbylimb.client.gore.BodyShape;
 import fr.limbbylimb.client.gore.LimbTearRenderer;
@@ -11,7 +12,9 @@ import fr.limbbylimb.client.grab.HeadTear;
 import fr.limbbylimb.client.grab.LimbTear;
 import fr.limbbylimb.client.grab.SplitPose;
 import fr.limbbylimb.client.grab.mc1.GrabPose;
+import fr.limbbylimb.client.mob.ModelChanges;
 import fr.limbbylimb.client.mob.mc1.MobLimbs;
+import fr.limbbylimb.client.mob.mc1.MobModels;
 import fr.limbbylimb.client.mob.mc1.MobParts;
 import fr.limbbylimb.client.pose.LimbPose;
 import fr.limbbylimb.client.pose.mc1.BentLimbs;
@@ -56,6 +59,7 @@ public final class Stumps {
         if (pose == null || frame.entity().isInvisible() || !(frame.entity() instanceof AbstractClientPlayer player)) return;
         SplitPose split = GrabPose.split(frame);
         if (split != null) {
+            GrabPose.cut(frame, model);
             List<ModelPart> limbs = new ArrayList<>();
             for (Limb limb : Limb.LIMBS) {
                 if (!pose.isPresent(limb)) continue;
@@ -72,9 +76,27 @@ public final class Stumps {
         StumpRenderer.Body body = new StumpRenderer.Body(null, model.body, limb -> part(model, limb), BodyShape.player(slim(player)), texture(player),
                 limb -> player.isModelPartShown(outerLayer(limb)), ClientConfig.gore(), pose.variantSeed(), light,
                 LivingEntityRenderer.getOverlayCoords(player, 0.0F), 1.0F);
-        StumpRenderer.draw(body, pose.changesModel(), pose::isPresent, null, poseStack, new BufferTarget(buffers));
+        StumpRenderer.draw(body, pose.changesModel(), pose::isPresent, poseStack, new BufferTarget(buffers));
         tornLimb(frame, body, pose::isPresent, model, poseStack, new BufferTarget(buffers));
         tornNeck(frame, body, pose::isPresent, model, poseStack, new BufferTarget(buffers));
+    }
+
+    /**
+     * {@code model}, something a body being split in half wears (its armour, a mob's outer clothes), has just
+     * been drawn for {@code frame} without its head and torso: they are drawn cut apart like the body.
+     */
+    public static void submitWorn(EntityFrame frame, HumanoidModel<?> model, PoseStack poseStack, VertexConsumer buffer, int light, int overlay,
+                                  int color) {
+        SplitPose split = GrabPose.splitWorn(frame, model);
+        if (split == null) return;
+        LimbPose pose = LimbPoses.of(frame);
+        List<ModelPart> limbs = new ArrayList<>();
+        for (Limb limb : Limb.LIMBS) {
+            if (pose != null ? !pose.isPresent(limb) : !frame.mob().isPresent(limb)) continue;
+            limbs.add(part(model, limb));
+        }
+        SplitRenderer.drawLayer(new SplitRenderer.Layer(null, List.of(model.head, model.hat, model.body), limbs), split, frame.entity(),
+                frame.layerType, poseStack, buffer, light, overlay, color);
     }
 
     /**
@@ -104,26 +126,27 @@ public final class Stumps {
         if (split != null) {
             List<ModelPart> head = new ArrayList<>(List.of(parts.head()));
             if (parts.outerLayer(Limb.HEAD) != parts.head()) head.add(parts.outerLayer(Limb.HEAD));
-            List<ModelPart> torso = new ArrayList<>(List.of(parts.body()));
-            if (parts.crossedArms() != null) torso.add(parts.crossedArms());
+            // An illager's own arms, each with its half, not its crossed ones.
+            ModelChanges uncrossed = MobModels.uncross(limbs, parts, null);
             List<ModelPart> limbParts = new ArrayList<>();
             for (Limb limb : Limb.LIMBS) {
                 if (!limbs.isPresent(limb)) continue;
                 limbParts.add(parts.part(limb));
                 if (parts.outerLayer(limb) != parts.part(limb)) limbParts.add(parts.outerLayer(limb));
             }
-            SplitRenderer.Body body = new SplitRenderer.Body(parts.root(), head, torso, limbParts,
+            SplitRenderer.Body body = new SplitRenderer.Body(parts.root(), head, List.of(parts.body()), limbParts,
                     new SplitRenderer.Stumps(parts::part, limbs::isPresent, shape, limb -> false, limbs.variantSeed()), texture, limbs.kind(),
                     ClientConfig.gore(), light,
                     LivingEntityRenderer.getOverlayCoords(frame.entity(), 0.0F));
             SplitRenderer.draw(body, split, GrabPose.heldFrame(frame), frame.entity(), poseStack, new BufferTarget(buffers));
+            if (uncrossed != null) uncrossed.undo();
             return;
         }
         StumpRenderer.Body body = new StumpRenderer.Body(parts.root(), parts.body(), parts::part, shape, texture, limb -> false,
                 ClientConfig.gore() && limbs.kind().bleeds(), limbs.variantSeed(), light, LivingEntityRenderer.getOverlayCoords(frame.entity(), 0.0F), 1.0F);
         poseStack.pushPose();
         if (parts.humanoid() != null && parts.humanoid().young) babyBody(parts.humanoid(), poseStack);
-        StumpRenderer.draw(body, limbs.changesModel(), limbs::isPresent, null, poseStack, new BufferTarget(buffers));
+        StumpRenderer.draw(body, limbs.changesModel(), limbs::isPresent, poseStack, new BufferTarget(buffers));
         tornLimb(frame, body, limbs::isPresent, model, poseStack, new BufferTarget(buffers));
         tornNeck(frame, body, limbs::isPresent, model, poseStack, new BufferTarget(buffers));
         poseStack.popPose();
@@ -175,7 +198,7 @@ public final class Stumps {
         };
     }
 
-    private static ModelPart part(PlayerModel<?> model, Limb limb) {
+    private static ModelPart part(HumanoidModel<?> model, Limb limb) {
         return switch (limb) {
             case RIGHT_ARM -> model.rightArm;
             case LEFT_ARM -> model.leftArm;

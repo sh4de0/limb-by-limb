@@ -1,12 +1,15 @@
 package fr.limbbylimb.client.mob.mc26;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import fr.limbbylimb.client.gore.BodyLooks;
 import fr.limbbylimb.client.gore.BodyShape;
 import fr.limbbylimb.client.gore.ModelShapes;
 import fr.limbbylimb.client.gore.NeckPlaces;
+import fr.limbbylimb.client.gore.SplitRenderer;
 import fr.limbbylimb.client.gore.mc26.Stumps;
+import fr.limbbylimb.client.grab.SplitPose;
 import fr.limbbylimb.client.grab.mc26.GrabPose;
 import fr.limbbylimb.client.mob.ModelChanges;
 import fr.limbbylimb.limb.Limb;
@@ -14,10 +17,14 @@ import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * A mob that can lose its limbs, through its renderer's steps (26.x), called by the mixins of
@@ -68,8 +75,10 @@ public final class MobModels {
         if (parts == null) return;
         float neck = parts.head().y;
         GrabPose.poseHeld(parts::part, state);
+        GrabPose.cut(state, model);
         BodyShape shape = ModelShapes.of(parts.body(), parts::part);
         if (shape == null) return;
+        shape = shape.of(limbs.kind());
         float scale = state.ageScale;
         shape = shape.scaled(parts.body().xScale / scale, parts.head().xScale / scale);
         Identifier texture = renderer.getTextureLocation(state);
@@ -92,9 +101,9 @@ public final class MobModels {
         if (parts == null) return null;
         GrabPose.poseHeld(parts::part, state);
         // Split in half, the head and torso are drawn cut apart by the mod.
-        ModelChanges changes = GrabPose.hideSplit(state, parts.head(), parts.body(), parts.crossedArms());
+        ModelChanges changes = GrabPose.hideSplit(state, parts.head(), parts.body());
         // Held, an illager's arms thrash like anyone's: not crossed.
-        if (GrabPose.heldFrame(state) != null && GrabPose.split(state) == null) changes = uncross(limbs, parts, changes);
+        if (GrabPose.heldFrame(state) != null) changes = uncross(limbs, parts, changes);
         changes = GrabPose.hideTorn(state, model, parts::part, changes);
         if (!limbs.changesModel()) return changes;
         if (changes == null) changes = new ModelChanges();
@@ -105,12 +114,25 @@ public final class MobModels {
 
     /** Shows an illager's own two arms in place of its crossed ones, if they are, adding to {@code changes}. */
     @Nullable
-    private static ModelChanges uncross(MobLimbs limbs, MobParts parts, @Nullable ModelChanges changes) {
+    public static ModelChanges uncross(MobLimbs limbs, MobParts parts, @Nullable ModelChanges changes) {
         ModelPart crossed = parts.crossedArms();
         if (crossed == null || !crossed.visible) return changes;
         if (changes == null) changes = new ModelChanges();
         changes.hide(crossed);
         for (Limb arm : new Limb[] {Limb.RIGHT_ARM, Limb.LEFT_ARM}) if (limbs.isPresent(arm)) changes.show(parts.part(arm));
         return changes;
+    }
+
+    /** {@code model} has just been drawn: if it is something a mob being split in half wears, its head and torso, left out, are drawn cut apart. */
+    public static void drawWorn(Model<?> model, LivingEntityRenderState state, @Nullable RenderType type, PoseStack poseStack, VertexConsumer buffer,
+                                int light, int overlay, int color) {
+        MobLimbs limbs = MobLimbs.of(state);
+        SplitPose split = limbs.isActive() ? GrabPose.splitWorn(state, model) : null;
+        MobParts parts = split == null ? null : MobParts.of(model);
+        if (parts == null) return;
+        List<ModelPart> limbParts = new ArrayList<>();
+        for (Limb limb : Limb.LIMBS) if (limbs.isPresent(limb)) limbParts.add(parts.part(limb));
+        SplitRenderer.drawLayer(new SplitRenderer.Layer(parts.root(), List.of(parts.head(), parts.body()), limbParts), split,
+                Stumps.entity(limbs.entityId()), type, poseStack, buffer, light, overlay, color);
     }
 }

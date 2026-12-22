@@ -51,7 +51,7 @@ final class SpineThreads {
                 float width = Mth.lerp(random.nextFloat(), WIDTH_MIN, WIDTH_MAX);
                 float breaksAt = 0.25F + 0.5F * random.nextFloat();
                 float phase = random.nextFloat();
-                GoreMaterial material = random.nextFloat() < 0.65F ? GoreMaterial.SINEW : GoreMaterial.FLESH;
+                GoreMaterial material = random.nextFloat() < 0.65F ? GoreMaterial.TENDON : GoreMaterial.MUSCLE;
                 if (raisedFor(tear, along) < 0.0F) continue;
                 float broken = raisedFor(tear, along + reach);
                 float remains = broken < 0.0F ? 1.0F : 1.0F - GoreFaces.smooth((broken - SHREDS_TICKS) / SHREDS_TICKS);

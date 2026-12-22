@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.limbbylimb.client.body.mc1.FirstPersonBody;
+import fr.limbbylimb.client.gore.mc1.Stumps;
 import fr.limbbylimb.client.grab.mc1.GrabPose;
 import fr.limbbylimb.client.mob.ModelChanges;
 import fr.limbbylimb.client.mob.mc1.MobModels;
@@ -23,7 +24,8 @@ import org.spongepowered.asm.mixin.Unique;
  * without its missing parts ({@link BentLimbs#hideMissing}, {@link MobModels#draw}), without the parts
  * the first-person body must not show ({@link FirstPersonBody#hideParts}), without the head and torso of a
  * body being split in half ({@link GrabPose#hideSplit}), and a player's posed limbs
- * hidden for vanilla's draw then drawn bent ({@link BentLimbs#drawBent}). All of it put back afterwards:
+ * hidden for vanilla's draw then drawn bent ({@link BentLimbs#drawBent}); what a split body wears has its head
+ * and torso drawn cut apart too ({@link Stumps#submitWorn}). All of it put back afterwards:
  * the models are shared. One mixin, so that it is done in this order. Twin of the three
  * {@code ModelFeatureRendererMixin}s of 26.x ({@code mc26.pose}, {@code mc26.body}, {@code mc26.mob}).
  */
@@ -69,6 +71,7 @@ public abstract class AgeableListModelMixin {
             if (bent) BentLimbs.drawBent(model, pose, bentParts, poseStack, buffer, light, overlay, color);
             if (split != null) split.undo();
             if (missing != null) missing.undo();
+            if (GrabPose.split(frame) != null) Stumps.submitWorn(frame, model, poseStack, buffer, light, overlay, color);
         }
     }
 }

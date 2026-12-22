@@ -65,8 +65,10 @@ public final class MobModels {
         float neck = parts.humanoid() != null && parts.humanoid().young ? 0.0F : parts.head().y;
         GrabPose.poseHeld(parts::part, frame);
         parts.copyOuterLayers();
+        GrabPose.cut(frame, renderer.getModel());
         BodyShape shape = ModelShapes.of(parts.body(), parts::part);
         if (shape == null) return;
+        shape = shape.of(limbs.kind());
         shape = Stumps.babyShape(parts, shape);
         ResourceLocation texture = renderer.getTextureLocation(frame.entity());
         BodyLooks.record(limbs.owner(), texture, shape);
@@ -94,9 +96,9 @@ public final class MobModels {
         MobParts parts = MobParts.of(model);
         if (parts == null) return null;
         // Split in half, the head and torso are drawn cut apart by the mod.
-        ModelChanges changes = GrabPose.hideSplit(frame, parts.head(), parts.outerLayer(Limb.HEAD), parts.body(), parts.crossedArms());
+        ModelChanges changes = GrabPose.hideSplit(frame, parts.head(), parts.outerLayer(Limb.HEAD), parts.body());
         // Held, an illager's arms thrash like anyone's: not crossed.
-        if (GrabPose.heldFrame(frame) != null && GrabPose.split(frame) == null) changes = uncross(limbs, parts, changes);
+        if (GrabPose.heldFrame(frame) != null) changes = uncross(limbs, parts, changes);
         changes = GrabPose.hideTorn(frame, model, parts::part, parts::outerLayer, changes);
         if (!limbs.changesModel()) return changes;
         if (changes == null) changes = new ModelChanges();
@@ -111,7 +113,7 @@ public final class MobModels {
 
     /** Shows an illager's own two arms in place of its crossed ones, if they are, adding to {@code changes}. */
     @Nullable
-    private static ModelChanges uncross(MobLimbs limbs, MobParts parts, @Nullable ModelChanges changes) {
+    public static ModelChanges uncross(MobLimbs limbs, MobParts parts, @Nullable ModelChanges changes) {
         ModelPart crossed = parts.crossedArms();
         if (crossed == null || !crossed.visible) return changes;
         if (changes == null) changes = new ModelChanges();

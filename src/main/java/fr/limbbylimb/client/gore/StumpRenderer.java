@@ -2,18 +2,21 @@ package fr.limbbylimb.client.gore;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import fr.limbbylimb.client.render.ClientTime;
 import fr.limbbylimb.client.render.DrawTarget;
 import fr.limbbylimb.client.render.Poses;
 import fr.limbbylimb.client.render.Vertices;
 import fr.limbbylimb.limb.Limb;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
-import org.joml.Vector3fc;
 
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -22,7 +25,7 @@ import java.util.function.Predicate;
  * The stumps of a body's missing limbs: the torn top of each, on the shoulder or hip it was torn from
  * ({@link TornMesh}, {@link TornMesh.Part#STUMP}), in the body's skin or texture and the gore texture,
  * and with gore on, blood run down the side of the torso under a torn arm. Without a head, the torn neck
- * on the torso; a head being pulled off, still on, its neck stretched up to it. Drawn once the body's
+ * on the torso (a head being pulled off, still on: {@link NeckTearRenderer}). Drawn once the body's
  * model is posed, from its parts ({@link Body}): a stump follows the body (crouching, turning to swing)
  * and a little of the swing the limb would have had. Called by each generation's {@code Stumps}.
  */
@@ -38,16 +41,16 @@ public final class StumpRenderer {
                        ResourceLocation texture, Predicate<Limb> showsOuterLayer, boolean gore, int seed, int light, int overlay,
                        float scale) {}
 
+    /** The strands' time goes round once a day, to stay exact. */
+    private static final long DAY_TICKS = 24000L;
+
     private StumpRenderer() {}
 
     /**
      * Draws {@code body}'s stumps ({@code changed}: some part is missing or posed), {@code present} saying
-     * which parts it has, and its neck stretched by {@code pulled} (model pixels) if its head is being
-     * pulled off.
+     * which parts it has.
      */
-    public static void draw(Body body, boolean changed, Predicate<Limb> present, @Nullable Vector3fc pulled, PoseStack poseStack,
-                            DrawTarget target) {
-        if (pulled != null && present.test(Limb.HEAD)) neck(body, TornMesh.stretchedNeck(pulled, body.gore(), body.shape()), poseStack, target);
+    public static void draw(Body body, boolean changed, Predicate<Limb> present, PoseStack poseStack, DrawTarget target) {
         if (!changed) return;
         if (!present.test(Limb.HEAD)) neck(body, TornMesh.of(Limb.HEAD, body.shape(), body.seed(), TornMesh.Part.STUMP, body.gore()), poseStack, target);
         for (Limb limb : Limb.LIMBS) {
@@ -60,31 +63,54 @@ public final class StumpRenderer {
             // A shoulder moves with the body; both keep a little of the limb's own swing.
             float swing = GoreTuning.STUMP_SWING;
             ModelPart torso = limb.isArm() ? body.torso() : null;
-            Poses.rotate(poseStack, new Quaternionf().rotationZYX(
+            Quaternionf turn = new Quaternionf().rotationZYX(
                     (torso != null ? torso.zRot : 0) + swing * part.zRot,
                     (torso != null ? torso.yRot : 0) + swing * part.yRot,
-                    (torso != null ? torso.xRot : 0) + swing * part.xRot));
+                    (torso != null ? torso.xRot : 0) + swing * part.xRot);
+            Poses.rotate(poseStack, turn);
             scale(body, poseStack);
-            GoreQuads.draw(target, poseStack, RenderType.entityTranslucent(body.texture()), mesh.quads(TornMesh.Layer.SKIN), body.light(), body.overlay());
+            GoreQuads.drawClosed(target, poseStack, RenderType.entityTranslucent(body.texture()), mesh.quads(TornMesh.Layer.SKIN), body.light(), body.overlay());
             if (body.showsOuterLayer().test(limb)) {
                 GoreQuads.draw(target, poseStack, RenderType.entityTranslucent(body.texture()), mesh.quads(TornMesh.Layer.SLEEVE), body.light(), body.overlay());
             }
             if (body.gore()) {
-                GoreQuads.draw(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.GORE), body.light(), body.overlay());
+                GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.GORE), body.light(), body.overlay());
+                StrandRenderer.draw(target, poseStack, mesh.strands(), sway(turn, part), GoreQuads.UNTINTED, body.light(), body.overlay());
             }
+            GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.BREAK), body.light(), body.overlay());
             poseStack.popPose();
             if (body.gore() && limb.isArm()) bloodRun(body, limb, poseStack, target);
         }
     }
 
-    /** What is left of the neck on top of the torso (or the neck stretched by a pull), moving with the torso. */
+    /**
+     * What moves the strands of a stump turned by {@code turn}: their weight (down the model, the body
+     * standing), and the swing the limb would have had, which they lag behind.
+     */
+    @Nullable
+    static StrandRenderer.Sway sway(Quaternionf turn, ModelPart part) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null) return null;
+        Quaternionf toStump = new Quaternionf(turn).conjugate();
+        Vector3f down = toStump.transform(new Vector3f(0.0F, 1.0F, 0.0F));
+        Vector3f drag = toStump.transform(new Vector3f(Mth.sin(part.zRot), 0.0F, Mth.sin(part.xRot))).mul(GoreTuning.STRAND_SWING);
+        return new StrandRenderer.Sway(down, drag, time(level), Float.NaN);
+    }
+
+    /** What the strands sway by (ticks). */
+    static float time(ClientLevel level) {
+        return level.getGameTime() % DAY_TICKS + ClientTime.partialTick();
+    }
+
+    /** What is left of the neck on top of the torso, moving with the torso. */
     private static void neck(Body body, TornMesh mesh, PoseStack poseStack, DrawTarget target) {
         poseStack.pushPose();
         torsoTop(body, poseStack);
-        GoreQuads.draw(target, poseStack, RenderType.entityTranslucent(body.texture()), mesh.quads(TornMesh.Layer.SKIN), body.light(), body.overlay());
+        GoreQuads.drawClosed(target, poseStack, RenderType.entityTranslucent(body.texture()), mesh.quads(TornMesh.Layer.SKIN), body.light(), body.overlay());
         if (body.gore()) {
-            GoreQuads.draw(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.GORE), body.light(), body.overlay());
+            GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.GORE), body.light(), body.overlay());
         }
+        GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.BREAK), body.light(), body.overlay());
         poseStack.popPose();
     }
 
@@ -97,17 +123,18 @@ public final class StumpRenderer {
         float x = side * (body.shape().torsoHalfWidth() + GoreTuning.RUN_LIFT);
         float top = limb.pivot().y() + limb.tearY() - 1.0F;
         float bottom = top + GoreTuning.RUN_LENGTH;
-        int[] run = GoreMaterial.run(body.seed() + limb.ordinal());
-        float u0 = run[0] / 64.0F;
-        float u1 = (run[0] + run[2]) / 64.0F;
-        float v0 = run[1] / 32.0F;
-        float v1 = (run[1] + run[3]) / 32.0F;
+        int picture = body.seed() + limb.ordinal();
+        float u0 = BloodPicture.BODY_RUN.u(picture, 0.0F);
+        float u1 = BloodPicture.BODY_RUN.u(picture, 1.0F);
+        float v0 = BloodPicture.BODY_RUN.v(0.0F);
+        float v1 = BloodPicture.BODY_RUN.v(1.0F);
         int light = body.light();
         int overlay = body.overlay();
-        target.draw(poseStack, RenderType.entityTranslucent(GoreMaterial.SPLATTER_TEXTURE), (pose, buffer) -> {
+        target.draw(poseStack, RenderType.entityTranslucent(BloodPicture.TEXTURE), (pose, buffer) -> {
             Matrix4f matrix = pose.pose();
             Vector3f normal = Vertices.normal(pose, side, 0, 0, new Vector3f());
-            float half = GoreTuning.RUN_WIDTH / 2.0F;
+            // Its corners turn the same way seen from outside on both sides: 26.x lights by it.
+            float half = side * GoreTuning.RUN_WIDTH / 2.0F;
             vertex(buffer, matrix, normal, x, top, -half, u0, v0, light, overlay);
             vertex(buffer, matrix, normal, x, bottom, -half, u0, v1, light, overlay);
             vertex(buffer, matrix, normal, x, bottom, half, u1, v1, light, overlay);

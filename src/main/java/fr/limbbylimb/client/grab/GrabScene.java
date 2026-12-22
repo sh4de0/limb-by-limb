@@ -310,7 +310,7 @@ public final class GrabScene {
         float yaw = Mth.rotLerp(lift, hold.liftFromYaw, GrabGeometry.heldYaw(grabberYaw));
 
         if (hold.splitting) {
-            return split(hold, now, grabberFeet, grabberYaw, grabberScale, grabberFrame, heldScale, struggleTime, yaw,
+            return split(hold, held, now, grabberFeet, grabberYaw, grabberScale, grabberFrame, heldScale, struggleTime, yaw,
                     feet.add(liftOffset), new float[] {hold.swingRoll(partialTick), hold.swingPitch(partialTick)});
         }
 
@@ -531,30 +531,19 @@ public final class GrabScene {
      * its head facing the grabber; both hands go from its ribs to either side of its skull and
      * pull the halves apart as {@link SplitPose} bends them, letting go as they come apart.
      */
-    private static GrabScene split(GrabClient.Hold hold, float now, Vec3 grabberFeet, float grabberYaw, float grabberScale, BodyFrame grabberFrame,
-                                   float heldScale, float struggleTime, float yaw, Vec3 liftedFeet, float[] tilt) {
+    private static GrabScene split(GrabClient.Hold hold, @Nullable LivingEntity held, float now, Vec3 grabberFeet, float grabberYaw, float grabberScale,
+                                   BodyFrame grabberFrame, float heldScale, float struggleTime, float yaw, Vec3 liftedFeet, float[] tilt) {
         float t = now - hold.splitStart;
         float lower = smooth(t / GrabTuning.SPLIT_LOWER_TICKS);
         float grip = smooth((t - GrabTuning.SPLIT_LOWER_TICKS) / GrabTuning.SPLIT_REACH_TICKS);
         float windupStart = GrabTuning.SPLIT_LOWER_TICKS + GrabTuning.SPLIT_REACH_TICKS;
         float sinceTear = t - GrabTuning.SPLIT_TEAR_TICK;
         SplitTear tear = SplitTear.at(sinceTear);
-        float hinge = tear.hinge();
-        float u = (hinge - SplitPose.TOP) / (SplitPose.CROTCH - SplitPose.TOP);
-        float strain = sinceTear < 0.0F ? 0.0F : tear.strain();
+        boolean tearing = sinceTear > 0.0F && t < GrabTuning.SPLIT_APART_TICK;
         float squeeze = Mth.sin(Mth.HALF_PI * smooth((t - windupStart) / GrabTuning.SPLIT_WINDUP_TICKS))
                 * (1.0F - smooth(Math.max(0.0F, sinceTear) / GrabAnimationTuning.SPLIT_SQUEEZE_TICKS));
-        // The halves open as the tear goes down, further while the body holds (shaking), and spring back as it gives.
-        float recoil = GrabAnimationTuning.SPLIT_RECOIL * (float) Math.exp(-tear.sinceGive() / GrabAnimationTuning.SPLIT_RECOIL_DAMPING)
-                * Mth.sin(Mth.TWO_PI * tear.sinceGive() / GrabAnimationTuning.SPLIT_RECOIL_PERIOD);
-        float tremble = GrabAnimationTuning.SPLIT_TREMBLE * strain * wave(now, 2.6F);
-        float open = GrabAnimationTuning.SPLIT_TIP * smooth(u / GrabAnimationTuning.SPLIT_TIP_SHARE)
-                + GrabAnimationTuning.SPLIT_STRAIN_TIP * strain + recoil + tremble;
-        float tip = Math.max(0.0F, Math.min(open, (hinge - SplitPose.TOP) / (2.0F * GrabAnimationTuning.SPLIT_MIN_RADIUS)));
-        float apart = Mth.clamp((t - GrabTuning.SPLIT_APART_TICK) / GrabTuning.SPLIT_FALL_TICKS, 0.0F, 1.0F);
-        if (apart > 0.0F) tip = Mth.lerp(smooth(apart), tip, GrabAnimationTuning.SPLIT_REST_TIP);
-        SplitPose split = new SplitPose(hinge, tip, GrabAnimationTuning.SPLIT_FALL_ANGLE * apart * apart, t >= GrabTuning.SPLIT_LAID_TICK,
-                hold.heldId);
+        float shift = held == null ? 0.0F : LimbBodies.torsoTop(held);
+        SplitPose split = SplitMotion.pose(t, hold.heldId, shift);
 
         // Straight down from where it hung, onto the grabber's ground: it falls there, not back towards them.
         Vec3 ground = new Vec3(liftedFeet.x, grabberFeet.y, liftedFeet.z);
@@ -566,13 +555,13 @@ public final class GrabScene {
 
         GrabScene draft = new GrabScene(true, new HeldFrame(feet, yaw, heldScale, GoreTuning.JOLT_PIVOT_HEIGHT, new float[2], tiltPivot, settled),
                 1.0F, 0.0F, 1.0F);
-        float tension = sinceTear > 0.0F && u < 1.0F ? 0.4F + 0.6F * strain : 0.0F;
-        float limp = smooth((hinge - GrabAnimationTuning.SPLIT_LIMP_FROM) / GrabAnimationTuning.SPLIT_LIMP_OVER);
+        float tension = tearing ? 0.4F + 0.6F * tear.strain() : 0.0F;
+        float limp = SplitMotion.limp(t);
         for (Limb limb : Limb.LIMBS) {
             draft.idle(limb, struggleTime, 1.0F + (GrabAnimationTuning.STRUGGLE_IN_TENSION - 1.0F) * tension * (1.0F - limp), settled[1], settled[0], limp);
-            // Set down, the legs stand.
-            if (!limb.isArm()) draft.rotation[limb.ordinal()].mul(1.0F - lower);
+            SplitMotion.limb(limb, split, shift, draft.rotation[limb.ordinal()]);
         }
+        split.restOnGround(draft.rotation, limb -> held == null || LimbPresence.isPresent(held, limb));
 
         Vector3f[] handHeld = new Vector3f[LIMBS];
         float letGo = 1.0F - smooth((t - GrabTuning.SPLIT_APART_TICK) / GrabAnimationTuning.SPLIT_LET_GO_TICKS);
@@ -581,18 +570,19 @@ public final class GrabScene {
             float side = arm.isRight() ? 1.0F : -1.0F;
             Vector3f ribs = new Vector3f(side * GrabAnimationTuning.TORSO_GRIP_SIDE, GrabAnimationTuning.TORSO_GRIP_Y, GrabAnimationTuning.TORSO_GRIP_DEPTH);
             float x = side * (GrabAnimationTuning.SPLIT_GRIP_SIDE - GrabAnimationTuning.SPLIT_SQUEEZE * squeeze);
-            Vector3f skull = split.place(side, x, GrabAnimationTuning.SPLIT_GRIP_Y, 0.0F, new Vector3f());
+            float slip = GrabAnimationTuning.SPLIT_SLIP * SplitMotion.slip(arm, t);
+            Vector3f skull = split.place(side, x, GrabAnimationTuning.SPLIT_GRIP_Y + shift - slip, -0.4F * slip, new Vector3f());
             Vector3f hand = new Vector3f(ribs).lerp(skull, grip);
             float arc = GrabAnimationTuning.REACH_ARC * Mth.sin(Mth.PI * grip);
             handHeld[arm.ordinal()] = hand.add(side * arc, -0.5F * arc, -0.5F * arc);
         }
 
-        float armScale = armScale(1.0F);
+        // Shrinking back as they let go: at their own length once they hang free.
+        float armScale = armScale(letGo);
         HeldFrame frame = new HeldFrame(feet, yaw, heldScale, GoreTuning.JOLT_PIVOT_HEIGHT, new float[2], tiltPivot, settled);
 
-        float kick = tear.sinceGive() < GrabAnimationTuning.CAMERA_SNAP_TICKS && u < 1.0F + 1.0E-3F
-                ? GrabAnimationTuning.SPLIT_CAMERA_GIVE * (float) Math.exp(-3.0F * tear.sinceGive() / GrabAnimationTuning.CAMERA_SNAP_TICKS)
-                * Mth.sin(Mth.PI * tear.sinceGive() / 2.5F + 0.6F) : 0.0F;
+        float kick = GrabAnimationTuning.SPLIT_CAMERA_GIVE * kick(tear.sinceGive())
+                + GrabAnimationTuning.SPLIT_CAMERA_LAND * (kick(t - SplitMotion.impact(1.0F, hold.heldId)) - kick(t - SplitMotion.impact(-1.0F, hold.heldId)));
         GrabScene scene = new GrabScene(true, frame, 1.0F, tension * GrabAnimationTuning.CAMERA_TENSION_ROLL * wave(now, 1.3F) + kick, armScale);
         System.arraycopy(draft.posed, 0, scene.posed, 0, LIMBS);
         System.arraycopy(draft.rotation, 0, scene.rotation, 0, LIMBS);
@@ -614,8 +604,14 @@ public final class GrabScene {
         scene.headTurn = new Quaternionf();
         scene.headWeight = lower;
         scene.split = split;
-        scene.splitTear = frame.toWorld(new Vector3f(0.0F, Math.min(hinge, SplitPose.CROTCH - 0.5F), -GrabAnimationTuning.SPLIT_TEAR_FRONT));
+        scene.splitTear = frame.toWorld(new Vector3f(0.0F, Math.min(split.hinge(), SplitPose.CROTCH + shift - 0.5F), -GrabAnimationTuning.SPLIT_TEAR_FRONT));
         return scene;
+    }
+
+    /** The view's kick {@code since} ticks after a shock (0 before): a damped swing. */
+    private static float kick(float since) {
+        if (since < 0.0F || since > GrabAnimationTuning.CAMERA_SNAP_TICKS) return 0.0F;
+        return smooth(2.0F * since) * (float) Math.exp(-3.0F * since / GrabAnimationTuning.CAMERA_SNAP_TICKS) * Mth.sin(Mth.PI * since / 2.5F + 0.6F);
     }
 
     /**
@@ -743,7 +739,7 @@ public final class GrabScene {
     }
 
     /** A smooth wobble between -1 and 1, at {@code rate} times the shake's frequency. */
-    private static float wave(float time, float rate) {
+    static float wave(float time, float rate) {
         float t = Mth.TWO_PI * GrabAnimationTuning.SHAKE_FREQUENCY * rate * time;
         return 0.6F * Mth.sin(t) + 0.4F * Mth.sin(1.93F * t + 1.1F);
     }

@@ -2,18 +2,21 @@ package fr.limbbylimb.client.gore;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import fr.limbbylimb.client.ClientConfig;
 import fr.limbbylimb.client.grab.HeldFrame;
 import fr.limbbylimb.client.render.DrawTarget;
 import fr.limbbylimb.client.render.Poses;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -36,13 +39,18 @@ import java.util.Set;
  */
 public final class SplitRemains {
 
+    /** What a half wears: armour, clothes. */
+    private record Worn(SplitMesh mesh, RenderType type, int color) {}
+
     /** A half lying, or falling: how far it has dropped from where it came to rest (blocks), and how fast. */
     private static final class Half {
+        final Entity body;
         final SplitMesh mesh;
+        final List<Worn> worn = new ArrayList<>();
         final ResourceLocation texture;
         final HeldFrame frame;
         final long born;
-        /** Lifts the half off the ground it lies on (model pixels, y down): its lowest point just above it. */
+        /** Lifts the half off the ground it lies on, once settled (model pixels, y down): its lowest point just above it. */
         final float lift;
         /** What it lies on, across the ground, from its lowest point up (world), before any drop. */
         final AABB footprint;
@@ -51,7 +59,8 @@ public final class SplitRemains {
         double speed;
         boolean resting = true;
 
-        Half(SplitMesh mesh, ResourceLocation texture, HeldFrame frame, long born) {
+        Half(Entity body, SplitMesh mesh, ResourceLocation texture, HeldFrame frame, long born) {
+            this.body = body;
             this.mesh = mesh;
             this.texture = texture;
             this.frame = frame;
@@ -104,6 +113,7 @@ public final class SplitRemains {
     private static final List<Half> HALVES = new ArrayList<>();
     /** The bodies not drawn: the entity itself, not its id (a player respawned is a new entity with the same id). */
     private static final Set<Entity> HIDDEN = Collections.newSetFromMap(new IdentityHashMap<>());
+    private static final RandomSource RANDOM = RandomSource.create();
     private static long ticks;
 
     private SplitRemains() {}
@@ -116,8 +126,18 @@ public final class SplitRemains {
     /** {@code body}'s halves have come to rest as {@code left} and {@code right} (its model's pixels), placed by {@code frame}. */
     static void keep(Entity body, SplitMesh left, SplitMesh right, ResourceLocation texture, HeldFrame frame) {
         HIDDEN.add(body);
-        HALVES.add(new Half(left, texture, frame, ticks));
-        HALVES.add(new Half(right, texture, frame, ticks));
+        HALVES.add(new Half(body, left, texture, frame, ticks));
+        HALVES.add(new Half(body, right, texture, frame, ticks));
+    }
+
+    /** What {@code body}, just kept, wears over it, cut in halves as it is: kept with them. */
+    static void keepLayer(Entity body, SplitMesh left, SplitMesh right, RenderType type, int color) {
+        SplitMesh next = left;
+        for (Half half : HALVES) {
+            if (half.body != body) continue;
+            half.worn.add(new Worn(next, type, color));
+            next = right;
+        }
     }
 
     /** The end of a client tick: the halves fall if nothing holds them up, sink and go in the end; a body gone from the world is forgotten. */
@@ -132,8 +152,22 @@ public final class SplitRemains {
                 continue;
             }
             fall(level, half);
+            pool(mc, level, half);
         }
         HIDDEN.removeIf(Entity::isRemoved);
+    }
+
+    /** Blood running out of the cut, spreading on the ground around it, further and further. */
+    private static void pool(Minecraft mc, ClientLevel level, Half half) {
+        long age = ticks - half.born;
+        if (!half.mesh.gore || half.mesh.relief.isEmpty() || !half.resting || mc.player == null || !ClientConfig.gore()) return;
+        if (age > GoreTuning.SPLIT_POOL_TICKS || (age + (half.footprint.minX > half.frame.feet().x ? 3 : 0)) % GoreTuning.SPLIT_POOL_EVERY != 0) return;
+        float[] from = half.mesh.relief.get(RANDOM.nextInt(half.mesh.relief.size())).corners()[0];
+        double reach = GoreTuning.SPLIT_POOL_REACH * Mth.sqrt((float) age / GoreTuning.SPLIT_POOL_TICKS);
+        double angle = RANDOM.nextDouble() * Mth.TWO_PI;
+        Vec3 at = half.frame.toWorld(new Vector3f(from[0], SOLES, from[2]))
+                .add(Math.cos(angle) * reach, half.drop + 0.2, Math.sin(angle) * reach);
+        Blood.pool(level, mc.player, at, Mth.lerp(RANDOM.nextFloat(), GoreTuning.SPLIT_POOL_MIN, GoreTuning.SPLIT_POOL_MAX));
     }
 
     /** Nothing under it: it falls, down to what it lands on. */
@@ -174,6 +208,7 @@ public final class SplitRemains {
             HeldFrame frame = half.frame;
             float age = ticks - half.born + partialTick;
             float sink = Math.max(0.0F, age - (GoreTuning.SPLIT_REMAINS_TICKS - GoreTuning.SPLIT_SINK_TICKS)) / GoreTuning.SPLIT_SINK_TICKS;
+            float settled = Mth.clamp(age / GoreTuning.SPLIT_SETTLE_TICKS, 0.0F, 1.0F);
             double drop = Mth.lerp(partialTick, half.dropO, half.drop);
             Vec3 feet = frame.feet().add(0.0, drop, 0.0);
             int light = LevelRenderer.getLightColor(level, BlockPos.containing(half.footprint.getCenter().add(0.0, drop, 0.0)));
@@ -184,8 +219,12 @@ public final class SplitRemains {
             Poses.rotateDegrees(view, Axis.YP, 180.0F - frame.bodyYaw());
             float scale = 0.9375F * frame.scale();
             view.scale(-scale, -scale, scale);
-            view.translate(0.0F, -1.501F + half.lift / 16.0F, 0.0F);
+            view.translate(0.0F, -1.501F + half.lift * settled / 16.0F, 0.0F);
             SplitRenderer.draw(half.mesh, half.texture, light, OverlayTexture.NO_OVERLAY, view, target);
+            for (Worn worn : half.worn) {
+                target.draw(view, worn.type(), (pose, buffer) ->
+                        GoreQuads.emit(worn.mesh().skin, pose, buffer, light, OverlayTexture.NO_OVERLAY, worn.color()));
+            }
             view.popPose();
         }
     }

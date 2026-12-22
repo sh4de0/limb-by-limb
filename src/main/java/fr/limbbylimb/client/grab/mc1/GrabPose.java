@@ -14,12 +14,12 @@ import fr.limbbylimb.client.mob.ModelChanges;
 import fr.limbbylimb.client.render.Poses;
 import fr.limbbylimb.client.render.mc1.EntityFrame;
 import fr.limbbylimb.limb.Limb;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.SpriteCoordinateExpander;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
@@ -51,14 +51,15 @@ public final class GrabPose {
     private GrabScene asGrabber;
     @Nullable
     private GrabScene asHeld;
+    /** The body's own model, whose head and torso are drawn cut apart from the gore's side: every other is something it wears. */
+    @Nullable
+    private EntityModel<?> cutModel;
     /** The model whose limb the mod draws half torn off this frame, in its place. */
     @Nullable
     private Object tornModel;
-    /** The body's own model, its neck drawn torn this frame, and the render type of the layer being drawn over it. */
+    /** The body's own model, its neck drawn torn this frame. */
     @Nullable
     private Object neckModel;
-    @Nullable
-    private RenderType layerType;
     /** The parts the held pose moved, as vanilla had them: put back once the entity is drawn ({@link #restore}). */
     private final List<Moved> moved = new ArrayList<>();
 
@@ -210,9 +211,8 @@ public final class GrabPose {
             ModelPart part = parts.apply(limb);
             pose.remember(part);
             PartPose rest = part.getInitialPose();
-            float side = limb.isRight() ? -1.0F : 1.0F;
-            split.place(side, rest.x, rest.y, rest.z, at);
-            part.zRot += split.turn(side, rest.y);
+            split.placeLimb(limb, rest.x, rest.y, rest.z, part.xRot, at);
+            part.zRot += split.limbTurn(limb, rest.y);
             part.setPos(at.x, at.y, at.z);
         }
     }
@@ -248,6 +248,17 @@ public final class GrabPose {
     public static SplitPose split(EntityFrame frame) {
         GrabScene held = of(frame).asHeld;
         return held == null || !held.holdsBody() ? null : held.split();
+    }
+
+    /** {@code model}, the own model of a body being split in half, is drawn cut apart this frame. */
+    public static void cut(EntityFrame frame, EntityModel<?> model) {
+        of(frame).cutModel = model;
+    }
+
+    /** How to cut {@code model} apart as something worn by a body being split in half; null if it is not one. */
+    @Nullable
+    public static SplitPose splitWorn(EntityFrame frame, EntityModel<?> model) {
+        return model == of(frame).cutModel ? null : split(frame);
     }
 
     /** Where the held body's model is placed this frame (only while it is held). */
@@ -295,18 +306,19 @@ public final class GrabPose {
      */
     public static void noteHeadGear(EntityFrame frame, HumanoidModel<?> model, VertexConsumer buffer, int color) {
         GrabPose pose = of(frame);
-        if (pose.neckModel == null || pose.neckModel == model || pose.layerType == null || buffer instanceof SpriteCoordinateExpander) return;
-        HeadGear.record(frame.entity().getUUID(), pose.layerType, List.of(model.head, model.hat), model.young ? BABY_HEAD_GEAR : 1.0F, color, vertices -> vertices);
+        if (pose.neckModel == null || pose.neckModel == model || frame.layerType == null || buffer instanceof SpriteCoordinateExpander) return;
+        HeadGear.record(frame.entity().getUUID(), frame.layerType, List.of(model.head, model.hat), model.young ? BABY_HEAD_GEAR : 1.0F, color, vertices -> vertices);
     }
 
-    /** The buffers for a layer of {@code frame}'s entity: while its neck is being torn, which type each is of is kept for {@link #noteHeadGear}. */
+    /**
+     * The buffers for a layer of {@code frame}'s entity: while it is split in half, or its neck being torn,
+     * which type each is of is kept, for what the layer draws ({@link EntityFrame#layerType}).
+     */
     public static MultiBufferSource layerBuffers(EntityFrame frame, MultiBufferSource buffers) {
-        GrabPose pose = of(frame);
-        pose.layerType = null;
         HeadTear tear = headTear(frame);
-        if (tear == null || tear.isSnapped()) return buffers;
+        if (split(frame) == null && (tear == null || tear.isSnapped())) return buffers;
         return type -> {
-            pose.layerType = type;
+            frame.layerType = type;
             return buffers.getBuffer(type);
         };
     }

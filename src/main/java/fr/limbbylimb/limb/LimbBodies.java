@@ -28,7 +28,7 @@ public final class LimbBodies {
     /** The player renderer's own scale, and the illagers' (other mobs are drawn at 1). */
     private static final float PLAYER_MODEL_SCALE = 0.9375F;
 
-    private static final float ENDERMAN_NECK = -13.0F;
+    private static final float ENDERMAN_TORSO_TOP = -14.0F;
 
     private LimbBodies() {}
 
@@ -57,6 +57,11 @@ public final class LimbBodies {
         return canLoseLimbs(entity) && !(entity instanceof Giant);
     }
 
+    /** Where the top of {@code entity}'s torso is in its model (pixels, y down): 0, but for the endermen, taller. */
+    public static float torsoTop(Entity entity) {
+        return (entity instanceof EnderMan) ? ENDERMAN_TORSO_TOP : 0.0F;
+    }
+
     /**
      * The scale of {@link BodyFrame} for {@code entity}'s model: a player's own scale; a mob but an
      * illager is drawn without the player's 0.9375, half as big as a baby (or a small armour stand), and the giant six
@@ -71,12 +76,6 @@ public final class LimbBodies {
         if (avatar || entity instanceof AbstractIllager) return entity.getScale();
         float model = entity instanceof Giant ? GIANT_SCALE : 1.0F;
         return entity.getScale() * ageScale(entity) * model / PLAYER_MODEL_SCALE;
-    }
-
-    /** How far above a player's {@code entity}'s neck is in its model (model pixels, y down): an enderman's body is on longer legs. */
-    public static float neckY(LivingEntity entity) {
-        if (entity instanceof EnderMan) return ENDERMAN_NECK;
-        return 0.0F;
     }
 
     /** A baby's size, which {@code getScale} leaves out since 1.20.5 (and counts in before). */

@@ -5,6 +5,7 @@ import fr.limbbylimb.client.gore.Blood;
 import fr.limbbylimb.client.gore.SplitRemains;
 import fr.limbbylimb.client.grab.GrabClient;
 import fr.limbbylimb.client.dev.DevAutoTest.Step;
+import fr.limbbylimb.client.pose.PoseReadout;
 import fr.limbbylimb.grab.GrabTuning;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
@@ -37,7 +38,8 @@ import fr.limbbylimb.client.grab.mc1.LimbWheelScreen;
  * also from above and behind), and
  * then a zombie already short of an arm and a leg (their stumps go with the halves), and since 26.1 a
  * mannequin too, which the player's own drawing draws. Checks: the split begun, the body dead
- * once the halves lie on the ground, the halves kept and drawn for it, the body hidden, the grab over.
+ * once the halves lie on the ground, the halves kept and drawn for it, the body hidden, the grab over, and every
+ * frame of the split ({@link PoseFrameCheck}).
  * Screenshots {@code split-*}.
  */
 final class SplitSteps {
@@ -62,6 +64,10 @@ final class SplitSteps {
     @Nullable
     private static LivingEntity body;
     private static int remainsBefore;
+    /** Furthest a hand may be from where it holds the body (blocks), as in the grab's test. */
+    private static final double MAX_HAND_MISS = 0.01;
+    /** Every frame of each split: the hands on the skull, no jump of a limb. */
+    private static PoseFrameCheck frameCheck = new PoseFrameCheck();
 
     private SplitSteps() {}
 
@@ -75,6 +81,7 @@ final class SplitSteps {
             DevGame.command(mc, "difficulty easy");
             DevGame.command(mc, "kill @e[type=limbbylimb:severed_limb]");
             Blood.clear();
+            frameCheck = new PoseFrameCheck("split", true, MAX_HAND_MISS);
             DevGame.command(mc, format("tp @s %.2f %.2f %.2f 0 15", X, Y, Z));
         }));
         // The shade once there (its chunks loaded), and a while before the first body: the light under it takes a moment to follow.
@@ -137,6 +144,9 @@ final class SplitSteps {
         steps.add(new Step(name + "-wheel-shot", 0, () -> {
             if (everyMoment) DevAutoTest.shot(mc, name + "-wheel");
             remainsBefore = SplitRemains.count();
+            PoseReadout.recordFrames(true);
+            PoseReadout.drainFrames();
+            DevAutoTest.watch(() -> frameCheck.check(DevAutoTest.stepName()));
             if (DevGame.screen(mc) instanceof LimbWheelScreen wheel) wheel.split();
             else DevAutoTest.fail("no limb wheel to split from");
             DevAutoTest.waitUntil("the " + kind + " being split", 40, () -> since(mc) >= 0.0F);
@@ -154,6 +164,12 @@ final class SplitSteps {
             DevAutoTest.waitUntil("the split " + kind + " dead", 60, () -> body == null || body.isDeadOrDying() || body.isRemoved());
         }));
         steps.add(new Step(name + "-over", 0, () -> DevAutoTest.waitUntil("the grab over", 60, () -> GrabClient.timing(mc.player) == null)));
+        steps.add(new Step(name + "-frames", 0, () -> {
+            DevAutoTest.watch(() -> {});
+            PoseReadout.recordFrames(false);
+            frameCheck.report();
+            frameCheck = new PoseFrameCheck("split", true, MAX_HAND_MISS);
+        }));
         //? if <26.1 {
         // The models are shared: the next body drawn with this one must stand as vanilla has it (1.x does not
         // set a leg's place again for each frame; 26.x resets the whole pose before each).

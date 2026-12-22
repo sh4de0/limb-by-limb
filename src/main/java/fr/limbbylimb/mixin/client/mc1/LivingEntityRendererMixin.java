@@ -17,8 +17,10 @@ import fr.limbbylimb.client.render.mc1.EntityFrame;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.renderer.entity.layers.CapeLayer;
 import net.minecraft.client.renderer.entity.layers.CustomHeadLayer;
 import net.minecraft.client.renderer.entity.layers.Deadmau5EarsLayer;
+import net.minecraft.client.renderer.entity.layers.ElytraLayer;
 import net.minecraft.client.renderer.entity.layers.ParrotOnShoulderLayer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.layers.StuckInBodyLayer;
@@ -135,6 +137,8 @@ public abstract class LivingEntityRendererMixin {
             if (frame.headGearHidden && (layer instanceof CustomHeadLayer<?, ?> || layer instanceof Deadmau5EarsLayer)) return;
             if (frame.firstPersonBody && (layer instanceof ParrotOnShoulderLayer<?> || layer instanceof StuckInBodyLayer<?, ?>)) return;
             if (frame.turned) netHeadYaw = frame.netHeadYaw;
+            // Split in half, no back for them to hang from, and drawn otherwise than the models: not cut apart.
+            if (GrabPose.split(frame) != null && (layer instanceof CapeLayer || layer instanceof ElytraLayer<?, ?>)) return;
             buffers = GrabPose.layerBuffers(frame, buffers);
         }
         original.call(layer, poseStack, buffers, light, entity, limbSwing, limbSwingAmount, partialTick, ageInTicks, netHeadYaw, headPitch);

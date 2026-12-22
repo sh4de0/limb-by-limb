@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import fr.limbbylimb.client.ClientConfig;
 import fr.limbbylimb.client.render.DrawTarget;
 import fr.limbbylimb.client.render.Poses;
+import fr.limbbylimb.limb.BodyKind;
 import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.limb.SeveredLimb;
 import net.minecraft.client.Minecraft;
@@ -14,6 +15,8 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
+import org.joml.Quaternionfc;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
@@ -52,8 +55,12 @@ public final class HeadRenderer {
             view.translate(-center.x() / 16.0F, -center.y() / 16.0F, -center.z() / 16.0F);
             GoreQuads.draw(target, view, RenderType.entityTranslucent(skin), mesh.quads(TornMesh.Layer.SKIN), light, overlay);
             GoreQuads.draw(target, view, RenderType.entityTranslucent(skin), mesh.quads(TornMesh.Layer.SLEEVE), light, overlay);
-            RenderType inside = gore ? RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE) : RenderType.entityTranslucent(skin);
-            if (gore) GoreQuads.draw(target, view, inside, mesh.quads(TornMesh.Layer.GORE), light, overlay);
+            RenderType wound = RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE);
+            RenderType inside = gore || head.kind() != BodyKind.FLESH ? wound : RenderType.entityTranslucent(skin);
+            RenderType bones = SpineMesh.isInGoreTexture(gore, look.shape()) ? wound : RenderType.entityTranslucent(skin);
+            if (gore) GoreQuads.drawClosed(target, view, wound, mesh.quads(TornMesh.Layer.GORE), light, overlay);
+            GoreQuads.drawClosed(target, view, wound, mesh.quads(TornMesh.Layer.BREAK), light, overlay);
+            if (gore) StrandRenderer.draw(target, view, mesh.strands(), sway(head.placement().rotation(), StumpRenderer.time(level)), GoreQuads.UNTINTED, light, overlay);
             HeadGear.draw(target, view, head.gear(), light, overlay);
             if (head.tear() != null) GoreQuads.draw(target, view, inside, NeckTearRenderer.shredsUnderHead(head.tear(), look.shape(), seed, gore), light, overlay);
             view.popPose();
@@ -68,11 +75,17 @@ public final class HeadRenderer {
                 view.translate(v.x, v.y, v.z);
                 Poses.rotate(view, head.turns()[i]);
                 view.scale(scale, scale, scale);
-                GoreQuads.draw(target, view, inside, SpineMesh.of(i, seed, gore, look.shape()),
+                GoreQuads.drawClosed(target, view, bones, SpineMesh.of(i, seed, gore, look.shape()),
                         LevelRenderer.getLightColor(level, BlockPos.containing(middle)), overlay);
                 view.popPose();
             }
         }
+    }
+
+    /** What moves the strands hanging out of the neck of a head turned by {@code rotation}, in its own space: the world's down. */
+    private static StrandRenderer.Sway sway(Quaternionfc rotation, float time) {
+        Vector3f down = new Quaternionf(rotation).conjugate().transform(new Vector3f(0.0F, -1.0F, 0.0F)).mul(-1.0F, -1.0F, 1.0F);
+        return new StrandRenderer.Sway(down, new Vector3f(), time, Float.NaN);
     }
 
     /** The threads between the spine and the hole it comes out of, in pixels of the body around the hole. */
@@ -83,7 +96,7 @@ public final class HeadRenderer {
             Vec3 from = head.nodes()[i].subtract(head.hole()).scale(16.0 / scale);
             nodes[i] = new Vector3f((float) -from.x, (float) -from.y, (float) from.z);
         }
-        TissueStrands.Paint paint = NeckTearRenderer.paint(gore, new NeckTearRenderer.NeckSkin(shape.head(), shape.neckWidth() / 2.0F), true);
+        TissueStrands.Paint paint = NeckTearRenderer.paint(gore, new NeckTearRenderer.NeckSkin(shape.head(), shape.neckWidth() / 2.0F), head.kind());
         view.pushPose();
         Vec3 at = head.hole().subtract(camera);
         view.translate(at.x, at.y, at.z);

@@ -82,7 +82,7 @@ final class LimbTearEvents {
     private static void spit(Vec3 at, Vec3 direction, int drops) {
         for (int i = 0; i < drops; i++) {
             Vec3 spread = new Vec3(RANDOM.nextDouble() - 0.5, RANDOM.nextDouble() - 0.5, RANDOM.nextDouble() - 0.5).scale(2.0 * SPIT_SPREAD);
-            Blood.drip(at, direction.scale(SPIT_SPEED * (0.3 + RANDOM.nextDouble())).add(spread));
+            Blood.spit(at, direction.scale(SPIT_SPEED * (0.3 + RANDOM.nextDouble())).add(spread));
         }
     }
 

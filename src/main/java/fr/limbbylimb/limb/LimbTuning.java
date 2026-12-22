@@ -43,8 +43,22 @@ public final class LimbTuning {
     public static final float MAX_SPIN = 0.6F;
     /** Spin kept per tick once it touches the ground. */
     public static final float GROUND_SPIN_KEPT = 0.55F;
-    /** Share of the way to lying flat on a side covered per tick, once on the ground. */
-    public static final float SETTLE_RATE = 0.3F;
+    /** On the ground, how strongly it is pulled over onto a side (per tick, per radian left), and the spin it keeps. */
+    public static final float SETTLE_PULL = 0.16F;
+    public static final float SETTLE_DAMPING = 0.62F;
+    /** How far below it the ground is looked for (blocks): further, it turns freely. */
+    public static final float GROUND_PROBE = 1.0F;
+    /** Limp: how far an elbow or a knee is bent at rest (radians), a bare bone's share of it, and at most. */
+    public static final float MIN_LIMP = 0.35F;
+    public static final float MAX_LIMP = 0.95F;
+    public static final float BONE_LIMP = 0.6F;
+    public static final float LIMP_LIMIT = 1.4F;
+    /** How it gives: pulled to rest (per tick, per radian left), kicked by a landing (radians per block per tick), the speed kept. */
+    public static final float LIMP_PULL = 0.14F;
+    public static final float LIMP_IMPACT = 1.2F;
+    public static final float LIMP_DAMPING = 0.72F;
+    /** How fast what hangs from it follows its motion (share per tick). */
+    public static final double DRIFT_FOLLOW = 0.4;
 
     // --- A head: thrown off the body by the limb command (pulled off by a grabber, see grab.GrabTuning) ---
 
@@ -64,7 +78,9 @@ public final class LimbTuning {
     // --- Going away ---
 
     /** Ticks it takes to sink into the ground at the end of its time. */
-    public static final int SINK_TICKS = 40;
+    public static final int SINK_TICKS = 60;
+    /** Ticks over which it loses its colour before the end. */
+    public static final float DECAY_TICKS = 300.0F;
     /** How deep it sinks, blocks (deeper than it is thick). */
     public static final float SINK_DEPTH = 0.3F;
 }

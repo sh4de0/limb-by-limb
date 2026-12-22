@@ -3,6 +3,7 @@ package fr.limbbylimb.client.render.mc1;
 import fr.limbbylimb.client.grab.mc1.GrabPose;
 import fr.limbbylimb.client.mob.mc1.MobLimbs;
 import fr.limbbylimb.client.pose.LimbPose;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.HumanoidArm;
@@ -56,6 +57,9 @@ public final class EntityFrame {
     public double nameDrop;
     /** Whether this is the local player's own body in first person (see {@code body.mc1.FirstPersonBody}). */
     public boolean firstPersonBody;
+    /** What the last buffer a layer of this entity asked for draws with: for a layer to be drawn again on its own. */
+    @Nullable
+    public RenderType layerType;
     /** Which arms the first-person body leaves to the vanilla hands. */
     public boolean hideRightArm;
     public boolean hideLeftArm;
@@ -81,6 +85,7 @@ public final class EntityFrame {
         frame.headGearHidden = false;
         frame.nameDrop = 0;
         frame.firstPersonBody = false;
+        frame.layerType = null;
         frame.hideRightArm = false;
         frame.hideLeftArm = false;
         frame.hiddenItems[0] = false;

@@ -213,18 +213,49 @@ final class GrabAnimationTuning {
     static final float SPLIT_RECOIL = -0.16F;
     static final float SPLIT_RECOIL_DAMPING = 2.5F;
     static final float SPLIT_RECOIL_PERIOD = 4.0F;
-    /** The view kicks each time the body gives way (degrees of roll). */
+    /** The view kicks each time the body gives way (degrees of roll), less as the halves land. */
     static final float SPLIT_CAMERA_GIVE = 1.1F;
+    static final float SPLIT_CAMERA_LAND = 0.7F;
     /** Never bent tighter than this radius at the hinge (pixels): the halves' outer sides would fold into themselves. */
     static final float SPLIT_MIN_RADIUS = 5.0F;
-    /** Apart, each half falls this far to its side (radians: propped on its arm), straightening to this bend. */
-    static final float SPLIT_FALL_ANGLE = 1.22F;
-    static final float SPLIT_REST_TIP = 0.25F;
+    /**
+     * Apart, each half falls this far to its side (radians: propped on its arm), one this much after the
+     * other, hits the ground after this long, bounces (radians, ticks; then again, smaller), and has
+     * straightened to this bend.
+     */
+    static final float SPLIT_FALL_ANGLE = 1.37F;
+    static final float SPLIT_FALL_DELAY = 1.2F;
+    static final float SPLIT_IMPACT_TICKS = 7.5F;
+    static final float SPLIT_BOUNCE = 0.13F;
+    static final float SPLIT_BOUNCE_TICKS = 3.2F;
+    static final float SPLIT_REST_TIP = 0.2F;
+    /** The top of the halves whips this much further as they hit the ground, and comes back (radians). */
+    static final float SPLIT_WHIP = 0.16F;
+    static final float SPLIT_WHIP_TICKS = 3.5F;
     /** The hands let go of the halves over this long once apart. */
     static final float SPLIT_LET_GO_TICKS = 5.0F;
     /** The body goes limp as the tear comes down past the neck (where the hinge is, pixels, and over how far). */
     static final float SPLIT_LIMP_FROM = -2.0F;
     static final float SPLIT_LIMP_OVER = 8.0F;
+    /** Limp, the arms make up for this share of their half's turn: they hang down from it. */
+    static final float SPLIT_ARM_HANG = 0.85F;
+    /** And trail behind it as it swings: this many times what it turned in this long. */
+    static final float SPLIT_TRAIL = 0.9F;
+    static final float SPLIT_TRAIL_TICKS = 1.5F;
+    /** The legs jerk each time the body gives way, and shake against the pull before that (degrees). */
+    static final float SPLIT_LEG_JERK = 15.0F;
+    static final float SPLIT_LEG_BRACE = 5.0F;
+    /** Lying on the ground, an arm is thrown forwards this far (the other half as far back), a leg a little (degrees). */
+    static final float SPLIT_ARM_REST = 55.0F;
+    static final float SPLIT_LEG_REST = 7.0F;
+    /**
+     * Straining at the skull, each hand slips once, this long into the tear: it slides up this far
+     * (pixels), and takes hold again.
+     */
+    static final float SPLIT_SLIP_RIGHT = 4.5F;
+    static final float SPLIT_SLIP_LEFT = 11.5F;
+    static final float SPLIT_SLIP = 2.2F;
+    static final float SPLIT_REGRIP_TICKS = 2.5F;
     /** Blood comes out of the front of the body at the tear, this far in front of the cut's middle (pixels). */
     static final float SPLIT_TEAR_FRONT = 2.2F;
 

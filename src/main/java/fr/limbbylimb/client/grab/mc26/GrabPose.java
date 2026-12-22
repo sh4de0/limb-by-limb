@@ -12,9 +12,9 @@ import fr.limbbylimb.client.grab.SplitPose;
 import fr.limbbylimb.client.mob.ModelChanges;
 import fr.limbbylimb.limb.Limb;
 import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.player.PlayerModel;
-import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderType;
@@ -52,6 +52,9 @@ public final class GrabPose {
     private GrabScene asGrabber;
     @Nullable
     private GrabScene asHeld;
+    /** The body's own model, whose head and torso are drawn cut apart from the gore's side: every other is something it wears. */
+    @Nullable
+    private Model<?> cutModel;
     /** The model whose limb the mod draws half torn off this frame, in its place. */
     @Nullable
     private Object tornModel;
@@ -73,6 +76,7 @@ public final class GrabPose {
         GrabPose pose = of(state);
         pose.asGrabber = null;
         pose.asHeld = null;
+        pose.cutModel = null;
         pose.tornModel = null;
         pose.neckModel = null;
         pose.owner = entity.getUUID();
@@ -106,8 +110,6 @@ public final class GrabPose {
                 state.bodyRot = frame.bodyYaw();
                 // Hanging, not sitting.
                 if (state instanceof HumanoidRenderState humanoid) humanoid.isPassenger = false;
-                // Split in half, no torso for a cape to hang from.
-                if (held.split() != null && state instanceof AvatarRenderState avatar) avatar.showCape = false;
             }
         }
         state.yRot = Mth.clamp(Mth.wrapDegrees(headYaw - state.bodyRot), -75.0F, 75.0F);
@@ -204,9 +206,8 @@ public final class GrabPose {
         Vector3f at = new Vector3f();
         for (Limb limb : Limb.LIMBS) {
             ModelPart part = parts.apply(limb);
-            float side = limb.isRight() ? -1.0F : 1.0F;
-            split.place(side, part.x, part.y, part.z, at);
-            part.zRot += split.turn(side, part.y);
+            split.placeLimb(limb, part.x, part.y, part.z, part.xRot, at);
+            part.zRot += split.limbTurn(limb, part.y);
             part.setPos(at.x, at.y, at.z);
         }
     }
@@ -216,6 +217,17 @@ public final class GrabPose {
     public static SplitPose split(LivingEntityRenderState state) {
         GrabScene held = of(state).asHeld;
         return held == null || !held.holdsBody() ? null : held.split();
+    }
+
+    /** {@code model}, the own model of a body being split in half, is drawn cut apart this frame. */
+    public static void cut(LivingEntityRenderState state, Model<?> model) {
+        of(state).cutModel = model;
+    }
+
+    /** How to cut {@code model} apart as something worn by a body being split in half; null if it is not one. */
+    @Nullable
+    public static SplitPose splitWorn(LivingEntityRenderState state, Model<?> model) {
+        return model == of(state).cutModel ? null : split(state);
     }
 
     /** Where the held body's model is placed this frame (only while it is held). */

@@ -3,10 +3,10 @@
     python tools/gore_textures.py
 
 Writes, under src/main/resources/assets/limbbylimb/textures/entity/:
-  gore.png            64x64 atlas of the torn-limb and spine materials (tiles listed in TILES, read by
+  gore.png            128x128 atlas of the torn-limb and spine materials (tiles listed in TILES, read by
                       client.gore.GoreMaterial: keep both in step)
-  blood_splatter.png  64x32: eight 16x16 splatters (top row: round splats, bottom row: splashes
-                      and smears) for the blood that lands on blocks, and a column of drips
+  blood_splatter.png  128x64 sheet of the blood on blocks and bodies (pictures listed in SPLATTERS, read
+                      by client.gore.BloodPicture: keep both in step)
 
 Deterministic: the same script always writes the same pixels.
 """
@@ -34,6 +34,35 @@ TILES = {
     "vertebra": (48, 32, 16, 16),
     "disc": (0, 48, 16, 16),
     "cavity": (16, 48, 16, 16),
+    "dermis": (32, 48, 16, 16),
+    "cartilage": (48, 48, 16, 16),
+    # Fibres along the tile's height, for what runs along a limb or hangs from it.
+    "muscle": (64, 0, 32, 32),
+    "tendon": (96, 0, 16, 32),
+    "membrane": (112, 0, 16, 32),
+    "muscle_end": (64, 32, 32, 16),
+    "bone_break": (96, 32, 16, 16),
+    "marrow_core": (112, 32, 16, 16),
+    "vessel": (64, 48, 16, 32),
+    "fat_strand": (80, 48, 16, 32),
+    # Bodies of bone or wood, broken: nothing red.
+    "bone_dry": (96, 48, 16, 16),
+    "marrow_dry": (112, 48, 16, 16),
+    "wood_raw": (96, 64, 16, 32),
+    "brain": (0, 64, 16, 16),
+    "gut": (16, 64, 16, 16),
+    "lung": (32, 64, 16, 16),
+}
+
+# Pictures of blood_splatter.png: name -> (u, v, width, height), in texels.
+SPLATTERS = {
+    "splat": [(i * 16, 0, 16, 16) for i in range(4)],
+    "smear": [(i * 16, 16, 16, 16) for i in range(3)],
+    "body_run": [(48, 16, 8, 16), (56, 16, 8, 16)],
+    "pool": [(0, 32, 32, 32), (32, 32, 32, 32)],
+    "streak": [(64, 0, 32, 16), (64, 16, 32, 16)],
+    "spray": [(64, 32, 16, 16), (80, 32, 16, 16)],
+    "wall_run": [(96 + i * 8, 0, 8, 32) for i in range(4)],
 }
 
 
@@ -92,48 +121,257 @@ def sprinkle(img, rng, mask_prob, color, region=None):
     img[spots] = hexrgb(color)
 
 
+def bundles(rng, length, across, colors, groove, fascia, min_width=2, max_width=5, waviness=1.0):
+    """
+    Muscle seen along its fibres, {length} texels along and {across} across: bundles a few texels thick,
+    each lit from above (a light row, its body, a dark row), wavering a little, dark grooves or pale
+    fascia between them. Fibres run along axis 1.
+    """
+    shades = [hexrgb(c) for c in colors]
+    top = len(shades) - 1
+    img = np.zeros((across, length, 3))
+    wave = smooth_noise(rng, 1, length, max(4, length // 4))[0]
+    row = 0
+    profile = []
+    while row < across + 3:
+        width = int(rng.integers(min_width, max_width + 1))
+        tone = rng.uniform(0.25, 0.75)
+        for r in range(width):
+            t = r / max(1, width - 1)
+            profile.append((tone + 0.22 - 0.40 * t, None))
+        profile.append((0.0, "fascia" if rng.random() < 0.35 else "groove"))
+        row += width + 1
+    grain = smooth_noise(rng, across, length, 4)
+    for x in range(length):
+        shift = int(round((wave[x] - 0.5) * 2 * waviness)) + 1
+        for y in range(across):
+            level, kind = profile[min(len(profile) - 1, max(0, y + shift))]
+            if kind == "groove":
+                img[y, x] = hexrgb(groove)
+            elif kind == "fascia" and grain[y, x] > 0.35:
+                img[y, x] = hexrgb(fascia)
+            elif kind == "fascia":
+                img[y, x] = hexrgb(groove)
+            else:
+                value = level + 0.35 * (grain[y, x] - 0.5)
+                img[y, x] = shades[int(np.clip(round(value * top), 0, top))]
+    return img
+
+
 def flesh_tile(rng, width, height, dark):
-    tone = 0.55 * fibers(rng, height, width) + 0.45 * smooth_noise(rng, height, width, 4)
-    tone = np.clip(tone, 0, 0.999)
     if dark:
-        colors = ["#3d0508", "#55080c", "#6a0d12", "#7e1318", "#93191e"]
+        colors = ["#30060a", "#46090e", "#5b0d12", "#721318", "#8a1c1f"]
+        img = bundles(rng, width, height, colors, "#260508", "#7a3b38")
+        glints = "#b55a52"
     else:
-        colors = ["#5c090d", "#7a1016", "#951a1f", "#ad2327", "#c4302f", "#d4483f"]
-    img = palette(colors, tone)
-    # Pinkish sinew threads across the fibres, glossy wet highlights, dark clotted pits.
-    for _ in range(2 if dark else 3):
-        y = rng.integers(0, height)
-        x0 = rng.integers(0, width - 6)
-        img[y, x0:x0 + rng.integers(3, 7)] = hexrgb("#d98a86" if not dark else "#a8524f")
-    sprinkle(img, rng, 0.035, "#ef8f86" if not dark else "#c25a55", tone > 0.6)
-    sprinkle(img, rng, 0.012, "#ffd0c8", tone > 0.75)
-    sprinkle(img, rng, 0.05, "#3a0306", tone < 0.25)
+        colors = ["#5a0b10", "#771218", "#94191e", "#af2526", "#c63a34", "#d9574b"]
+        img = bundles(rng, width, height, colors, "#4c0a0e", "#c9837a")
+        glints = "#f3b0a2"
+    # Wet glints: short dashes along the lightest fibres.
+    light = img[:, :, 0] >= hexrgb(colors[-2])[0]
+    for _ in range(2 if dark else 4):
+        ys, xs = np.nonzero(light)
+        if len(ys) == 0:
+            break
+        i = rng.integers(0, len(ys))
+        img[ys[i], xs[i]:min(width, xs[i] + rng.integers(1, 4))] = hexrgb(glints)
+    return img
+
+
+def muscle_tile(rng, width, height):
+    """The same muscle, its fibres down the tile's height."""
+    colors = ["#560a0f", "#731117", "#90181d", "#ab2425", "#c23731", "#d65246"]
+    img = bundles(rng, height, width, colors, "#4a090d", "#c9837a", 2, 4, 1.4).transpose(1, 0, 2)
+    # Blood soaking it towards its torn end (down).
+    soak = smooth_noise(rng, height, width, 4) + np.linspace(-0.75, 0.35, height)[:, None]
+    img[soak > 0.62] = img[soak > 0.62] * np.array([0.72, 0.5, 0.5])
+    return img
+
+
+def muscle_end_tile(rng, width, height):
+    """Muscle cut across: the ends of its fibres, round and glistening, dark between them."""
+    img = np.zeros((height, width, 3))
+    img[:] = hexrgb("#5b0c11")
+    tone = smooth_noise(rng, height, width, 4)
+    shades = ["#7a1218", "#941a1f", "#ad2727", "#c23a34"]
+    for y in range(height):
+        for x in range(width):
+            if (x + (y // 2) % 2) % 2 == 0 or rng.random() < 0.45:
+                pick = np.clip(tone[y, x] + rng.uniform(-0.2, 0.2), 0, 0.999)
+                img[y, x] = hexrgb(shades[int(pick * len(shades))])
+    sprinkle(img, rng, 0.05, "#e88a7c", tone > 0.5)
+    sprinkle(img, rng, 0.06, "#3a060a", tone < 0.4)
     return img
 
 
 def fat_tile(rng, size):
-    tone = smooth_noise(rng, size, size, 3)
-    img = palette(["#a3402e", "#c9785a", "#dca878", "#e9c88e", "#f2dba6"], tone)
-    sprinkle(img, rng, 0.08, "#9e1a1f", tone < 0.45)
-    sprinkle(img, rng, 0.04, "#fff1c9", tone > 0.7)
+    """Yellow fat in lobules: a light middle, an orange rim, blood in the creases."""
+    points = rng.random((14, 2)) * size
+    yy, xx = np.mgrid[0:size, 0:size]
+    distances = np.stack([np.hypot((xx - px + size / 2) % size - size / 2, (yy - py + size / 2) % size - size / 2)
+                          for px, py in points])
+    ordered = np.sort(distances, axis=0)
+    crease = ordered[1] - ordered[0]
+    tone = np.clip(1.0 - ordered[0] / 3.4, 0, 0.999)
+    img = palette(["#c08048", "#d09a5c", "#deb573", "#ebcd8e"], tone)
+    img[crease < 0.8] = hexrgb("#9c4f35")
+    sprinkle(img, rng, 0.45, "#861b1b", crease < 0.8)
+    sprinkle(img, rng, 0.10, "#96281f")
+    sprinkle(img, rng, 0.10, "#f7e3b4", tone > 0.6)
     return img
 
 
 def sinew_tile(rng, size):
-    tone = 0.6 * fibers(rng, size, size, horizontal=False) + 0.4 * smooth_noise(rng, size, size, 4)
-    img = palette(["#9c4a4a", "#c27a77", "#d9a19b", "#ecc7bf", "#f7e4dc"], np.clip(tone, 0, 0.999))
+    img = bundles(rng, size, size, ["#a86a62", "#c9948a", "#dfb9ae", "#eed5cb", "#faeee6"], "#a0605a", "#f7e6dc", 1, 3).transpose(1, 0, 2)
     sprinkle(img, rng, 0.05, "#a3242a")
     return img
 
 
+def tendon_tile(rng, width, height):
+    """A tendon or ligament down the tile: pearly cords, frayed and bloody towards its torn end (down)."""
+    img = bundles(rng, height, width, ["#b98d80", "#d3b2a4", "#e6d0c3", "#f3e6db", "#fffaf2"], "#b08a7e", "#fdf3ea", 1, 3).transpose(1, 0, 2)
+    soak = smooth_noise(rng, height, width, 3) + np.linspace(-0.7, 0.55, height)[:, None]
+    img[soak > 0.75] = hexrgb("#c56a5f")
+    img[soak > 0.95] = hexrgb("#8f1c1f")
+    return img
+
+
+def membrane_tile(rng, width, height):
+    """A torn sheet of skin or connective tissue: thin, veined, with holes (transparent) growing towards its end (down)."""
+    tone = smooth_noise(rng, height, width, 4)
+    img = palette(["#8f2f2e", "#b0524a", "#cb7c6e", "#dfa494"], np.clip(tone, 0, 0.999))
+    vein = np.abs(smooth_noise(rng, height, width, 8) - 0.5) < 0.05
+    img[vein] = hexrgb("#6d1018")
+    sprinkle(img, rng, 0.05, "#f2c9ba", tone > 0.6)
+    holes = smooth_noise(rng, height, width, 4) + np.linspace(-0.35, 0.25, height)[:, None] > 0.72
+    alpha = np.where(holes, 0, 255)
+    rim = ~holes & (np.roll(holes, 1, 0) | np.roll(holes, -1, 0) | np.roll(holes, 1, 1) | np.roll(holes, -1, 1))
+    img[rim] = hexrgb("#e9b9a6")
+    return np.dstack([img, alpha])
+
+
+def vessel_tile(rng, width, height):
+    """Blood vessels down the tile: arteries (its left half) red and muscular, veins (its right half) dark and bluish."""
+    img = np.zeros((height, width, 3))
+    for x in range(width):
+        artery = x < width // 2
+        shades = ["#8c1a22", "#b8323a", "#d9595a", "#a3252d"] if artery else ["#3a1430", "#552044", "#74365c", "#451838"]
+        img[:, x] = hexrgb(shades[x % 4])
+    rings = rng.random(height) < 0.2
+    img[rings] *= 0.82
+    sprinkle(img, rng, 0.03, "#f0a9a0")
+    img[height - 6:] *= np.linspace(0.9, 0.55, 6)[:, None, None]
+    return img
+
+
+def fat_strand_tile(rng, width, height):
+    """Fat pulled into a string: beads of it along a thread, thinning and bloody towards its end (down)."""
+    img = np.vstack([fat_tile(rng, width), fat_tile(rng, width)])
+    soak = smooth_noise(rng, height, width, 3) + np.linspace(-0.7, 0.5, height)[:, None]
+    img[soak > 0.8] = hexrgb("#a8372c")
+    return img
+
+
+def dermis_tile(rng, size):
+    """The thickness of the skin, and its underside: pale pink, beaded with fat, bleeding."""
+    tone = smooth_noise(rng, size, size, 2)
+    img = palette(["#8a332e", "#a04a41", "#b56354", "#c67d6b"], np.clip(tone, 0, 0.999))
+    sprinkle(img, rng, 0.06, "#d9ad72", tone > 0.4)
+    sprinkle(img, rng, 0.18, "#7c1418", tone < 0.5)
+    return img
+
+
+def cartilage_tile(rng, size):
+    """The smooth head of a joint: warm ivory, close to the bone's own, hardly any grain."""
+    tone = np.clip(0.8 * smooth_noise(rng, size, size, 8) + 0.2 * smooth_noise(rng, size, size, 4), 0, 0.999)
+    img = palette(["#d8caa6", "#dfd2b0", "#e6dabb", "#ece2c6"], tone)
+    return img
+
+
 def bone_tile(rng, size):
-    tone = 0.5 * fibers(rng, size, size, horizontal=False) + 0.5 * smooth_noise(rng, size, size, 4)
-    img = palette(["#a89874", "#c4b58f", "#d8cba7", "#e6dcbf", "#f1ead4"], np.clip(tone, 0, 0.999))
-    sprinkle(img, rng, 0.03, "#8a7a5a")
-    # Blood smeared on the bone, mostly towards one end (the flesh it comes out of).
+    """Bone along its length: ivory, long hairline cracks and pits, lit along one edge, blood on it."""
+    tone = 0.45 * fibers(rng, size, size, horizontal=False) + 0.55 * smooth_noise(rng, size, size, 4)
+    img = palette(["#b5a27c", "#cdbd98", "#ddd1b1", "#ebe2c9", "#f6f0df"], np.clip(tone + 0.08, 0, 0.999))
+    for _ in range(3):
+        x, y = int(rng.integers(0, size)), int(rng.integers(0, size // 2))
+        for _ in range(int(rng.integers(4, 9))):
+            img[min(size - 1, y), x % size] = hexrgb("#8d7852")
+            img[min(size - 1, y), (x + 1) % size] = hexrgb("#f8f3e4")
+            y += 1
+            x += int(rng.integers(-1, 2)) if rng.random() < 0.4 else 0
     smear = smooth_noise(rng, size, size, 3) + np.linspace(0.35, -0.45, size)[:, None]
     img[smear > 0.85] = hexrgb("#8e1a1c")
     img[(smear > 0.78) & (smear <= 0.85)] = hexrgb("#b4524a")
+    return img
+
+
+def bone_break_tile(rng, size):
+    """Freshly broken bone: bright, granular, pink where the blood reached it."""
+    tone = smooth_noise(rng, size, size, 1)
+    img = palette(["#d9c7a4", "#ece0c4", "#f7f0de", "#fffdf4"], np.clip(tone, 0, 0.999))
+    sprinkle(img, rng, 0.10, "#d99c8a")
+    sprinkle(img, rng, 0.05, "#a8433c")
+    return img
+
+
+def bone_dry_tile(rng, size):
+    """A dry bone's broken wall: pale, chalky."""
+    img = palette(["#cfc6b2", "#ddd6c4", "#e9e4d6", "#f4f1e8"], np.clip(smooth_noise(rng, size, size, 2), 0, 0.999))
+    sprinkle(img, rng, 0.05, "#b5aa92")
+    return img
+
+
+def marrow_dry_tile(rng, size):
+    """Inside a dry bone: a dark, dusty honeycomb."""
+    img = palette(["#2b2621", "#3a332c", "#4b4238", "#5f5547"], np.clip(smooth_noise(rng, size, size, 1), 0, 0.999))
+    sprinkle(img, rng, 0.08, "#857a66")
+    return img
+
+
+def wood_raw_tile(rng, width, height):
+    """Wood torn open: pale fibres down the tile, a few dark ones."""
+    return bundles(rng, height, width, ["#c39a5e", "#d3ad70", "#e0c086", "#ecd29d"], "#a37a45", "#f3dfb3", 1, 3).transpose(1, 0, 2)
+
+
+def brain_tile(rng, size):
+    """Brain: greyish pink folds, lit on their upper side, dark winding furrows, a few vessels."""
+    yy, xx = np.mgrid[0:size, 0:size].astype(float)
+    warp = smooth_noise(rng, size, size, 4) * 7.0
+    fold = np.sin((xx + warp) * 1.55) * np.cos((yy - warp) * 1.25)
+    img = palette(["#7c4a4c", "#a8716d", "#c48f87", "#d8aaa0", "#e8c3b8"], np.clip(fold * 0.5 + 0.5, 0, 0.999))
+    sprinkle(img, rng, 0.05, "#8e2529", fold < 0.0)
+    return img
+
+
+def gut_tile(rng, size):
+    """Bowels: loops lying side by side, round and wet, thin vessels across them."""
+    img = np.zeros((size, size, 3))
+    loop = ["#8a4038", "#b9685a", "#d58c79", "#e6a892", "#c0705f"]
+    wave = smooth_noise(rng, 1, size, 4)[0]
+    for x in range(size):
+        for y in range(size):
+            img[y, x] = hexrgb(loop[int(y + round(wave[x] * 2)) % len(loop)])
+    img[:, ::5] *= 0.9
+    sprinkle(img, rng, 0.05, "#a02c2c")
+    sprinkle(img, rng, 0.03, "#f6d2c4")
+    return img
+
+
+def lung_tile(rng, size):
+    """Lung: dull pink sponge, small dark hollows, bluish patches."""
+    tone = 0.6 * smooth_noise(rng, size, size, 4) + 0.4 * smooth_noise(rng, size, size, 1)
+    img = palette(["#8d4a50", "#a9626a", "#bf7b80", "#cf9496"], np.clip(tone, 0, 0.999))
+    sprinkle(img, rng, 0.12, "#6e3139")
+    sprinkle(img, rng, 0.05, "#e2b3b0", tone > 0.5)
+    return img
+
+
+def marrow_core_tile(rng, size):
+    """Marrow inside a broken bone: dark red jelly, spongy bone showing through."""
+    tone = smooth_noise(rng, size, size, 2)
+    img = palette(["#38070a", "#560d10", "#761a19", "#973227", "#b85440"], np.clip(tone, 0, 0.999))
+    sprinkle(img, rng, 0.10, "#d9b48c", tone > 0.45)
+    sprinkle(img, rng, 0.05, "#f3a596", tone > 0.6)
     return img
 
 
@@ -163,8 +401,9 @@ def blood_tile(rng, size, colors, gloss):
 
 def wound_edge_tile(rng, size):
     tone = smooth_noise(rng, size, size, 2)
-    img = palette(["#6d0b10", "#8f1418", "#ac1f22", "#c22e2c"], np.clip(tone, 0, 0.999))
-    sprinkle(img, rng, 0.06, "#e7a07f", tone > 0.6)
+    img = palette(["#5f0a0e", "#7f1216", "#9c1b1e", "#b52a29", "#c94238"], np.clip(tone, 0, 0.999))
+    sprinkle(img, rng, 0.07, "#e7a07f", tone > 0.6)
+    sprinkle(img, rng, 0.03, "#f6cfc0", tone > 0.7)
     return img
 
 
@@ -204,12 +443,12 @@ def cavity_tile(rng, size):
 
 def write_gore():
     rng = np.random.default_rng(1337)
-    atlas = np.zeros((64, 64, 4), dtype=np.uint8)
+    atlas = np.zeros((128, 128, 4), dtype=np.uint8)
 
     def put(name, rgb):
         u, v, w, h = TILES[name]
-        atlas[v:v + h, u:u + w, :3] = np.clip(rgb, 0, 255).astype(np.uint8)
-        atlas[v:v + h, u:u + w, 3] = 255
+        atlas[v:v + h, u:u + w, :3] = np.clip(rgb[:, :, :3], 0, 255).astype(np.uint8)
+        atlas[v:v + h, u:u + w, 3] = rgb[:, :, 3] if rgb.shape[2] == 4 else 255
 
     put("flesh", flesh_tile(rng, 32, 16, dark=False))
     put("flesh_dark", flesh_tile(rng, 32, 16, dark=True))
@@ -223,65 +462,180 @@ def write_gore():
     put("vertebra", vertebra_tile(rng, 16))
     put("disc", disc_tile(rng, 16))
     put("cavity", cavity_tile(rng, 16))
+    put("dermis", dermis_tile(rng, 16))
+    put("cartilage", cartilage_tile(rng, 16))
+    put("muscle", muscle_tile(rng, 32, 32))
+    put("tendon", tendon_tile(rng, 16, 32))
+    put("membrane", membrane_tile(rng, 16, 32))
+    put("muscle_end", muscle_end_tile(rng, 32, 16))
+    put("bone_break", bone_break_tile(rng, 16))
+    put("marrow_core", marrow_core_tile(rng, 16))
+    put("vessel", vessel_tile(rng, 16, 32))
+    put("fat_strand", fat_strand_tile(rng, 16, 32))
+    put("bone_dry", bone_dry_tile(rng, 16))
+    put("marrow_dry", marrow_dry_tile(rng, 16))
+    put("wood_raw", wood_raw_tile(rng, 16, 32))
+    put("brain", brain_tile(rng, 16))
+    put("gut", gut_tile(rng, 16))
+    put("lung", lung_tile(rng, 16))
     Image.fromarray(atlas, "RGBA").save(os.path.join(OUT, "gore.png"))
 
 
+BLOOD_DEEP = "#430406"
+BLOOD_BODY = "#530608"
+BLOOD_EDGE = "#6c0a0d"
+BLOOD_GLINT = "#942f29"
+
+
+def blood_picture(rng, field, glints=0.05):
+    """
+    Blood lying on a surface where {field} is above 0 (higher: thicker): a lighter thin rim, darker where it
+    is thick, lit along its upper left edge as something wet, a few glints.
+    """
+    height, width = field.shape
+    inside = field > 0
+    padded = np.pad(field, 1, constant_values=-1.0)
+    lit = inside & ((padded[:-2, 1:-1] <= 0) | (padded[1:-1, :-2] <= 0))
+    rim = inside & ((padded[2:, 1:-1] <= 0) | (padded[1:-1, 2:] <= 0) | (field < 0.22))
+    out = np.zeros((height, width, 4))
+    out[inside, :3] = hexrgb(BLOOD_BODY)
+    out[inside & (field > 0.5), :3] = hexrgb(BLOOD_DEEP)
+    out[inside, 3] = 240
+    out[rim, :3] = hexrgb(BLOOD_BODY)
+    out[rim, 3] = 225
+    out[lit, :3] = hexrgb(BLOOD_EDGE)
+    out[lit, 3] = 230
+    gloss = inside & ~lit & ~rim & (rng.random((height, width)) < glints)
+    out[gloss, :3] = hexrgb(BLOOD_GLINT)
+    return out
+
+
+def blobs_field(width, height, blobs):
+    """The highest of round blobs (x, y, radius), 1 in their middle and 0 at their rim, below 0 outside."""
+    yy, xx = np.mgrid[0:height, 0:width].astype(float)
+    field = np.full((height, width), -1.0)
+    for x, y, radius in blobs:
+        field = np.maximum(field, 1.0 - np.hypot(xx - x, yy - y) / radius)
+    return field
+
+
 def splat(rng, size, blobs, spread, satellites, stretch=1.0, angle=0.0):
-    """One splatter: overlapping round blobs around the centre, a few loose droplets."""
-    yy, xx = np.mgrid[0:size, 0:size].astype(float)
+    """One splatter: overlapping round blobs around the centre, thin spikes thrown out of it, loose droplets."""
     c = (size - 1) / 2.0
     ca, sa = math.cos(angle), math.sin(angle)
-    u = ((xx - c) * ca + (yy - c) * sa) / stretch
-    v = -(xx - c) * sa + (yy - c) * ca
-    field = np.zeros((size, size))
+    parts = []
+
+    def add(u, v, radius):
+        u *= stretch
+        parts.append((c + u * ca - v * sa, c + u * sa + v * ca, radius))
+
     for _ in range(blobs):
         bx, by = rng.normal(0, spread, 2)
-        radius = rng.uniform(1.6, 3.4)
-        field = np.maximum(field, 1.0 - np.sqrt((u - bx) ** 2 + (v - by) ** 2) / radius)
+        add(bx, by, rng.uniform(2.0, 3.4))
     for _ in range(satellites):
-        distance = rng.uniform(4.5, 7.0)
         theta = rng.uniform(0, 2 * math.pi)
-        bx, by = distance * math.cos(theta) * stretch, distance * math.sin(theta)
-        radius = rng.uniform(0.6, 1.2)
-        field = np.maximum(field, 1.0 - np.sqrt((u - bx / stretch) ** 2 + (v - by) ** 2) / radius)
-    inside = field > 0
-    edge = inside & (field < 0.28)
-    out = np.zeros((size, size, 4))
-    out[inside, :3] = hexrgb("#5a0407")
-    out[inside, 3] = 235
-    out[edge, :3] = hexrgb("#7d0b0d")
-    out[edge, 3] = 220
-    gloss = inside & ~edge & (rng.random((size, size)) < 0.06)
-    out[gloss, :3] = hexrgb("#a8221f")
+        reach = rng.uniform(4.8, 6.8)
+        if rng.random() < 0.6:
+            for step in np.arange(2.0, reach - 0.8, 0.7):
+                add(math.cos(theta) * step / stretch, math.sin(theta) * step, 0.95)
+        add(math.cos(theta) * reach / stretch, math.sin(theta) * reach, rng.uniform(0.8, 1.35))
+    return blood_picture(rng, blobs_field(size, size, parts))
+
+
+def streak(rng, width, height):
+    """Blood that landed at a slant or was dragged (towards the right): thick where it hit, thinning to threads and droplets."""
+    middle = (height - 1) / 2.0
+    parts = [(4.5, middle, 3.4), (6.5, middle + rng.uniform(-0.8, 0.8), 3.0)]
+    for _ in range(4):
+        y = middle + rng.uniform(-2.6, 2.6)
+        reach = rng.uniform(width * 0.5, width * 0.85)
+        for x in np.arange(6.0, reach, 0.8):
+            parts.append((x, y + (y - middle) * 0.25 * x / width, 2.2 * (1.0 - x / (reach + 4.0)) + 0.35))
+        parts.append((min(width - 2.0, reach + rng.uniform(1.5, 4.0)), y + (y - middle) * 0.3, rng.uniform(0.7, 1.2)))
+    return blood_picture(rng, blobs_field(width, height, parts))
+
+
+def spray(rng, size):
+    """A fine spatter: droplets only."""
+    parts = [(rng.uniform(1.5, size - 2.5), rng.uniform(1.5, size - 2.5), rng.choice([0.7, 0.9, 1.1, 1.6], p=[0.4, 0.3, 0.2, 0.1]))
+             for _ in range(13)]
+    return blood_picture(rng, blobs_field(size, size, parts), 0.0)
+
+
+def pool(rng, size):
+    """A pool of blood: one wide, lobed shape, thick and glossy, a long light on it."""
+    c = (size - 1) / 2.0
+    yy, xx = np.mgrid[0:size, 0:size].astype(float)
+    angle = np.arctan2(yy - c, xx - c)
+    radius = np.hypot(xx - c, yy - c)
+    edge = np.full((size, size), size * 0.40)
+    for lobes in (2, 3, 5, 7):
+        edge += size * 0.055 / math.sqrt(lobes) * 1.6 * np.sin(lobes * angle + rng.uniform(0, 2 * math.pi))
+    field = 1.0 - radius / np.minimum(edge, size / 2.0 - 0.6)
+    out = blood_picture(rng, field, 0.0)
+    # The sky in it: a broken light along its upper left, inside the rim.
+    band = np.abs(field - 0.30) < 0.045
+    side = np.cos(angle - math.radians(225.0)) > 0.55
+    shine = band & side & (rng.random((size, size)) < 0.75)
+    out[shine, :3] = hexrgb(BLOOD_GLINT)
+    out[shine & (rng.random((size, size)) < 0.15), :3] = hexrgb("#c9695c")
+    return out
+
+
+def wall_run(rng, width, height):
+    """One drip run down a wall, its heavy end at the bottom (the picture is let down with it)."""
+    x = width / 2.0 - 0.5
+    parts = []
+    drift = x
+    for y in range(height - 3):
+        if rng.random() < 0.10:
+            drift = min(x + 1, max(x - 1, drift + rng.choice([-1, 1])))
+        parts.append((drift, y, 0.75 if rng.random() < 0.75 else 1.1))
+    parts += [(drift, height - 4.0, 1.5), (drift, height - 3.0, 1.75)]
+    out = blood_picture(rng, blobs_field(width, height, parts), 0.03)
+    # Thinner, almost dry, where it has run past.
+    out[:, :, 3] *= np.linspace(0.72, 1.0, height)[:, None]
     return out
 
 
 def drips(rng, width, height):
-    """Blood run down a surface: a smear at the top and a few drips of different lengths."""
+    """Blood run down a body: a smear at the top and a few drips of different lengths, each ending in a drop."""
     out = np.zeros((height, width, 4))
-    top = rng.integers(2, 4)
-    out[:top, :, :3] = hexrgb("#6a070a")
-    out[:top, :, 3] = 225
+    top = int(rng.integers(2, 4))
+    ragged = rng.integers(0, 2, width)
     for x in range(width):
-        if rng.random() < 0.55:
-            length = int(rng.integers(top + 5, height + 1))
-            out[top:length, x, :3] = hexrgb("#610609")
-            out[top:length, x, 3] = 225
-            out[length - 1, x, :3] = hexrgb("#4a0306")
-    out[0, rng.random(width) < 0.3, 3] = 0
+        out[ragged[x]:top + int(rng.integers(0, 2)), x, :3] = hexrgb(BLOOD_BODY)
+        out[ragged[x]:top + int(rng.integers(0, 2)), x, 3] = 235
+    columns = [x for x in range(width) if rng.random() < 0.6] or [width // 2]
+    for x in columns:
+        length = int(rng.integers(top + 4, height + 1))
+        out[top:length, x, :3] = hexrgb(BLOOD_BODY)
+        out[top:length, x, 3] = 230
+        out[top:max(top, length - 4), x, 3] = 200
+        out[length - 2:length, x, :3] = hexrgb(BLOOD_DEEP)
+        out[length - 2, x, :3] = hexrgb(BLOOD_EDGE)
     return out
 
 
 def write_splatter():
     rng = np.random.default_rng(4242)
-    sheet = np.zeros((32, 64, 4))
+    sheet = np.zeros((64, 128, 4))
+
+    def put(name, index, picture):
+        u, v, w, h = SPLATTERS[name][index]
+        sheet[v:v + h, u:u + w] = picture
+
     for i in range(4):
-        sheet[0:16, i * 16:(i + 1) * 16] = splat(rng, 16, blobs=4 + i, spread=1.2 + 0.3 * i, satellites=2 + i)
+        put("splat", i, splat(rng, 16, blobs=4 + i, spread=1.0 + 0.25 * i, satellites=4 + i))
     for i in range(3):
-        sheet[16:32, i * 16:(i + 1) * 16] = splat(rng, 16, blobs=5, spread=1.0, satellites=3 + i,
-                                                stretch=1.7 + 0.2 * i, angle=rng.uniform(0, math.pi))
-    sheet[16:32, 48:56] = drips(rng, 8, 16)
-    sheet[16:32, 56:64] = drips(rng, 8, 16)
+        put("smear", i, splat(rng, 16, blobs=5, spread=0.9, satellites=3 + i, stretch=1.6 + 0.2 * i, angle=rng.uniform(0, math.pi)))
+    for i in range(2):
+        put("body_run", i, drips(rng, 8, 16))
+        put("pool", i, pool(rng, 32))
+        put("streak", i, streak(rng, 32, 16))
+        put("spray", i, spray(rng, 16))
+    for i in range(4):
+        put("wall_run", i, wall_run(rng, 8, 32))
     Image.fromarray(np.clip(sheet, 0, 255).astype(np.uint8), "RGBA").save(os.path.join(OUT, "blood_splatter.png"))
 
 

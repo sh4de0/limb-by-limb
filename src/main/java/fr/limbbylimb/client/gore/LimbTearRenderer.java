@@ -56,11 +56,15 @@ public final class LimbTearRenderer {
     /** The strands take hold this deep in each piece (pixels). */
     private static final float ROOT_DEPTH = 0.9F;
     private static final float PLAIN_SHADE = 0.55F;
-    /** What sticks out of the wounds (lumps of flesh) stays under the skin until the joint is this open. */
+    /** What sticks out of the wounds (lumps of flesh, curling flaps) stays under the skin until the joint is this open. */
     private static final float TUCKED_IN = 0.06F;
-    private static final float STICKS_OUT = 1.8F;
+    private static final float STICKS_OUT = 2.6F;
     private static final float OUT_FROM = 0.3F;
     private static final float OUT_TO = 0.85F;
+    /** The blood soaks the skin and the cloth, and what hangs out of the wounds comes out, over these shares of the opening. */
+    private static final float SOAKS_FROM = 0.1F;
+    private static final float SOAKS_TO = 0.75F;
+    private static final float HANGS_FROM = 0.45F;
     /** The sides a stump leaves out, seen while it is pulled out sideways: just under the skin. */
     private static final float LINING = 0.04F;
 
@@ -93,9 +97,9 @@ public final class LimbTearRenderer {
         boolean outer = body.showsOuterLayer().test(limb) && box.outer() != null;
         if (present) {
             piece(body, TornMesh.of(limb, body.shape(), body.seed(), TornMesh.Part.STUMP, body.gore()), box, outer, tear, stumpTurn, new Vector3f(),
-                    stretch, poseStack, target);
+                    part, stretch, poseStack, target);
             piece(body, TornMesh.of(limb, body.shape(), body.seed(), TornMesh.Part.SEVERED, body.gore()), box, outer, tear, pieceTurn, offset,
-                    stretch, poseStack, target);
+                    part, stretch, poseStack, target);
         }
 
         List<TornMesh.Quad> skin = new ArrayList<>();
@@ -125,46 +129,84 @@ public final class LimbTearRenderer {
                 (torso != null ? torso.yRot : 0.0F) + swing * part.yRot, (torso != null ? torso.xRot : 0.0F) + swing * part.xRot);
     }
 
-    /** One of the two pieces, as it is drawn on its own, but for what sticks out of its wound, tucked in at first. */
+    /**
+     * One of the two pieces, as it is drawn on its own once the limb is gone, but for what sticks and hangs
+     * out of its wound, tucked in at first, and the blood soaking it, which spreads as the joint opens.
+     */
     private static void piece(StumpRenderer.Body body, TornMesh mesh, BodyShape.LimbBox box, boolean outer, LimbTear tear, Quaternionf turn,
-                              Vector3f offset, float stretch, PoseStack poseStack, DrawTarget target) {
+                              Vector3f offset, ModelPart part, float stretch, PoseStack poseStack, DrawTarget target) {
         poseStack.pushPose();
         poseStack.translate(offset.x / 16.0F, offset.y / 16.0F, offset.z / 16.0F);
         Poses.rotate(poseStack, turn);
         if (stretch != 1.0F) poseStack.scale(1.0F, stretch, 1.0F);
         RenderType texture = RenderType.entityTranslucent(body.texture());
-        GoreQuads.draw(target, poseStack, texture, mesh.quads(TornMesh.Layer.SKIN), body.light(), body.overlay());
-        if (outer) GoreQuads.draw(target, poseStack, texture, mesh.quads(TornMesh.Layer.SLEEVE), body.light(), body.overlay());
+        RenderType wound = RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE);
+        float open = comingOut(tear.opening());
+        float soaked = soaked(tear.opening());
+        easedOut(body, texture, mesh.quads(TornMesh.Layer.SKIN), box, open * STICKS_OUT, soaked, true, poseStack, target);
+        if (outer) easedOut(body, texture, mesh.quads(TornMesh.Layer.SLEEVE), box, TornFaces.SHELL + open * STICKS_OUT, soaked, false, poseStack, target);
+        easedOut(body, wound, mesh.quads(TornMesh.Layer.BREAK), box, STICKS_OUT, 1.0F, true, poseStack, target);
         if (body.gore()) {
-            tuckedIn(body, mesh.quads(TornMesh.Layer.GORE), box, sticksOut(tear.opening()), poseStack, target);
+            easedOut(body, wound, mesh.quads(TornMesh.Layer.GORE), box, sticksOut(tear.opening()), 1.0F, true, poseStack, target);
+            StrandRenderer.draw(target, poseStack, mesh.strands(), StumpRenderer.sway(turn, part), hanging(tear.opening()),
+                    GoreQuads.UNTINTED, body.light(), body.overlay());
         }
         poseStack.popPose();
     }
 
     /** How far what sticks out of a wound shows past the skin (model pixels) once it is open by {@code opening} (0 to 1). */
     static float sticksOut(float opening) {
-        return Mth.lerp(GoreFaces.smooth((opening - OUT_FROM) / (OUT_TO - OUT_FROM)), -TUCKED_IN, STICKS_OUT);
+        return Mth.lerp(comingOut(opening), -TUCKED_IN, STICKS_OUT);
     }
 
-    /** {@code quads} kept within {@code box}'s sides, but for {@code out} (model pixels). */
-    static void tuckedIn(StumpRenderer.Body body, List<TornMesh.Quad> quads, BodyShape.LimbBox box, float out, PoseStack poseStack,
-                                 DrawTarget target) {
+    /** How much of what sticks out of the wounds is out (0 to 1). */
+    private static float comingOut(float opening) {
+        return GoreFaces.smooth((opening - OUT_FROM) / (OUT_TO - OUT_FROM));
+    }
+
+    /** How much of what hangs out of the wounds is out (0 to 1). */
+    static float hanging(float opening) {
+        return GoreFaces.smooth((opening - HANGS_FROM) / (1.0F - HANGS_FROM));
+    }
+
+    /** How much of the blood soaking the edges of the wounds is there (0 to 1). */
+    static float soaked(float opening) {
+        return GoreFaces.smooth((opening - SOAKS_FROM) / (SOAKS_TO - SOAKS_FROM));
+    }
+
+    /** {@code quads} kept within {@code box}'s sides, but for {@code out} (model pixels), the blood in their colours only {@code soaked} there yet (0 to 1); {@code closed}: a closed shape, its far side left out. */
+    static void easedOut(StumpRenderer.Body body, RenderType type, List<TornMesh.Quad> quads, BodyShape.LimbBox box, float out, float soaked,
+                         boolean closed, PoseStack poseStack, DrawTarget target) {
+        if (quads.isEmpty()) return;
         int light = body.light();
         int overlay = body.overlay();
-        target.draw(poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), (pose, buffer) -> {
+        target.draw(poseStack, type, (pose, buffer) -> {
             Matrix4f matrix = pose.pose();
             Vector3f position = new Vector3f();
             Vector3f normal = new Vector3f();
+            // A sleeve is seen through: its far side too.
+            Vector3f eye = closed ? GoreQuads.eye(matrix) : null;
             for (TornMesh.Quad quad : quads) {
+                if (eye != null && !GoreQuads.faces(quad.corners(), eye)) continue;
                 Vertices.normal(pose, quad.normal(), normal);
+                int color = soaked >= 1.0F ? quad.color() : washed(quad.color(), soaked);
                 for (float[] corner : quad.corners()) {
                     float x = Mth.clamp(corner[0], box.x0() - out, box.x1() + out);
                     float z = Mth.clamp(corner[2], box.z0() - out, box.z1() + out);
                     matrix.transformPosition(x / 16.0F, corner[1] / 16.0F, z / 16.0F, position);
-                    Vertices.put(buffer, position.x, position.y, position.z, quad.color(), corner[3], corner[4], overlay, light, normal.x, normal.y, normal.z);
+                    Vertices.put(buffer, position.x, position.y, position.z, color, corner[3], corner[4], overlay, light, normal.x, normal.y, normal.z);
                 }
             }
         });
+    }
+
+    /** {@code argb} with only {@code soaked} (0 to 1) of the blood in it: a shade of grey has none. */
+    private static int washed(int argb, float soaked) {
+        int red = argb >> 16 & 0xFF;
+        int green = argb >> 8 & 0xFF;
+        if (red == green) return argb;
+        return argb & 0xFF000000 | Math.round(Mth.lerp(soaked, 255.0F, red)) << 16 | Math.round(Mth.lerp(soaked, 255.0F, green)) << 8
+                | Math.round(Mth.lerp(soaked, 255.0F, argb & 0xFF));
     }
 
     /**
@@ -194,12 +236,12 @@ public final class LimbTearRenderer {
         for (int i = 0; i < FLESH_STRANDS; i++) {
             float at = (i + random.nextFloat()) / FLESH_STRANDS;
             strands.add(strand(box, tearY, random, Mth.lerp(random.nextFloat(), FLESH_MIN, FLESH_MAX), Mth.lerp(random.nextFloat(), 2.0F, 3.0F),
-                    Mth.lerp(at, FLESH_SNAPS_FROM, FLESH_SNAPS_TO), random.nextFloat() < 0.6F ? GoreMaterial.FLESH : GoreMaterial.FLESH_DARK));
+                    Mth.lerp(at, FLESH_SNAPS_FROM, FLESH_SNAPS_TO), random.nextFloat() < 0.6F ? GoreMaterial.MUSCLE : GoreMaterial.FLESH_DARK));
         }
         for (int i = 0; i < TENDONS; i++) {
             float snapsAt = i == TENDONS - 1 ? LAST : Mth.lerp((i + random.nextFloat()) / (TENDONS - 1), TENDON_SNAPS_FROM, TENDON_SNAPS_TO);
             strands.add(strand(box, tearY, random, Mth.lerp(random.nextFloat(), TENDON_MIN, TENDON_MAX), Mth.lerp(random.nextFloat(), 2.4F, 4.2F),
-                    snapsAt, GoreMaterial.SINEW));
+                    snapsAt, GoreMaterial.TENDON));
         }
         return strands;
     }

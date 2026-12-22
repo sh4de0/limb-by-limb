@@ -8,6 +8,7 @@ import fr.limbbylimb.client.render.Poses;
 import fr.limbbylimb.limb.BodyKind;
 import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.limb.LimbTuning;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.Direction;
@@ -196,15 +197,17 @@ public final class NeckTearRenderer {
         if (present) {
             TornMesh collar = TornMesh.of(Limb.HEAD, shape, seed, TornMesh.Part.STUMP, body.gore());
             TornMesh end = TornMesh.of(Limb.HEAD, shape, seed, TornMesh.Part.SEVERED, body.gore());
-            float out = LimbTearRenderer.sticksOut(tear.opening());
-            GoreQuads.draw(target, poseStack, texture, collar.quads(TornMesh.Layer.SKIN), body.light(), body.overlay());
-            if (body.gore()) LimbTearRenderer.tuckedIn(body, collar.quads(TornMesh.Layer.GORE), box, out, poseStack, target);
+            piece(body, collar, collar.quads(TornMesh.Layer.SKIN), box, tear, poseStack, target);
             Vector3f at = head.getTranslation(new Vector3f());
             poseStack.pushPose();
             poseStack.translate(at.x / 16.0F, at.y / 16.0F, at.z / 16.0F);
             Poses.rotate(poseStack, head.getNormalizedRotation(new Quaternionf()));
-            GoreQuads.draw(target, poseStack, texture, end.neck(), body.light(), body.overlay());
-            if (body.gore()) LimbTearRenderer.tuckedIn(body, end.quads(TornMesh.Layer.GORE), box, out, poseStack, target);
+            piece(body, end, end.neck(), box, tear, poseStack, target);
+            if (body.gore()) {
+                Vector3f down = head.getNormalizedRotation(new Quaternionf()).conjugate().transform(new Vector3f(0.0F, 1.0F, 0.0F));
+                StrandRenderer.draw(target, poseStack, end.strands(), new StrandRenderer.Sway(down, new Vector3f(), StumpRenderer.time(Minecraft.getInstance().level), Float.NaN),
+                        LimbTearRenderer.hanging(tear.opening()), GoreQuads.UNTINTED, body.light(), body.overlay());
+            }
             poseStack.popPose();
             if (flesh) {
                 float gap = -head.m31() - HeadTear.NECK_LENGTH;
@@ -212,10 +215,22 @@ public final class NeckTearRenderer {
             }
             if (tear.kind().isAlive()) spine(body, head, poseStack, target);
         }
-        List<TornMesh.Quad> strands = body.gore() ? new ArrayList<>() : onBody;
-        TissueStrands.add(strands, strands(half, seed, flesh, false), below, above, tear.maxGap(), tear::brokenFor, tear.remains(), present, paint(body.gore(), skin, flesh));
+        // Bone and wood splinter in their own dry colours, whatever the gore setting.
+        List<TornMesh.Quad> strands = body.gore() || !flesh ? new ArrayList<>() : onBody;
+        TissueStrands.add(strands, strands(half, seed, tear.kind(), false), below, above, tear.maxGap(), tear::brokenFor, tear.remains(), present, paint(body.gore(), skin, tear.kind()));
         GoreQuads.draw(target, poseStack, texture, onBody, body.light(), body.overlay());
-        if (body.gore()) GoreQuads.draw(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), strands, body.light(), body.overlay());
+        if (strands != onBody) GoreQuads.draw(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), strands, body.light(), body.overlay());
+    }
+
+    /** One end of the neck, as it is drawn once the head is off, but for what sticks out of its wound, tucked in at first, and the blood soaking it. */
+    private static void piece(StumpRenderer.Body body, TornMesh mesh, List<TornMesh.Quad> skin, BodyShape.LimbBox box, HeadTear tear, PoseStack poseStack,
+                              DrawTarget target) {
+        RenderType wound = RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE);
+        float out = LimbTearRenderer.sticksOut(tear.opening());
+        LimbTearRenderer.easedOut(body, RenderType.entityTranslucent(body.texture()), skin, box, Math.max(0.0F, out), LimbTearRenderer.soaked(tear.opening()),
+                true, poseStack, target);
+        LimbTearRenderer.easedOut(body, wound, mesh.quads(TornMesh.Layer.BREAK), box, Math.max(0.0F, out), 1.0F, true, poseStack, target);
+        if (body.gore()) LimbTearRenderer.easedOut(body, wound, mesh.quads(TornMesh.Layer.GORE), box, out, 1.0F, true, poseStack, target);
     }
 
     /**
@@ -226,34 +241,33 @@ public final class NeckTearRenderer {
         List<TornMesh.Quad> quads = new ArrayList<>();
         if (tear.remains() <= 0.0F) return quads;
         float half = shape.neckWidth() / 2.0F;
-        boolean flesh = tear.kind() == BodyKind.FLESH;
         Matrix4f above = new Matrix4f().translate(0.0F, HALF_LENGTH, 0.0F);
         Matrix4f below = new Matrix4f(above).translate(0.0F, tear.maxGap(), 0.0F);
-        TissueStrands.add(quads, strands(half, seed, flesh, true), above, below, tear.maxGap(), tear::brokenFor, tear.remains(), false,
-                paint(gore, new NeckSkin(shape.head(), half), flesh));
+        TissueStrands.add(quads, strands(half, seed, tear.kind(), true), above, below, tear.maxGap(), tear::brokenFor, tear.remains(), false,
+                paint(gore, new NeckSkin(shape.head(), half), tear.kind()));
         return quads;
     }
 
     /** What holds the two ends together, in the neck's space, from the torso's end to the head's (or {@code fromHead}, the other way). */
-    private static List<Strand> strands(float half, int seed, boolean flesh, boolean fromHead) {
+    private static List<Strand> strands(float half, int seed, BodyKind kind, boolean fromHead) {
         RandomSource random = RandomSource.create(seed * 31L + 5L);
         List<Strand> strands = new ArrayList<>(MUSCLES + CORDS + 1);
-        if (!flesh) {
+        if (kind != BodyKind.FLESH) {
             for (int i = 0; i < SPLINTERS; i++) {
                 float snaps = i == SPLINTERS - 1 ? LAST : 0.7F + 0.3F * (i + random.nextFloat()) / (SPLINTERS - 1);
-                strands.add(strand(half, random, SPLINTER, 0.0F, snaps, GoreMaterial.BONE, fromHead));
+                strands.add(strand(half, random, SPLINTER, 0.0F, snaps, kind == BodyKind.BONE ? GoreMaterial.BONE_DRY : GoreMaterial.WOOD_RAW, fromHead));
             }
             return strands;
         }
         for (int i = 0; i < MUSCLES; i++) {
             strands.add(strand(half, random, Mth.lerp(random.nextFloat(), MUSCLE_MIN, MUSCLE_MAX), Mth.lerp(random.nextFloat(), 1.8F, 2.6F),
                     Mth.lerp((i + random.nextFloat()) / MUSCLES, MUSCLE_SNAPS_FROM, MUSCLE_SNAPS_TO),
-                    random.nextFloat() < 0.6F ? GoreMaterial.FLESH : GoreMaterial.FLESH_DARK, fromHead));
+                    random.nextFloat() < 0.6F ? GoreMaterial.MUSCLE : GoreMaterial.FLESH_DARK, fromHead));
         }
         for (int i = 0; i < CORDS; i++) {
             float snaps = i == CORDS - 1 ? LAST : Mth.lerp((i + random.nextFloat()) / (CORDS - 1), CORD_SNAPS_FROM, CORD_SNAPS_TO);
             strands.add(strand(half, random, Mth.lerp(random.nextFloat(), CORD_MIN, CORD_MAX), Mth.lerp(random.nextFloat(), 2.0F, 3.4F), snaps,
-                    i % 3 == 1 ? GoreMaterial.FLESH_DARK : GoreMaterial.SINEW, fromHead));
+                    i % 3 == 1 ? GoreMaterial.VESSEL : GoreMaterial.TENDON, fromHead));
         }
         if (half > WINDPIPE) {
             float z = -half + WINDPIPE / 2.0F + 0.3F;
@@ -283,13 +297,13 @@ public final class NeckTearRenderer {
                 : new Strand(onTorso, onHead, width, slack, snapsAt, breaksAt, phase, material);
     }
 
-    /** Without gore, and for bone and wood, the strands are in the chin's colours, darker inside flesh. */
+    /** Without gore, the strands of flesh are in the chin's colours, darker; else (null) each in its own material. */
     @Nullable
-    static TissueStrands.Paint paint(boolean gore, SkinMap skin, boolean flesh) {
-        if (gore) return null;
+    static TissueStrands.Paint paint(boolean gore, SkinMap skin, BodyKind kind) {
+        if (gore || kind != BodyKind.FLESH) return null;
         float[] from = skin.uv(Direction.NORTH, 0.0F, 0.0F, skin.minZ());
         return new TissueStrands.Paint(from[0] / skin.textureWidth(), from[1] / skin.textureHeight(), (from[0] + 1.0F) / skin.textureWidth(),
-                (from[1] + 1.0F) / skin.textureHeight(), GoreFaces.grey(flesh ? 0.55F : 0.85F));
+                (from[1] + 1.0F) / skin.textureHeight(), GoreFaces.grey(0.55F));
     }
 
     /** The spine between the two ends, where the head pulls it out of its hole, as {@link Spine} has it from the snap on. */
@@ -305,13 +319,13 @@ public final class NeckTearRenderer {
             nodes[i] = new Vec3(at.x, at.y, at.z);
         }
         Quaternionf[] turns = Spine.turns(nodes, head.transformDirection(new Vector3f(SPINE_BACK)));
-        RenderType texture = body.gore() ? RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE) : RenderType.entityTranslucent(body.texture());
+        RenderType texture = SpineMesh.isInGoreTexture(body.gore(), body.shape()) ? RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE) : RenderType.entityTranslucent(body.texture());
         for (int i = 0; i < shown; i++) {
             Vec3 middle = nodes[i].add(nodes[i + 1]).scale(0.5 / 16.0);
             poseStack.pushPose();
             poseStack.translate(middle.x, middle.y, middle.z);
             Poses.rotate(poseStack, turns[i]);
-            GoreQuads.draw(target, poseStack, texture, SpineMesh.of(i, body.seed(), body.gore(), body.shape()), body.light(), body.overlay());
+            GoreQuads.drawClosed(target, poseStack, texture, SpineMesh.of(i, body.seed(), body.gore(), body.shape()), body.light(), body.overlay());
             poseStack.popPose();
         }
     }

@@ -31,7 +31,12 @@ public abstract class ModelFeatureRendererMixin {
         try {
             original.call(model, poseStack, buffer, light, overlay, color);
         } finally {
-            if (changes != null) changes.undo();
+            if (changes != null) {
+                changes.undo();
+                // Texels moved into an atlas (an armour trim's) cannot be drawn again on their own.
+                MobModels.drawWorn(model, (LivingEntityRenderState) submit.state(), submit.uvMapping() == null ? submit.renderType() : null,
+                        poseStack, buffer, light, overlay, color);
+            }
         }
     }
 }
