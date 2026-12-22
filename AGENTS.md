@@ -79,9 +79,15 @@ To run part of the test, set `LIMBBYLIMB_AUTOTEST_FROM=<step>` to start at a giv
 is ready, and `LIMBBYLIMB_AUTOTEST_UNTIL=<step>` to stop after one. Unset both before a full run. A
 brand new game folder has no config files yet, so run the full test once before using `FROM`.
 
+When you work on an animation, `FROM=tear` (limbs) and `FROM=tear-heads` film every tick instead of every
+other one. `FROM=film` with `UNTIL=film-end` films splits, the bodies chosen with
+`LIMBBYLIMB_AUTOTEST_SPLIT_FILM`. `FROM=load` logs frame rates with a crowd of maimed zombies: compare two
+builds by running them in turn, since one run differs from the next by 10 to 20 %.
+
 Some tests need two clients. Set `LIMBBYLIMB_AUTOTEST_LAN` to `host` and `guest` for limb syncing, or to
 `grab-host` and `grab-guest` for the grab, then start the host with `runAutotest` and the guest with
-`runClient2`. The guest keeps trying to join for about three minutes.
+`runClient2`. The guest keeps trying to join for about three minutes. `split-host` and `split-guest` do the
+same for a player split in half.
 
 The automated test doesn't catch everything, especially in rendering: a limb drawn one frame too
 late, a texture that flickers or a seam that opens at some angles can all pass. When your change is
@@ -241,5 +247,8 @@ existing signatures alone.
   to each player separately after checking `hasMod`.
 - Teleporting the player more than about 10 blocks in one tick from the client trips vanilla's movement
   check. Large moves are done on the server.
+- On 26.x, render types without culling light a quad by the order of its corners: wind every quad outwards.
+- Server and clients count a tear's ticks on their own from `GrabTuning`. Changing its durations means both
+  sides need the same version.
 - 26.x is no longer obfuscated. There are no mappings or Parchment, and its access widener uses
   `official` names.

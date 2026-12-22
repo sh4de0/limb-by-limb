@@ -12,14 +12,15 @@ official page. This repository holds the source code, the issues and the
 ## Features
 
 - **Grab** (G) a player or a humanoid mob and hold them in front of you, legs kicking.
-- **Tear off** the limb you pick on a wheel (right click while holding): the hand grips it, pulls, and
-  it snaps, leaving a torn stump of skin, flesh and bone, in the body's own skin.
-- **Decapitation**: the head comes off with the whole spine, and it kills. The victim's camera films the
+- **Tear off** the limb you pick on a wheel (right click while holding): the hand grips it and
+  pulls, the joint holds, then skin, muscle and tendons give one after another, leaving a torn stump of
+  skin, flesh and bone, in the body's own skin.
+- **Decapitation**: the neck stretches and rips, the head comes off with the whole spine, and it kills. The victim's camera films the
   scene from the side.
 - **Split in half** (the button in the corner of the wheel): the body is set down, both hands take the
   skull, and it is torn in two down the middle, spine and all, each half bending away as the tear runs
   down; the halves fall to either side and lie there, the cut showing.
-- **Blood** that spurts, drips and splatters on the ground and walls (can be turned off).
+- **Blood** that spurts, runs down walls and pools on the ground (can be turned off).
 - **Severed limbs** that fly off, bounce and lie on the ground for a minute.
 - **Missing limbs matter**: hop on one leg, crawl without legs, no move at all without limbs; a mob
   without arms cannot hit, and drops its bow.
@@ -28,7 +29,8 @@ official page. This repository holds the source code, the issues and the
 - **Your own body** in first person (B), a **settings screen** (K), and a `/limb` command for operators.
 
 The mod works client and server side; its networking is optional, so a client with the mod can join a
-server without it, and the other way around. Limbs and grabbing need it on the server.
+server without it, and the other way around. Limbs and grabbing need it on the server, in the same
+version as the players'.
 
 ## Versions
 
@@ -43,7 +45,7 @@ One jar per Minecraft version and loader, each doing the same:
 Take the jar whose name ends with your version and loader (`limbbylimb-0.1.0+1.21.1-neoforge.jar`) and
 put it in the `mods` folder, on the server too. On Fabric, [Mod Menu](https://modrinth.com/mod/modmenu)
 is optional and opens the settings screen. Shaders: tried with Iris, Sodium and Complementary
-Reimagined on 26.3 NeoForge.
+Reimagined on 26.3 and 1.21.1 NeoForge.
 
 ## Keys and command
 

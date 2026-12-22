@@ -5,6 +5,30 @@ Every release of Limb by Limb, newest first. Changes waiting for the next releas
 
 ## Unreleased
 
+The server and every player must have the same version: tearing takes longer than in 0.2.1, and each
+side counts the time itself.
+
+### Changed
+- **Tearing off an arm or a leg** happens little by little: the joint holds, pops out, the clothes and the
+  skin split, the muscle rips and the last tendons snap one by one. An arm goes after 1.3 seconds and a
+  leg after 1.55 (0.85 before).
+- **Tearing off a head** too: the neck stretches, cracks and rips open before the head comes up (1.5 seconds,
+  0.95 before), then the spine comes out in heaves, threads of flesh still tying it to the body. The head
+  keeps its helmet, and no longer fills the grabber's view.
+- **Split in half**: the tear creeps down in jerks, with far more tissue stretching and snapping between the
+  halves, darker insides, and the helmet, the chestplate and the outer clothes cut with the body.
+- Wounds are redrawn: fat, muscle bundles, broken bone or a joint come apart, hanging shreds. Skeletons and
+  armour stands break in their own way. Torn-off limbs are limp.
+- Blood runs down walls, gathers in pools, dries darker and fades.
+- Stumps and torn limbs are drawn more simply from afar, which is faster with many of them in view.
+
+### Fixed
+- Skeletons: the neck and the spine show when the head is torn off.
+- An enderman split in half keeps its legs with its hips.
+- The grabber's arms no longer jump when they let go.
+- A thrown head's spine no longer flips over.
+- Illagers keep their arms uncrossed while held, and their torn-off limbs are drawn at the right size.
+
 ## 0.2.1
 
 ### Fixed
