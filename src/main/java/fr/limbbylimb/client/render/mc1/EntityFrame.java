@@ -1,5 +1,6 @@
 package fr.limbbylimb.client.render.mc1;
 
+import fr.limbbylimb.client.corpse.DrawnBody;
 import fr.limbbylimb.client.grab.mc1.GrabPose;
 import fr.limbbylimb.client.mob.mc1.MobLimbs;
 import fr.limbbylimb.client.pose.LimbPose;
@@ -9,6 +10,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -35,6 +37,8 @@ public final class EntityFrame {
     private final LimbPose limbPose = new LimbPose();
     private MobLimbs mobLimbs;
     private GrabPose grabPose;
+    private DrawnBody drawnBody;
+    private int deathTime;
     private final boolean[] hiddenItems = new boolean[2];
 
     private LivingEntity entity;
@@ -76,6 +80,11 @@ public final class EntityFrame {
         // Not every entity takes them (a mob that cannot lose its limbs): none left from the frame's last use.
         frame.mobLimbs = new MobLimbs();
         frame.grabPose = new GrabPose();
+        frame.drawnBody = new DrawnBody();
+        frame.deathTime = entity.deathTime;
+        if (inLevel) frame.drawnBody.begin(entity, partialTick);
+        // A corpse topples its own way ({@link DrawnBody}), and is not red all the while.
+        if (frame.drawnBody.isCorpse()) entity.deathTime = 0;
         frame.x = Mth.lerp(partialTick, entity.xOld, entity.getX());
         frame.y = Mth.lerp(partialTick, entity.yOld, entity.getY());
         frame.z = Mth.lerp(partialTick, entity.zOld, entity.getZ());
@@ -95,7 +104,9 @@ public final class EntityFrame {
 
     /** The innermost frame is done. */
     public static void end() {
-        FRAMES.get(--depth).entity = null;
+        EntityFrame frame = FRAMES.get(--depth);
+        frame.entity.deathTime = frame.deathTime;
+        frame.entity = null;
     }
 
     /** The frame of the entity being drawn, or null outside the drawing of a living entity. */
@@ -163,6 +174,23 @@ public final class EntityFrame {
 
     public GrabPose grab() {
         return grabPose;
+    }
+
+    /** The body as a corpse, or as one it could become. */
+    public DrawnBody body() {
+        return drawnBody;
+    }
+
+    /** Every place set: a corpse is drawn where it lies, any other body's place is noted. */
+    public void placeBody() {
+        if (!drawnBody.isCorpse()) {
+            drawnBody.placed(x, y, z);
+            return;
+        }
+        Vec3 place = drawnBody.place();
+        x = place.x;
+        y = place.y;
+        z = place.z;
     }
 
     /** Leaves out the item held in {@code arm}. */

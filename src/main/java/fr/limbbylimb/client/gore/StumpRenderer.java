@@ -2,6 +2,7 @@ package fr.limbbylimb.client.gore;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import fr.limbbylimb.client.corpse.DrawnBody;
 import fr.limbbylimb.client.render.ClientTime;
 import fr.limbbylimb.client.render.DrawTarget;
 import fr.limbbylimb.client.render.Poses;
@@ -35,11 +36,12 @@ public final class StumpRenderer {
      * What the stumps of one body are drawn from: its model's root (null if the parts hang from nothing
      * that moves), torso and parts, its look, which outer layers it shows, gore, its stumps' variant, light,
      * and how much smaller than its model's pixels its gore is drawn ({@code scale}: a baby's, cut from
-     * its {@link BodyShape#scaled} shape; 1 otherwise); and whether a grabber holds it.
+     * its {@link BodyShape#scaled} shape; 1 otherwise); whether a grabber holds it, and how it lies if it
+     * is a corpse (null: upright).
      */
     public record Body(@Nullable ModelPart root, ModelPart torso, Function<Limb, ModelPart> parts, BodyShape shape,
                        ResourceLocation texture, Predicate<Limb> showsOuterLayer, boolean gore, int seed, int light, int overlay,
-                       float scale, boolean held) {}
+                       float scale, boolean held, @Nullable DrawnBody.Lying lying) {}
 
     /** The strands' time goes round once a day, to stay exact. */
     private static final long DAY_TICKS = 24000L;
@@ -76,7 +78,7 @@ public final class StumpRenderer {
             }
             if (body.gore()) {
                 GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.GORE), body.light(), body.overlay());
-                StrandRenderer.draw(target, poseStack, mesh.strands(), sway(turn, part), GoreQuads.UNTINTED, body.light(), body.overlay());
+                StrandRenderer.draw(target, poseStack, mesh.strands(), body.lying() == null ? sway(turn, part) : lie(body, turn, part), GoreQuads.UNTINTED, body.light(), body.overlay());
             }
             GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.BREAK), body.light(), body.overlay());
             poseStack.popPose();
@@ -96,6 +98,13 @@ public final class StumpRenderer {
         Vector3f down = toStump.transform(new Vector3f(0.0F, 1.0F, 0.0F));
         Vector3f drag = toStump.transform(new Vector3f(Mth.sin(part.zRot), 0.0F, Mth.sin(part.xRot))).mul(GoreTuning.STRAND_SWING);
         return new StrandRenderer.Sway(down, drag, time(level), Float.NaN);
+    }
+
+    /** What the strands of a corpse's stump do: fall towards the ground and lie on it, still. */
+    private static StrandRenderer.Sway lie(Body body, Quaternionf turn, ModelPart part) {
+        Vector3f down = body.lying().down();
+        float ground = (body.lying().ground() - down.dot(part.x, part.y, part.z)) / body.scale();
+        return new StrandRenderer.Sway(new Quaternionf(turn).conjugate().transform(new Vector3f(down)), new Vector3f(), 0.0F, ground);
     }
 
     /**

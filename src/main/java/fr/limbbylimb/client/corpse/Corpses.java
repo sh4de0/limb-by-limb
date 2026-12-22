@@ -1,0 +1,244 @@
+package fr.limbbylimb.client.corpse;
+
+import com.google.common.collect.Iterables;
+import fr.limbbylimb.client.grab.GrabClient;
+import fr.limbbylimb.client.limb.LimbPresence;
+import fr.limbbylimb.limb.BodyKind;
+import fr.limbbylimb.limb.Limb;
+import fr.limbbylimb.limb.LimbBodies;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * The bodies that died of losing their head, kept lying on the ground (client only) for as long as the
+ * halves of a split body, instead of vanishing with their entity. A body becomes a {@link Corpse} the frame
+ * this client learns of its death ({@link #notice}); the game draws its entity as before, posed by the
+ * corpse, and goes on once the level has removed it ({@link #withKept}, {@code mixin.client.ClientLevelMixin}):
+ * the same renderer, model, clothes and stumps throughout. The entity itself is out of the level, as the
+ * server wants it: nothing can hit, push or grab it. The local player's is a stand-in, the game not drawing
+ * another {@code LocalPlayer} than the one played. A client that did not see the death has no corpse. Game thread only.
+ */
+public final class Corpses {
+
+    private static final List<Corpse> CORPSES = new ArrayList<>();
+    /** How each body that could lose its head was last drawn: where a corpse starts from. */
+    private static final Map<LivingEntity, LastDrawn> LAST_DRAWN = new IdentityHashMap<>();
+    /** A fall this fast lands with a thud (blocks per tick). */
+    private static final double THUD_SPEED = 0.2;
+    private static long ticks;
+
+    private static final class LastDrawn {
+        final BodyPose pose = new BodyPose();
+        final ItemStack[] armour = new ItemStack[Corpse.ARMOUR.length];
+    }
+
+    private Corpses() {}
+
+    /** The corpses' clock: client ticks, and the frame's partial tick. */
+    static float now(float partialTick) {
+        return ticks + partialTick;
+    }
+
+    /** The corpse {@code entity} (the one that died, or what is drawn of it) is, or null. */
+    @Nullable
+    public static Corpse of(Entity entity) {
+        for (Corpse corpse : CORPSES) if (corpse.dead == entity || corpse.body == entity) return corpse;
+        return null;
+    }
+
+    /** Whether {@code entity} is not to be drawn, a stand-in being drawn for it. */
+    public static boolean hides(Entity entity) {
+        Corpse corpse = CORPSES.isEmpty() ? null : of(entity);
+        return corpse != null && corpse.body != entity;
+    }
+
+    /** What {@code entity}, a corpse, takes up, for culling; null if it is none. */
+    @Nullable
+    public static AABB box(Entity entity, float partialTick) {
+        Corpse corpse = CORPSES.isEmpty() ? null : of(entity);
+        return corpse == null ? null : corpse.box(partialTick);
+    }
+
+    /** Where the light on {@code entity}, a corpse, is taken; {@code own} if it is none. */
+    public static Vec3 lightProbe(Entity entity, Vec3 own, float partialTick) {
+        Corpse corpse = CORPSES.isEmpty() ? null : of(entity);
+        return corpse == null ? own : corpse.lightProbe(partialTick);
+    }
+
+    /** The entities the game is about to draw, the {@code level}'s own, and the corpses the level no longer has. */
+    public static Iterable<Entity> withKept(Iterable<Entity> own) {
+        if (CORPSES.isEmpty()) return own;
+        List<Entity> kept = new ArrayList<>();
+        Minecraft mc = Minecraft.getInstance();
+        for (Corpse corpse : CORPSES) {
+            if (!corpse.isKept() || corpse.body.level() != mc.level) continue;
+            // Seen from the dead player's own eyes, inside it.
+            if (mc.getCameraEntity() == corpse.dead && mc.options.getCameraType().isFirstPerson()) continue;
+            kept.add(corpse.body);
+        }
+        return kept.isEmpty() ? own : Iterables.concat(own, kept);
+    }
+
+    // --- Dying ---
+
+    /** The start of a frame: the bodies dead since the last become corpses before any is drawn. */
+    public static void beginFrame(float partialTick) {
+        notice(partialTick);
+        for (Corpse corpse : CORPSES) {
+            corpse.wearArmour();
+            corpse.drawsBefore = corpse.draws;
+            corpse.draws = 0;
+        }
+    }
+
+    /** Every body without its head that this client now knows to be dead becomes a corpse. */
+    public static void notice(float partialTick) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null) return;
+        for (UUID headless : LimbPresence.headless()) {
+            LivingEntity entity = LimbPresence.body(level, headless);
+            if (entity == null || !entity.isDeadOrDying() || of(entity) != null) continue;
+            BodyKind kind = LimbBodies.kind(entity);
+            if (kind != null && kind.isAlive()) add(level, entity, partialTick);
+        }
+    }
+
+    private static void add(ClientLevel level, LivingEntity entity, float partialTick) {
+        LastDrawn last = LAST_DRAWN.remove(entity);
+        ItemStack[] armour = new ItemStack[Corpse.ARMOUR.length];
+        for (int i = 0; i < armour.length; i++) armour[i] = last != null && last.armour[i] != null ? last.armour[i] : entity.getItemBySlot(Corpse.ARMOUR[i]);
+        float now = now(partialTick);
+        BodyPose start = last != null && now - last.pose.time < CorpseTuning.LAST_DRAWN_TICKS ? last.pose
+                : BodyPose.standing(entity.position(), Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot));
+        LivingEntity body = entity instanceof LocalPlayer player ? standIn(level, player) : entity;
+        CORPSES.add(new Corpse(level, entity, body, LimbPresence.missing(entity), armour, start, GrabClient.asHeld(entity, partialTick) != null, now));
+        int lying = 0;
+        for (Corpse corpse : CORPSES) if (!corpse.isSinking()) lying++;
+        for (Corpse corpse : CORPSES) {
+            if (lying <= CorpseTuning.MAX_CORPSES) break;
+            if (corpse.isSinking()) continue;
+            corpse.sink();
+            lying--;
+        }
+    }
+
+    /** Another player that looks like {@code player}: the game draws only the one played as a {@code LocalPlayer}. */
+    private static LivingEntity standIn(ClientLevel level, LocalPlayer player) {
+        RemotePlayer standIn = new RemotePlayer(level, player.getGameProfile());
+        standIn.setId(player.getId());
+        var data = player.getEntityData().getNonDefaultValues();
+        if (data != null) standIn.getEntityData().assignValues(data);
+        //? if >=1.21 {
+        standIn.getAttributes().assignAllValues(player.getAttributes());
+        //?} else {
+        /*standIn.getAttributes().assignValues(player.getAttributes());
+        *///?}
+        standIn.setPos(player.position());
+        standIn.setYRot(player.getYRot());
+        standIn.setOldPosAndRot();
+        standIn.yBodyRot = standIn.yBodyRotO = player.yBodyRot;
+        standIn.yHeadRot = standIn.yHeadRotO = player.yHeadRot;
+        standIn.hurtTime = player.hurtTime;
+        // Never ticked: not new either.
+        standIn.tickCount = Math.max(1, player.tickCount);
+        return standIn;
+    }
+
+    // --- Each tick ---
+
+    /** The end of a client tick. */
+    public static void tick(Minecraft mc) {
+        ClientLevel level = mc.level;
+        if (level == null) {
+            clear();
+            return;
+        }
+        if (mc.isPaused()) return;
+        ticks++;
+        notice(0.0F);
+        LAST_DRAWN.keySet().removeIf(Entity::isRemoved);
+        CORPSES.removeIf(corpse -> corpse.body.level() != level || corpse.isGone());
+        for (Corpse corpse : CORPSES) {
+            double landed = corpse.tick(level);
+            if (landed > THUD_SPEED) thud(level, corpse);
+            if (corpse.isKept()) keep(corpse);
+        }
+    }
+
+    /** What the level no longer does for {@code corpse}'s entity: it follows the body, its hurt flash and its flames go out, its cape hangs still. */
+    private static void keep(Corpse corpse) {
+        LivingEntity body = corpse.body;
+        body.setPos(corpse.pose(0.0F).place);
+        body.setOldPosAndRot();
+        if (body.hurtTime > 0) body.hurtTime--;
+        body.clearFire();
+        body.setSharedFlagOnFire(false);
+        if (!(body instanceof AbstractClientPlayer player)) return;
+        //? if >=26.1 {
+        /*player.avatarState().tick(player.position(), Vec3.ZERO);
+        *///?} else {
+        player.xCloak = player.xCloakO = player.getX();
+        player.yCloak = player.yCloakO = player.getY();
+        player.zCloak = player.zCloakO = player.getZ();
+        //?}
+    }
+
+    private static void thud(ClientLevel level, Corpse corpse) {
+        Vec3 at = corpse.pose(0.0F).place;
+        level.playLocalSound(at.x, at.y, at.z, SoundEvents.GENERIC_SMALL_FALL, SoundSource.PLAYERS, 0.8F, 0.7F, false);
+    }
+
+    // --- Drawing ---
+
+    /** How {@code entity} is drawn this frame is to be kept here, in case it dies; null if it cannot become a corpse. */
+    @Nullable
+    static BodyPose lastDrawn(LivingEntity entity, float partialTick) {
+        BodyKind kind = LimbBodies.kind(entity);
+        if (kind == null || !kind.isAlive() || entity.isDeadOrDying()) return null;
+        LastDrawn last = LAST_DRAWN.computeIfAbsent(entity, drawn -> new LastDrawn());
+        for (int i = 0; i < Corpse.ARMOUR.length; i++) last.armour[i] = entity.getItemBySlot(Corpse.ARMOUR[i]);
+        last.pose.time = now(partialTick);
+        return last.pose;
+    }
+
+    // --- For the automatic test ---
+
+    public static int count() {
+        return CORPSES.size();
+    }
+
+    /** How many times the corpse of {@code entity} was drawn in the last whole frame. */
+    public static int drawn(Entity entity) {
+        Corpse corpse = of(entity);
+        return corpse == null ? 0 : corpse.drawsBefore;
+    }
+
+    /** Every corpse sinks from now, as at the end of its time. */
+    public static void sinkAll() {
+        CORPSES.forEach(Corpse::sink);
+    }
+
+    /** Leaving the world. */
+    public static void clear() {
+        CORPSES.clear();
+        LAST_DRAWN.clear();
+    }
+}

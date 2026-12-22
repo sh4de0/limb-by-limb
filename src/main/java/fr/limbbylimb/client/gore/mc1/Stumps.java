@@ -77,7 +77,8 @@ public final class Stumps {
         BodyLooks.record(player.getUUID(), texture(player), BodyShape.player(slim(player)));
         StumpRenderer.Body body = new StumpRenderer.Body(null, model.body, limb -> part(model, limb), BodyShape.player(slim(player)), texture(player),
                 limb -> player.isModelPartShown(outerLayer(limb)), ClientConfig.gore(), pose.variantSeed(), light,
-                LivingEntityRenderer.getOverlayCoords(player, 0.0F), 1.0F, GrabPose.heldWeight(frame) > 0.0F);
+                LivingEntityRenderer.getOverlayCoords(player, 0.0F), 1.0F, GrabPose.heldWeight(frame) > 0.0F,
+                frame.body().lying());
         StumpRenderer.draw(body, pose.changesModel(), pose::isPresent, poseStack, new BufferTarget(buffers));
         tornLimb(frame, body, pose::isPresent, model, poseStack, new BufferTarget(buffers));
         tornNeck(frame, body, pose::isPresent, model, poseStack, new BufferTarget(buffers));
@@ -146,7 +147,7 @@ public final class Stumps {
         }
         StumpRenderer.Body body = new StumpRenderer.Body(parts.root(), parts.body(), parts::part, shape, texture, limb -> false,
                 ClientConfig.gore() && limbs.kind().bleeds(), limbs.variantSeed(), light, LivingEntityRenderer.getOverlayCoords(frame.entity(), 0.0F), 1.0F,
-                GrabPose.heldWeight(frame) > 0.0F);
+                GrabPose.heldWeight(frame) > 0.0F, frame.body().lying());
         poseStack.pushPose();
         if (parts.humanoid() != null && parts.humanoid().young) babyBody(parts.humanoid(), poseStack);
         StumpRenderer.draw(body, limbs.changesModel(), limbs::isPresent, poseStack, new BufferTarget(buffers));

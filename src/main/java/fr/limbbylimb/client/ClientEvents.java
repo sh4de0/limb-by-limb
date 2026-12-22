@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import fr.limbbylimb.client.body.BodyView;
 import fr.limbbylimb.client.camera.VictimCamera;
 import fr.limbbylimb.client.config.SettingsScreen;
+import fr.limbbylimb.client.corpse.Corpses;
 import fr.limbbylimb.client.limb.LimbPresence;
 import fr.limbbylimb.client.gore.Blood;
 import fr.limbbylimb.client.gore.BloodRenderer;
@@ -57,6 +58,7 @@ public final class ClientEvents {
     public static void onClientTickEnd() {
         GrabClient.tick(Minecraft.getInstance());
         VictimCamera.tick(Minecraft.getInstance());
+        Corpses.tick(Minecraft.getInstance());
         Decapitations.tick(Minecraft.getInstance());
         Blood.tick(Minecraft.getInstance());
         SplitRemains.tick(Minecraft.getInstance());
@@ -95,6 +97,7 @@ public final class ClientEvents {
 
     public static void onLoggingOut() {
         LimbPresence.clear();
+        Corpses.clear();
         Blood.clear();
         Decapitations.clear();
         SplitRemains.clear();

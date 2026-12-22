@@ -3,6 +3,7 @@ package fr.limbbylimb.client.mob.mc26;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import fr.limbbylimb.client.corpse.mc26.CorpseStates;
 import fr.limbbylimb.client.gore.BodyLooks;
 import fr.limbbylimb.client.gore.BodyShape;
 import fr.limbbylimb.client.gore.ModelShapes;
@@ -44,8 +45,10 @@ public final class MobModels {
 
     /** {@code state} has just been extracted for {@code entity} (not a player), at {@code partialTick}. */
     public static void extract(LivingEntity entity, LivingEntityRenderState state, float partialTick) {
+        CorpseStates.begin(entity, state, partialTick);
         MobLimbs.extract(entity, state);
         if (MobLimbs.of(state).isActive()) GrabPose.extract(entity, state, partialTick);
+        CorpseStates.place(state);
     }
 
     /**
@@ -75,6 +78,8 @@ public final class MobModels {
         if (parts == null) return;
         float neck = parts.head().y;
         GrabPose.poseHeld(parts::part, state);
+        CorpseStates.pose(parts::part, parts.body(), state);
+        CorpseStates.of(state).posed(parts::part, parts.body());
         GrabPose.cut(state, model);
         BodyShape shape = ModelShapes.of(parts.body(), parts::part);
         if (shape == null) return;
@@ -100,10 +105,11 @@ public final class MobModels {
         MobParts parts = MobParts.of(model);
         if (parts == null) return null;
         GrabPose.poseHeld(parts::part, state);
+        CorpseStates.pose(parts::part, parts.body(), state);
         // Split in half, the head and torso are drawn cut apart by the mod.
         ModelChanges changes = GrabPose.hideSplit(state, parts.head(), parts.body());
-        // Held, an illager's arms thrash like anyone's: not crossed.
-        if (GrabPose.heldFrame(state) != null) changes = uncross(limbs, parts, changes);
+        // Held, an illager's arms thrash like anyone's: not crossed. Nor dead.
+        if (GrabPose.heldFrame(state) != null || CorpseStates.of(state).isCorpse()) changes = uncross(limbs, parts, changes);
         changes = GrabPose.hideTorn(state, model, parts::part, changes);
         if (!limbs.changesModel()) return changes;
         if (changes == null) changes = new ModelChanges();

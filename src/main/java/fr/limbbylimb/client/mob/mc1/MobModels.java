@@ -64,7 +64,9 @@ public final class MobModels {
         if (parts == null) return;
         float neck = parts.humanoid() != null && parts.humanoid().young ? 0.0F : parts.head().y;
         GrabPose.poseHeld(parts::part, frame);
+        GrabPose.poseCorpse(parts::part, parts.body(), frame);
         parts.copyOuterLayers();
+        frame.body().posed(parts::part, parts.body());
         GrabPose.cut(frame, renderer.getModel());
         BodyShape shape = ModelShapes.of(parts.body(), parts::part);
         if (shape == null) return;
@@ -82,6 +84,7 @@ public final class MobModels {
         MobParts parts = MobParts.of(model);
         if (parts == null) return;
         GrabPose.poseHeld(parts::part, frame);
+        GrabPose.poseCorpse(parts::part, parts.body(), frame);
         parts.copyOuterLayers();
     }
 
@@ -97,8 +100,8 @@ public final class MobModels {
         if (parts == null) return null;
         // Split in half, the head and torso are drawn cut apart by the mod.
         ModelChanges changes = GrabPose.hideSplit(frame, parts.head(), parts.outerLayer(Limb.HEAD), parts.body());
-        // Held, an illager's arms thrash like anyone's: not crossed.
-        if (GrabPose.heldFrame(frame) != null) changes = uncross(limbs, parts, changes);
+        // Held, an illager's arms thrash like anyone's: not crossed. Nor dead.
+        if (GrabPose.heldFrame(frame) != null || frame.body().isCorpse()) changes = uncross(limbs, parts, changes);
         changes = GrabPose.hideTorn(frame, model, parts::part, parts::outerLayer, changes);
         if (!limbs.changesModel()) return changes;
         if (changes == null) changes = new ModelChanges();

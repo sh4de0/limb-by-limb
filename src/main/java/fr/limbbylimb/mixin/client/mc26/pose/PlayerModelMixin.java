@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import fr.limbbylimb.client.pose.mc26.BentLimbs;
 import fr.limbbylimb.client.pose.LimbPose;
 import fr.limbbylimb.client.pose.mc26.LimbPoses;
+import fr.limbbylimb.client.corpse.mc26.CorpseStates;
 import fr.limbbylimb.client.grab.mc26.GrabPose;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
@@ -24,8 +25,11 @@ public abstract class PlayerModelMixin {
 
     @Inject(method = "setupAnim(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;)V", at = @At("TAIL"))
     private void limbbylimb$poseLimbs(AvatarRenderState state, CallbackInfo ci) {
-        GrabPose.poseHeld((PlayerModel) (Object) this, state);
-        BentLimbs.pose((PlayerModel) (Object) this, LimbPoses.of(state));
+        PlayerModel model = (PlayerModel) (Object) this;
+        GrabPose.poseHeld(model, state);
+        CorpseStates.pose(limb -> BentLimbs.part(model, limb), model.body, state);
+        BentLimbs.pose(model, LimbPoses.of(state));
+        CorpseStates.of(state).posed(limb -> BentLimbs.part(model, limb), model.body);
     }
 
     @Inject(method = "translateToHand(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;Lnet/minecraft/world/entity/HumanoidArm;Lcom/mojang/blaze3d/vertex/PoseStack;)V",

@@ -1,6 +1,7 @@
 package fr.limbbylimb.mixin.client.mc26.pose;
 
 import fr.limbbylimb.client.pose.mc26.LimbPoses;
+import fr.limbbylimb.client.corpse.mc26.CorpseStates;
 import fr.limbbylimb.client.grab.mc26.GrabPose;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
@@ -22,7 +23,9 @@ public abstract class AvatarRendererMixin {
     @Inject(method = "extractRenderState(Lnet/minecraft/world/entity/Avatar;Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;F)V",
             at = @At("TAIL"))
     private void limbbylimb$extractLimbs(Avatar avatar, AvatarRenderState state, float partialTick, CallbackInfo ci) {
+        CorpseStates.begin(avatar, state, partialTick);
         GrabPose.extract(avatar, state, partialTick);
         LimbPoses.extract(avatar, state, partialTick, avatar == Minecraft.getInstance().player);
+        CorpseStates.place(state);
     }
 }

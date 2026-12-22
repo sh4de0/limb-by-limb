@@ -174,6 +174,7 @@ public final class BodyShape {
     @Nullable
     private final List<TornMesh.Quad> headModel;
     private final float torsoHalfWidth;
+    private final float torsoHalfDepth;
     private final float torsoTop;
     private final BodyKind kind;
     /** Where each part hangs in the model (model pixels): a player's, unless the model says otherwise. */
@@ -183,12 +184,13 @@ public final class BodyShape {
     private final Map<BodyKind, BodyShape> ofKind = new EnumMap<>(BodyKind.class);
 
     public BodyShape(Map<Limb, LimbBox> limbs, SkinMap head, @Nullable SkinMap hat, @Nullable List<TornMesh.Quad> headModel,
-                     float torsoHalfWidth, float torsoTop, BodyKind kind, Map<Limb, Vector3fc> pivots) {
+                     float torsoHalfWidth, float torsoHalfDepth, float torsoTop, BodyKind kind, Map<Limb, Vector3fc> pivots) {
         this.limbs = new EnumMap<>(limbs);
         this.head = head;
         this.hat = hat;
         this.headModel = headModel;
         this.torsoHalfWidth = torsoHalfWidth;
+        this.torsoHalfDepth = torsoHalfDepth;
         this.torsoTop = torsoTop;
         this.kind = kind;
         this.pivots = pivots;
@@ -215,7 +217,7 @@ public final class BodyShape {
             limbs.put(limb, new LimbBox(x0, x1, -2.0F, 2.0F, top, bottom, skin, sleeve));
         }
         return new BodyShape(limbs, new SkinBox(-4.0F, -8.0F, -4.0F, 4.0F, 0.0F, 4.0F, 0, 0, 8.0F, 8.0F, 8.0F),
-                new SkinBox(-4.5F, -8.5F, -4.5F, 4.5F, 0.5F, 4.5F, 32, 0, 8.0F, 8.0F, 8.0F), null, 4.0F, 0.0F, BodyKind.FLESH, Map.of());
+                new SkinBox(-4.5F, -8.5F, -4.5F, 4.5F, 0.5F, 4.5F, 32, 0, 8.0F, 8.0F, 8.0F), null, 4.0F, 2.0F, 0.0F, BodyKind.FLESH, Map.of());
     }
 
     /**
@@ -230,7 +232,7 @@ public final class BodyShape {
             limbs.forEach((limb, box) -> grown.put(limb, box.scaled(body)));
             List<TornMesh.Quad> grownHead = headModel == null ? null : headModel.stream().map(quad -> quad.scaled(head)).toList();
             return new BodyShape(grown, ScaledSkin.of(this.head, head), hat == null ? null : ScaledSkin.of(hat, head), grownHead,
-                    torsoHalfWidth * body, torsoTop * body, kind, pivots);
+                    torsoHalfWidth * body, torsoHalfDepth * body, torsoTop * body, kind, pivots);
         });
     }
 
@@ -238,7 +240,7 @@ public final class BodyShape {
     public BodyShape of(BodyKind kind) {
         if (kind == this.kind) return this;
         return ofKind.computeIfAbsent(kind, other -> new BodyShape(limbs, other == BodyKind.BONE ? SkullSkin.of(head) : head, hat, headModel,
-                torsoHalfWidth, torsoTop, other, pivots));
+                torsoHalfWidth, torsoHalfDepth, torsoTop, other, pivots));
     }
 
     /** Where {@code limb} hangs in the model, at rest (model pixels). */
@@ -287,6 +289,11 @@ public final class BodyShape {
     /** Half the torso's width (model pixels): where blood runs down its sides. */
     public float torsoHalfWidth() {
         return torsoHalfWidth;
+    }
+
+    /** Half the torso from chest to back (model pixels): how high a body lying down is. */
+    public float torsoHalfDepth() {
+        return torsoHalfDepth;
     }
 
     /** Where the torso's box starts above its pivot (model pixels, y down; 0 for a player's): what the neck stands on. */

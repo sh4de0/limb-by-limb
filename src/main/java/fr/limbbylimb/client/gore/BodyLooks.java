@@ -48,7 +48,7 @@ public final class BodyLooks {
 
     /** The shape of a body as it was last drawn; null if it never was. */
     @Nullable
-    static BodyShape drawnShape(UUID owner) {
+    public static BodyShape drawnShape(UUID owner) {
         Look seen = SEEN.get(owner);
         return seen == null ? null : seen.shape();
     }

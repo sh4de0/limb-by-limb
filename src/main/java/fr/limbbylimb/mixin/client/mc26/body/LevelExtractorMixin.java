@@ -3,6 +3,7 @@ package fr.limbbylimb.mixin.client.mc26.body;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import fr.limbbylimb.client.body.mc26.FirstPersonBody;
+import fr.limbbylimb.client.corpse.Corpses;
 import fr.limbbylimb.client.grab.GrabClient;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
@@ -30,6 +31,7 @@ public abstract class LevelExtractorMixin {
     @Inject(method = "extractVisibleEntities", at = @At("HEAD"))
     private void limbbylimb$beginFrame(Camera camera, Frustum frustum, DeltaTracker deltaTracker, LevelRenderState output, CallbackInfo ci) {
         FirstPersonBody.beginFrame(camera);
+        Corpses.beginFrame(deltaTracker.getGameTimeDeltaPartialTick(false));
         GrabClient.handOver(deltaTracker.getGameTimeDeltaPartialTick(false));
     }
 

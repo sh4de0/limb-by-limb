@@ -44,7 +44,7 @@ public final class LimbPoses {
             Vec3 hand = grab.handTarget(arm);
             if (hand != null) pose.aim(arm, hand, grab.handWeight(arm), grab.armScale());
         }
-        pose.crawl(state.isVisuallySwimming && !state.isInWater, state.walkAnimationPos, state.swimAmount, state.scale);
+        pose.crawl(state.isVisuallySwimming && !state.isInWater && !pose.isCorpse(), state.walkAnimationPos, state.swimAmount, state.scale);
         if (!pose.isPresent(Limb.RIGHT_ARM)) state.rightHandItemState.clear();
         if (!pose.isPresent(Limb.LEFT_ARM)) state.leftHandItemState.clear();
         if (!pose.isPresent(Limb.HEAD)) withoutHead(state);

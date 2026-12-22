@@ -31,7 +31,10 @@ public abstract class PlayerModelMixin {
         if (pose == null) return;
         PlayerModel<?> model = (PlayerModel<?>) (Object) this;
         GrabPose.poseHeld(model, frame);
+        GrabPose.poseCorpse(limb -> BentLimbs.part(model, limb), model.body, frame);
         BentLimbs.pose(model, pose);
+        if (frame.body().isCorpse()) model.jacket.copyFrom(model.body);
+        frame.body().posed(limb -> BentLimbs.part(model, limb), model.body);
     }
 
     @Inject(method = "translateToHand", at = @At("TAIL"))

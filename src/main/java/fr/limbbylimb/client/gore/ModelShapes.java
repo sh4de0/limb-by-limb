@@ -67,10 +67,12 @@ public final class ModelShapes {
         if (head == null || body == null) return null;
         List<TornMesh.Quad> headModel = new ArrayList<>();
         addQuads(headPart, new Matrix4f(), headModel);
-        return new BodyShape(limbs, CubeSkin.of(head), null, headModel, Math.max(Math.abs(body.minX), Math.abs(body.maxX)), body.minY, BodyKind.FLESH, pivots);
+        return new BodyShape(limbs, CubeSkin.of(head), null, headModel, Math.max(Math.abs(body.minX), Math.abs(body.maxX)),
+                Math.max(Math.abs(body.minZ), Math.abs(body.maxZ)), body.minY, BodyKind.FLESH, pivots);
     }
 
-    private static Vector3f pivot(ModelPart part) {
+    /** Where {@code part} hangs at rest (model pixels). */
+    public static Vector3f pivot(ModelPart part) {
         PartPose rest = part.getInitialPose();
         //? if >=26.1 {
         /*return new Vector3f(rest.x(), rest.y(), rest.z());

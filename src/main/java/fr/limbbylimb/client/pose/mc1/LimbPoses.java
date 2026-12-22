@@ -47,7 +47,7 @@ public final class LimbPoses {
         }
         // The walk's phase as LivingEntityRenderer.render gives it to the model.
         float walkPosition = !player.isPassenger() && player.isAlive() ? player.walkAnimation.position(partialTick) : 0.0F;
-        pose.crawl(player.isVisuallySwimming() && !player.isInWater(), walkPosition, player.getSwimAmount(partialTick), player.getScale());
+        pose.crawl(player.isVisuallySwimming() && !player.isInWater() && !frame.body().isCorpse(), walkPosition, player.getSwimAmount(partialTick), player.getScale());
         if (!pose.isPresent(Limb.RIGHT_ARM)) frame.hideItem(HumanoidArm.RIGHT);
         if (!pose.isPresent(Limb.LEFT_ARM)) frame.hideItem(HumanoidArm.LEFT);
         if (!pose.isPresent(Limb.HEAD)) withoutHead(frame, player.getScale());

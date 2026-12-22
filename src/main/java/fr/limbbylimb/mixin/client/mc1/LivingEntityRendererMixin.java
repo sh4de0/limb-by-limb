@@ -6,6 +6,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import fr.limbbylimb.client.corpse.DrawnBody;
 import fr.limbbylimb.client.gore.GoreTuning;
 import fr.limbbylimb.client.gore.TearEffects;
 import fr.limbbylimb.client.gore.mc1.Stumps;
@@ -39,7 +40,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * head turn as the frame turns them (a grab), a passenger held by a grab hangs rather than sits; then,
  * once vanilla turned the model by its body's yaw, a mob without legs lies down to crawl
  * ({@link MobModels#lieDown}), the body jolts when a limb is torn off ({@link TearEffects#jolt}, about the
- * hips) and a held body swings and leans about the grip ({@link GrabPose#tilt}), in that order. Once
+ * hips) and a held body swings and leans about the grip ({@link GrabPose#tilt}), in that order; a corpse is
+ * turned as it lies instead of all that. Once
  * vanilla posed the model, the stumps of its missing limbs are drawn with it ({@link Stumps},
  * {@link MobModels#submit}); its layers then leave out what the frame hides (what sits on a missing head,
  * what the first-person body must not show). Twin of {@code mc26.gore.LivingEntityRendererMixin}.
@@ -64,6 +66,32 @@ public abstract class LivingEntityRendererMixin {
     private float limbbylimb$bodyRot(float bodyRot, @Local(argsOnly = true) LivingEntity entity) {
         EntityFrame frame = EntityFrame.of(entity);
         return frame != null && frame.turned ? frame.bodyRot : bodyRot;
+    }
+
+    /** A corpse is turned as it lies ({@link DrawnBody#turn}); of any other body, the whole turn is noted. */
+    //? if >=1.20.5 {
+    @WrapOperation(method = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
+            at = @At(value = "INVOKE",
+                    target = "Lnet/minecraft/client/renderer/entity/LivingEntityRenderer;setupRotations(Lnet/minecraft/world/entity/LivingEntity;Lcom/mojang/blaze3d/vertex/PoseStack;FFFF)V"))
+    private void limbbylimb$turnBody(LivingEntityRenderer<?, ?> renderer, LivingEntity entity, PoseStack poseStack, float bob, float bodyRot,
+                                     float partialTick, float scale, Operation<Void> original) {
+        limbbylimb$turnBody(entity, poseStack, () -> original.call(renderer, entity, poseStack, bob, bodyRot, partialTick, scale));
+    }
+    //?} else {
+    /*@WrapOperation(method = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
+            at = @At(value = "INVOKE",
+                    target = "Lnet/minecraft/client/renderer/entity/LivingEntityRenderer;setupRotations(Lnet/minecraft/world/entity/LivingEntity;Lcom/mojang/blaze3d/vertex/PoseStack;FFF)V"))
+    private void limbbylimb$turnBody(LivingEntityRenderer<?, ?> renderer, LivingEntity entity, PoseStack poseStack, float bob, float bodyRot,
+                                     float partialTick, Operation<Void> original) {
+        limbbylimb$turnBody(entity, poseStack, () -> original.call(renderer, entity, poseStack, bob, bodyRot, partialTick));
+    }
+    *///?}
+
+    @Unique
+    private static void limbbylimb$turnBody(LivingEntity entity, PoseStack poseStack, Runnable vanilla) {
+        EntityFrame frame = EntityFrame.of(entity);
+        if (frame == null) vanilla.run();
+        else frame.body().turn(poseStack, vanilla);
     }
 
     @ModifyArg(method = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",

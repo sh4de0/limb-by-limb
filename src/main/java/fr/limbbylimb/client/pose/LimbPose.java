@@ -1,5 +1,6 @@
 package fr.limbbylimb.client.pose;
 
+import fr.limbbylimb.client.corpse.Corpses;
 import fr.limbbylimb.client.limb.LimbPresence;
 import fr.limbbylimb.limb.BodyFrame;
 import fr.limbbylimb.limb.Limb;
@@ -50,6 +51,7 @@ public final class LimbPose {
     private int entityId;
     private int variantSeed;
     private boolean local;
+    private boolean corpse;
     private float time;
 
     public LimbPose() {
@@ -61,6 +63,7 @@ public final class LimbPose {
         entityId = player.getId();
         variantSeed = player.getUUID().hashCode();
         this.local = local;
+        corpse = Corpses.of(player) != null;
         time = player.tickCount + partialTick;
         present[Limb.HEAD.ordinal()] = LimbPresence.isPresent(player, Limb.HEAD);
         weight[Limb.HEAD.ordinal()] = 0;
@@ -235,6 +238,11 @@ public final class LimbPose {
     /** The same for a player on every client (from their UUID): picks how their stumps are torn. */
     public int variantSeed() {
         return variantSeed;
+    }
+
+    /** Whether this is a player's corpse, posed as it lies ({@code client.corpse.DrawnBody}). */
+    public boolean isCorpse() {
+        return corpse;
     }
 
     public boolean isLocal() {

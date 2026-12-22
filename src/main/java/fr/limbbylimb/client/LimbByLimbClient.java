@@ -1,6 +1,8 @@
 package fr.limbbylimb.client;
 
+import fr.limbbylimb.client.corpse.Corpses;
 import fr.limbbylimb.client.limb.LimbPresence;
+import fr.limbbylimb.client.render.ClientTime;
 import fr.limbbylimb.client.gore.Decapitations;
 import fr.limbbylimb.client.gore.TearEffects;
 import fr.limbbylimb.client.grab.GrabClient;
@@ -30,6 +32,8 @@ public final class LimbByLimbClient {
     /** Every server -> client payload, on the game thread. */
     private static void receive(ModPayload payload) {
         if (payload instanceof LimbStatePayload limbs) {
+            // A body dead since the last frame is about to be whole again: gone, or respawned.
+            if (!limbs.missing().contains(Limb.HEAD)) Corpses.notice(ClientTime.partialTick());
             Set<Limb> lost = LimbPresence.set(limbs.player(), limbs.missing());
             if (limbs.torn()) {
                 GrabClient.onTorn(limbs.player(), lost);

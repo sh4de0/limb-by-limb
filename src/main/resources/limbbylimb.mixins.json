@@ -11,6 +11,7 @@
     "PlayerMixin"
   ],
   "client": [
+    "client.ClientLevelMixin",
     "client.HiddenBodyMixin",
     "client.GameRendererMixin",
     "client.IllagerModelAccessor",

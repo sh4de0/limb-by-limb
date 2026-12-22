@@ -2,6 +2,10 @@ package fr.limbbylimb.mixin.client.mc26.gore;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import fr.limbbylimb.client.corpse.DrawnBody;
+import fr.limbbylimb.client.corpse.mc26.CorpseStates;
 import fr.limbbylimb.client.gore.GoreTuning;
 import fr.limbbylimb.client.gore.TearEffects;
 import fr.limbbylimb.client.gore.mc26.Stumps;
@@ -65,6 +69,14 @@ public abstract class LivingEntityRendererMixin {
     @Inject(method = "setupRotations", at = @At("TAIL"))
     private void limbbylimb$heldTilt(LivingEntityRenderState state, PoseStack poseStack, float bodyRot, float entityScale, CallbackInfo ci) {
         GrabPose.tilt(state, poseStack);
+    }
+
+    /** A corpse is turned as it lies ({@link DrawnBody#turn}), instead of all the above; of any other body, the whole turn is noted. */
+    @WrapOperation(method = "submit", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/entity/LivingEntityRenderer;setupRotations(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;FF)V"))
+    private void limbbylimb$turnBody(LivingEntityRenderer<?, ?, ?> renderer, LivingEntityRenderState state, PoseStack poseStack, float bodyRot,
+                                     float entityScale, Operation<Void> original) {
+        CorpseStates.of(state).turn(poseStack, () -> original.call(renderer, state, poseStack, bodyRot, entityScale));
     }
 
     @Inject(method = "submit", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/model/EntityModel;setupAnim(Ljava/lang/Object;)V",

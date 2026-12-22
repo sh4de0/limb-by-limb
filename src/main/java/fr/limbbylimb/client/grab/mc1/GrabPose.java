@@ -78,6 +78,7 @@ public final class GrabPose {
         pose.neckModel = null;
         // Only a grab mounts a body on a player: never drawn sitting.
         if (entity.getVehicle() instanceof Player) frame.notSitting = true;
+        if (frame.body().isCorpse()) return;
         float partialTick = frame.partialTick();
         GrabScene grabbing = entity instanceof Player player ? GrabClient.asGrabber(player, partialTick) : null;
         GrabScene held = GrabClient.asHeld(entity, partialTick);
@@ -215,6 +216,11 @@ public final class GrabPose {
             part.zRot += split.limbTurn(limb, rest.y);
             part.setPos(at.x, at.y, at.z);
         }
+    }
+
+    /** The parts of a corpse's model as it lies ({@code client.corpse.DrawnBody}), put back with the held body's. */
+    public static void poseCorpse(Function<Limb, ModelPart> parts, ModelPart torso, EntityFrame frame) {
+        frame.body().pose(parts, torso, of(frame)::remember);
     }
 
     /** Keeps {@code part} as vanilla posed it this frame, the first time the held pose changes it; returns that pose. */

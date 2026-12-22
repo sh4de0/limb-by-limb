@@ -8,6 +8,11 @@ Every release of Limb by Limb, newest first. Changes waiting for the next releas
 The server and every player must have the same version: tearing takes longer than in 0.2.1, and each
 side counts the time itself.
 
+### Added
+- **A body stays when it loses its head**: a player or a mob dead of it topples, with its armour, its stumps and its
+  bleeding neck, and lies there for a minute instead of vanishing. A respawned player finds their old body
+  where it fell.
+
 ### Changed
 - **Tearing off an arm or a leg** happens little by little: the joint holds, pops out, the clothes and the
   skin split, the muscle rips and the last tendons snap one by one. An arm goes after 1.3 seconds and a

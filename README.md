@@ -16,7 +16,7 @@ official page. This repository holds the source code, the issues and the
   pulls, the joint holds, then skin, muscle and tendons give one after another, leaving a torn stump of
   skin, flesh and bone, in the body's own skin.
 - **Decapitation**: the neck stretches and rips, the head comes off with the whole spine, and it kills. The victim's camera films the
-  scene from the side.
+  scene from the side. The body falls and stays on the ground for a minute, as it was dressed.
 - **Split in half** (the button in the corner of the wheel): the body is set down, both hands take the
   skull, and it is torn in two down the middle, spine and all, each half bending away as the tear runs
   down; the halves fall to either side and lie there, the cut showing.

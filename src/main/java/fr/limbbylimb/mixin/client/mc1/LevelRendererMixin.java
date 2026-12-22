@@ -3,6 +3,7 @@ package fr.limbbylimb.mixin.client.mc1;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import fr.limbbylimb.client.body.mc1.FirstPersonBody;
+import fr.limbbylimb.client.corpse.Corpses;
 import fr.limbbylimb.client.grab.GrabClient;
 import fr.limbbylimb.client.render.ClientTime;
 import fr.limbbylimb.client.render.mc1.EntityFrame;
@@ -27,6 +28,7 @@ public abstract class LevelRendererMixin {
     @Inject(method = "renderLevel", at = @At("HEAD"))
     private void limbbylimb$beginFrame(CallbackInfo ci, @Local(argsOnly = true) Camera camera) {
         FirstPersonBody.beginFrame(camera);
+        Corpses.beginFrame(ClientTime.partialTick());
         GrabClient.handOver(ClientTime.partialTick());
     }
 

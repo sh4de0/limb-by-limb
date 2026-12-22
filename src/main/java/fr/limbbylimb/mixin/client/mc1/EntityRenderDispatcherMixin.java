@@ -21,6 +21,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -31,7 +32,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * its {@link EntityFrame}, filled as 26.x extracts its render state: the grab it is in places it
  * ({@link GrabPose#extract}), then a player's limbs' pose for the frame ({@link LimbPoses#extract}, the
  * grabber's hands included) or a mob's limbs ({@link MobModels#extract}), then the first-person body
- * ({@link FirstPersonBody#prepare}). In the level, its model is drawn where the frame places it, its
+ * ({@link FirstPersonBody#prepare}), then a corpse is put where it lies ({@link EntityFrame#placeBody}). In the level, its model is drawn where the frame places it, its
  * flames with it and its shadow under it (drawn after, in the same pose). Twin of {@code mc26.pose.AvatarRendererMixin},
  * {@code mc26.mob.EntityRendererMixin} and {@code mc26.body.EntityRendererInvoker}.
  */
@@ -45,6 +46,7 @@ public abstract class EntityRenderDispatcherMixin {
         EntityFrame frame = EntityFrame.begin(living, partialTick);
         if (!(living instanceof AbstractClientPlayer player)) {
             MobModels.extract(living, frame);
+            frame.placeBody();
             return;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -54,6 +56,15 @@ public abstract class EntityRenderDispatcherMixin {
         if (player instanceof LocalPlayer local && frame.inLevel() && FirstPersonBody.shows(local, camera)) {
             FirstPersonBody.prepare(local, frame, camera);
         }
+        frame.placeBody();
+    }
+
+    /** A corpse does not crouch, nor shiver (an angry enderman). */
+    @ModifyExpressionValue(method = "render", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/entity/EntityRenderer;getRenderOffset(Lnet/minecraft/world/entity/Entity;F)Lnet/minecraft/world/phys/Vec3;"))
+    private Vec3 limbbylimb$stillCorpse(Vec3 offset, @Local(argsOnly = true) Entity entity) {
+        EntityFrame frame = EntityFrame.of(entity);
+        return frame != null && frame.body().isCorpse() ? Vec3.ZERO : offset;
     }
 
     @WrapOperation(method = "render", at = @At(value = "INVOKE",

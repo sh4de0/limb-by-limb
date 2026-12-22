@@ -2,6 +2,7 @@ package fr.limbbylimb.client.grab.mc26;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import fr.limbbylimb.client.corpse.Corpses;
 import fr.limbbylimb.client.gore.HeadGear;
 import fr.limbbylimb.client.grab.GrabClient;
 import fr.limbbylimb.client.grab.GrabScene;
@@ -80,6 +81,7 @@ public final class GrabPose {
         pose.tornModel = null;
         pose.neckModel = null;
         pose.owner = entity.getUUID();
+        if (Corpses.of(entity) != null) return;
         // Only a grab mounts a body on a player: never drawn sitting.
         if (entity.getVehicle() instanceof Player && state instanceof HumanoidRenderState humanoid) humanoid.isPassenger = false;
         GrabScene grabbing = entity instanceof Player player ? GrabClient.asGrabber(player, partialTick) : null;

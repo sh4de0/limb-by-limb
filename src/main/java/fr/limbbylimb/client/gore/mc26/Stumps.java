@@ -3,6 +3,7 @@ package fr.limbbylimb.client.gore.mc26;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.limbbylimb.client.ClientConfig;
+import fr.limbbylimb.client.corpse.mc26.CorpseStates;
 import fr.limbbylimb.client.gore.BodyLooks;
 import fr.limbbylimb.client.gore.BodyShape;
 import fr.limbbylimb.client.gore.LimbTearRenderer;
@@ -74,7 +75,7 @@ public final class Stumps {
         if (player != null) BodyLooks.record(player.getUUID(), state.skin.body().texturePath(), shape);
         StumpRenderer.Body body = new StumpRenderer.Body(model.root(), model.body, limb -> part(model, limb), shape, state.skin.body().texturePath(),
                 limb -> showsOuterLayer(state, limb), ClientConfig.gore(), pose.variantSeed(), state.lightCoords,
-                LivingEntityRenderer.getOverlayCoords(state, 0.0F), 1.0F, GrabPose.heldWeight(state) > 0.0F);
+                LivingEntityRenderer.getOverlayCoords(state, 0.0F), 1.0F, GrabPose.heldWeight(state) > 0.0F, CorpseStates.of(state).lying());
         StumpRenderer.draw(body, pose.changesModel(), pose::isPresent, poseStack, new SubmitTarget(collector));
         tornLimb(state, body, pose::isPresent, model, poseStack, new SubmitTarget(collector));
         tornNeck(state, body, pose::isPresent, model, poseStack, new SubmitTarget(collector));
@@ -133,7 +134,7 @@ public final class Stumps {
         }
         StumpRenderer.Body body = new StumpRenderer.Body(parts.root(), parts.body(), parts::part, shape, texture, limb -> false,
                 ClientConfig.gore() && limbs.kind().bleeds(), limbs.variantSeed(), state.lightCoords,
-                LivingEntityRenderer.getOverlayCoords(state, 0.0F), scale, GrabPose.heldWeight(state) > 0.0F);
+                LivingEntityRenderer.getOverlayCoords(state, 0.0F), scale, GrabPose.heldWeight(state) > 0.0F, CorpseStates.of(state).lying());
         StumpRenderer.draw(body, limbs.changesModel(), limbs::isPresent, poseStack, new SubmitTarget(collector));
         tornLimb(state, body, limbs::isPresent, model, poseStack, new SubmitTarget(collector));
         tornNeck(state, body, limbs::isPresent, model, poseStack, new SubmitTarget(collector));

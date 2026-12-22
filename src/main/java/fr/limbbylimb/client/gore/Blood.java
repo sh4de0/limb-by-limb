@@ -1,5 +1,7 @@
 package fr.limbbylimb.client.gore;
 
+import fr.limbbylimb.client.corpse.Corpse;
+import fr.limbbylimb.client.corpse.Corpses;
 import fr.limbbylimb.client.grab.GrabClient;
 import fr.limbbylimb.client.grab.GrabScene;
 import fr.limbbylimb.client.limb.LimbPresence;
@@ -188,6 +190,8 @@ public final class Blood {
 
     /** Model pixels of {@code entity}'s body to the world, where its model is drawn at {@code partialTick}. */
     private static Function<Vector3fc, Vec3> drawnBody(LivingEntity entity, float partialTick) {
+        Corpse corpse = Corpses.of(entity);
+        if (corpse != null) return model -> corpse.toWorld(model, partialTick);
         GrabScene scene = GrabClient.asHeld(entity, partialTick);
         if (scene != null) return scene.heldFrame()::toWorld;
         // The renderer's place for it: from xOld, which is not always xo.
@@ -257,7 +261,7 @@ public final class Blood {
                 continue;
             }
             Vec3 at = wound(entity, bleed.limb, 1.0F, direction);
-            Vec3 carried = entity.position().subtract(entity.xo, entity.yo, entity.zo);
+            Vec3 carried = Corpses.of(entity) != null ? Vec3.ZERO : entity.position().subtract(entity.xo, entity.yo, entity.zo);
             // The heart slows down as the body empties.
             boolean beat = now - bleed.lastBeat >= GoreTuning.HEARTBEAT_TICKS * (1.0F + age / GoreTuning.HEART_SLOWS_TICKS);
             if (beat) bleed.lastBeat = now;
@@ -285,9 +289,11 @@ public final class Blood {
 
     /**
      * Whether {@code entity} can still bleed where {@code limb} was: still this client's entity of that id,
-     * alive (the dying body falls over, a wound would bleed from where it stood), and still missing the limb.
+     * alive (the dying body falls over, a wound would bleed from where it stood), and still missing the limb;
+     * or a corpse, which bleeds from where it lies.
      */
     private static boolean isBleeding(ClientLevel level, LivingEntity entity, Limb limb) {
+        if (Corpses.of(entity) != null) return !LimbPresence.isPresent(entity, limb);
         return !entity.isRemoved() && level.getEntity(entity.getId()) == entity && entity.isAlive()
                 && !LimbPresence.isPresent(entity, limb);
     }

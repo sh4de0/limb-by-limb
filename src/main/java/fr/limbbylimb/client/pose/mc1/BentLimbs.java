@@ -51,7 +51,7 @@ public final class BentLimbs {
             if (pose.weight(limb) > 0) pose.blend(limb, part);
         }
         for (Limb limb : Limb.values()) outerLayer(model, limb).copyFrom(part(model, limb));
-        if (PoseReadout.isRecordingFrames()) record(model, pose);
+        if (PoseReadout.isRecordingFrames() && !pose.isCorpse()) record(model, pose);
     }
 
     /** One entity's frame, as recorded: the frames' poses are reused from one entity to the next. */
