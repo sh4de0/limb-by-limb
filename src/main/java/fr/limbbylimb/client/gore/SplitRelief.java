@@ -52,43 +52,43 @@ final class SplitRelief {
             "#BbgbbbgbbbgbbB#",
             "#BbbbgbbbgbbbbB#",
             "#BBbgbbgbbgbbgB#",
-            "#oBBbbgbbbgbbbB#",
-            "#ooBBBbbbgcccbB#",
-            "#oooooBBbbccccB#",
-            "mmoooooBBBccBBm#",
-            "#BBBBBoooBvVBmm#",
-            "mTToooomo.vVmmm#",
-            "#ootttttomvVmmm#",
-            "mTTttttt.ovVmmm#",
-            "#BBtttttmovVmmm#",
-            "##mmmmmmmovVmm##"
+            "#mBBbbgbbbgbbbB#",
+            "#ommBBbbbgcccbB#",
+            "#oommmBBbbccccB#",
+            "mmooommmBBccBBm#",
+            "#BBBBBmmmmVvmmm#",
+            "mTooooomo.Vvmmm#",
+            "#oottttommVvmmm#",
+            "mTmttttm.oVvmmm#",
+            "#Bmttttmm.Vvmmm#",
+            "##mmmmmmmoVvmm##"
     };
     /** The torso the same way: H, the heart on the left half and lung on the right; L, liver on the right half and stomach on the left. */
     private static final String[] TORSO = {
             "#mmomVv#",
             "#BmomVv#",
-            "#SoooDv#",
+            "#moomDm#",
             "#RRRRVv#",
-            "#SlloVv#",
-            "#SlllDv#",
+            "#mlloVm#",
+            "#mlllDv#",
             "#RRRRVv#",
-            "#SHHlVv#",
+            "#mHHlVm#",
             "#HHHlDv#",
             "#RRRRVv#",
-            "#HHllVv#",
-            "#SlloDv#",
+            "#HHllVm#",
+            "#mlloDv#",
             "#RRRRVv#",
-            "#mLLLVv#",
+            "#mLLLVm#",
             "#LLLLDv#",
             "#mLLiVv#",
-            "#iijiVv#",
+            "#iijiVm#",
             "#jiijDv#",
             "#iijiVv#",
-            "#ijiiVv#",
+            "#ijiiVm#",
             "#iijiDv#",
-            "#PiijVv#",
-            "#PPmmPP#",
-            "#PPmPPP#"
+            "#miijVv#",
+            "#PmmmmP#",
+            "#PPmmPP#"
     };
     private static final int MAX_CACHED = 12;
 
@@ -105,12 +105,19 @@ final class SplitRelief {
     private record Stuff(GoreMaterial material, int tint, float shade, float depth, float jitter, boolean bone) {}
 
     private static final int WHITE = 0xFFFFFF;
-    private static final int BRAIN = 0xE8B7B0;
-    private static final int GROOVE = 0xB06A6A;
-    private static final int GUT = 0xF09A8C;
-    private static final int LUNG = 0xD98A86;
-    private static final int LIVER = 0xA05048;
-    private static final int TONGUE = 0xFFB0A8;
+    private static final int FAT = 0xB4705A;
+    private static final int VERTEBRA = 0xDCC8AC;
+    private static final int DISC = 0xA87068;
+    private static final int CORD = 0x9A5048;
+    /** Bone with blood on it, and the share of its cells that are. */
+    private static final int BLOODY = 0xB04A40;
+    private static final float BLOODIED = 0.4F;
+    private static final int BRAIN = 0xB46A66;
+    private static final int GROOVE = 0x6E3434;
+    private static final int GUT = 0xC2635A;
+    private static final int LUNG = 0x9A4A48;
+    private static final int LIVER = 0x86403A;
+    private static final int TONGUE = 0xE08A82;
 
     private final SplitPose pose;
     private final float side;
@@ -151,13 +158,13 @@ final class SplitRelief {
         // Without flesh, what is soft is not there.
         if (!gore && "bgctlHLij".indexOf(c) >= 0) c = '.';
         return switch (c) {
-            case '#' -> new Stuff(GoreMaterial.FAT, WHITE, 0.62F, 0.05F, 0.0F, false);
+            case '#' -> new Stuff(GoreMaterial.FAT, FAT, 0.62F, 0.05F, 0.0F, false);
             case 'B', 'S', 'P' -> new Stuff(GoreMaterial.BONE, WHITE, 0.85F, 0.06F, 0.1F, true);
             case 'R' -> new Stuff(GoreMaterial.BONE, WHITE, 0.85F, 0.85F, 0.1F, true);
             case 'T' -> new Stuff(GoreMaterial.DISC, WHITE, 0.95F, 0.0F, 0.0F, false);
-            case 'V' -> new Stuff(GoreMaterial.VERTEBRA, WHITE, 0.8F, 0.08F, 0.12F, true);
-            case 'D' -> new Stuff(GoreMaterial.DISC, WHITE, 0.6F, 0.25F, 0.0F, false);
-            case 'v' -> new Stuff(GoreMaterial.DISC, 0xF0D8B0, 0.45F, 0.5F, 0.0F, false);
+            case 'V' -> new Stuff(GoreMaterial.VERTEBRA, VERTEBRA, 0.8F, 0.08F, 0.12F, true);
+            case 'D' -> new Stuff(GoreMaterial.DISC, DISC, 0.6F, 0.25F, 0.0F, false);
+            case 'v' -> new Stuff(GoreMaterial.DISC, CORD, 0.45F, 0.5F, 0.0F, false);
             case 'b' -> new Stuff(GoreMaterial.SINEW, BRAIN, 0.3F, 0.3F, 0.08F, false);
             case 'g' -> new Stuff(GoreMaterial.SINEW, GROOVE, 0.3F, 0.6F, 0.06F, false);
             case 'c' -> new Stuff(GoreMaterial.FLESH, BRAIN, 0.3F, 0.45F, 0.2F, false);
@@ -239,6 +246,8 @@ final class SplitRelief {
         int seed = pose.seed();
         boolean rim = c == 0 || c == columns - 1 || head && r == 0;
         int pick = r * 64 + c + (head ? 0 : 4096);
+        // What varies does so in patches of a pixel, not cell by cell: it reads as stuff, not as noise.
+        int patch = r / 2 * 64 + c / 2 + (head ? 0 : 4096);
         float tear;
         if (head && r == 0 && c > 0 && c < columns - 1) tear = pose.crownEdge(z);
         else if (rim) tear = pose.skinEdge(y);
@@ -246,7 +255,7 @@ final class SplitRelief {
         else if (stuff.bone()) tear = pose.wander(y) + 0.3F * SplitPose.noise(seed + 41, (r / 2) * 64 + c / 2);
         else tear = pose.wander(y) + 0.12F * SplitPose.noise(seed + 42, (r / 2) * 64 + c / 2);
         // Depths in steps: what lies side by side is mostly level.
-        float depth = Math.max(0.04F, stuff.depth() + stuff.jitter() * Math.round(2.0F * SplitPose.noise(seed + 43 + (side > 0.0F ? 1 : 0), pick)) / 2.0F);
+        float depth = Math.max(0.04F, stuff.depth() + stuff.jitter() * Math.round(2.0F * SplitPose.noise(seed + 43 + (side > 0.0F ? 1 : 0), patch)) / 2.0F);
         float shade = Math.max(SplitTuning.DARKEST, 1.0F - SplitTuning.DEPTH_SHADE * depth);
         float[] uv;
         int color;
@@ -257,7 +266,8 @@ final class SplitRelief {
             float v = material.v() + Math.floorMod(r + (seed >> 4), material.height());
             uv = new float[] {(u + 0.02F) / GoreMaterial.TEXTURE_SIZE, (v + 0.02F) / GoreMaterial.TEXTURE_SIZE,
                     (u + 0.98F) / GoreMaterial.TEXTURE_SIZE, (v + 0.98F) / GoreMaterial.TEXTURE_SIZE};
-            color = tinted(stuff.tint(), shade);
+            boolean bloody = stuff.bone() && SplitPose.noise(seed + 45, patch) < 2.0F * BLOODIED - 1.0F;
+            color = tinted(bloody ? BLOODY : stuff.tint(), shade);
         } else {
             uv = new float[] {ownUv[0], ownUv[1], ownUv[0], ownUv[1]};
             float grain = kind == BodyKind.WOOD ? 0.12F * SplitPose.noise(seed + 44, c) : 0.06F * SplitPose.noise(seed + 44, pick);

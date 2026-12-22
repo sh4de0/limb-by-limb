@@ -8,14 +8,14 @@ final class SplitTuning {
     /** The side of a cell of the cut: half a pixel, as the torn limbs' columns. */
     static final float CELL = 0.5F;
     /** What is deeper in the cut is darker: this much per pixel, down to this. */
-    static final float DEPTH_SHADE = 0.3F;
-    static final float DARKEST = 0.45F;
+    static final float DEPTH_SHADE = 0.45F;
+    static final float DARKEST = 0.35F;
     /** Broken ends of ribs stick out of the cut this far, those of the skull less. */
     static final float RIB_OUT_MIN = 0.35F;
     static final float RIB_OUT_MAX = 1.15F;
     static final float SPLINTER_OUT = 0.7F;
     /** Share of the skull's edge, and of the spine, that is splintered. */
-    static final float SPLINTERS = 0.09F;
+    static final float SPLINTERS = 0.05F;
 
     // --- The skin and clothes peeling off the edge (SplitMesh) ---
 

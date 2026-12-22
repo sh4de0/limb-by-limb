@@ -19,9 +19,9 @@ import java.util.List;
 final class SplitStrandMesh {
 
     private static final Vector3f DOWN = new Vector3f(0.0F, 1.0F, 0.0F);
-    private static final int GUT_TINT = 0xFFF0988A;
-    private static final int MEMBRANE_TINT = 0xFFE8A8A0;
-    private static final int WHITE = 0xFFFFFFFF;
+    private static final int GUT_TINT = 0xFFC86A60;
+    private static final int MEMBRANE_TINT = 0xFFC88078;
+    private static final int SINEW_TINT = 0xFFD89890;
 
     private final SplitPose pose;
     private final List<TornMesh.Quad> into;
@@ -111,11 +111,11 @@ final class SplitStrandMesh {
 
     private void line(Strand strand, Vector3f[] points, float[] widths, float side) {
         GoreMaterial material = switch (strand.kind()) {
-            case FIBRE -> strand.pick() % 3 == 0 ? GoreMaterial.WOUND_EDGE : GoreMaterial.SINEW;
+            case FIBRE -> strand.pick() % 3 == 0 ? GoreMaterial.SINEW : GoreMaterial.WOUND_EDGE;
             case SHEET -> GoreMaterial.WOUND_EDGE;
             case TENDON, GUT -> GoreMaterial.SINEW;
         };
-        int tint = strand.kind() == Kind.GUT ? GUT_TINT : strand.kind() == Kind.SHEET ? MEMBRANE_TINT : WHITE;
+        int tint = strand.kind() == Kind.GUT ? GUT_TINT : strand.kind() == Kind.SHEET ? MEMBRANE_TINT : SINEW_TINT;
         float u = material.u() + Math.floorMod(strand.pick() * 5, material.width() - 4);
         float v = material.v() + Math.floorMod(strand.pick() * 3, material.height() - points.length);
         // Across a strip: along the cut's height, so that strips one above the other make one sheet.
