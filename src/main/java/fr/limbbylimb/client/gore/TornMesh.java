@@ -1,6 +1,7 @@
 package fr.limbbylimb.client.gore;
 
 import fr.limbbylimb.limb.Limb;
+import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
@@ -66,7 +67,8 @@ public final class TornMesh {
      */
     public record Strand(Vector3fc root, Vector3fc out, float length, float width, float depth, GoreMaterial material, float u, float phase) {}
 
-    record Key(Limb limb, BodyShape shape, int seed, Part part, boolean gore) {}
+    /** {@code coarse}: for far away, see {@link #seenFrom}. */
+    record Key(Limb limb, BodyShape shape, int seed, Part part, boolean gore, boolean coarse) {}
 
     private static final Map<Key, TornMesh> CACHE = new HashMap<>();
     private static final int MAX_CACHED = 256;
@@ -78,7 +80,14 @@ public final class TornMesh {
     /** How many of the skin's quads, the first ones, are a head's neck and not the head on it. */
     int neckQuads;
 
-    TornMesh(Vector3f center, float jointY) {
+    /** What it was built from; whether it is the coarse one; whether it was last seen from far. */
+    private final Key key;
+    private final boolean coarse;
+    private boolean far;
+
+    TornMesh(Key key, Vector3f center, float jointY) {
+        this.key = key;
+        coarse = key.coarse();
         this.center = center;
         this.jointY = jointY;
         for (Layer layer : Layer.values()) quads.put(layer, new ArrayList<>());
@@ -89,8 +98,28 @@ public final class TornMesh {
      *             the same tear
      */
     public static TornMesh of(Limb limb, BodyShape shape, int seed, Part part, boolean gore) {
+        return of(new Key(limb, shape, seed, part, gore, false));
+    }
+
+    private static TornMesh of(Key key) {
         if (CACHE.size() > MAX_CACHED) CACHE.clear();
-        return CACHE.computeIfAbsent(new Key(limb, shape, seed, part, gore), key -> new TornMeshBuilder(key).build());
+        TornMesh mesh = CACHE.get(key);
+        if (mesh == null) CACHE.put(key, mesh = new TornMeshBuilder(key).build());
+        return mesh;
+    }
+
+    /**
+     * This piece as {@code pose} (relative to the camera) places it: itself, or far away the same shape in
+     * fewer faces, without what is too small to be seen there. The two are swapped a little further out than
+     * back in: a camera that sways about does not make it flicker.
+     */
+    TornMesh seenFrom(Matrix4f pose) {
+        if (coarse) return this;
+        float size = pose.getScale(new Vector3f()).x;
+        // On a screen (an inventory), it is seen from another place than the camera's.
+        float distance = size > GoreQuads.ON_SCREEN ? 0.0F : pose.getTranslation(new Vector3f()).length() / size;
+        far = distance > (far ? GoreTuning.COARSE_BACK_AT : GoreTuning.COARSE_FROM);
+        return far ? of(new Key(key.limb(), key.shape(), key.seed(), key.part(), key.gore(), true)) : this;
     }
 
     public List<Quad> quads(Layer layer) {

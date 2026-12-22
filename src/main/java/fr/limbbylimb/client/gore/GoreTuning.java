@@ -97,6 +97,12 @@ public final class GoreTuning {
     public static final float CRACK_LENGTH = 3.5F;
     public static final float CRACK_SHADE = 0.5F;
 
+    // --- Far away (TornMesh.seenFrom) ---
+
+    /** Beyond this (blocks, for a player's size) a piece is drawn in fewer faces, and whole again nearer than that. */
+    public static final float COARSE_FROM = 13.5F;
+    public static final float COARSE_BACK_AT = 12.0F;
+
     // --- The torn neck (TornMesh, model pixels) ---
 
     /** The neck: 4 pixels across, in the middle of the torso's top. */

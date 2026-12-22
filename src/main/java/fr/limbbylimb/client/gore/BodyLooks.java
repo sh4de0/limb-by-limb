@@ -17,15 +17,15 @@ import fr.limbbylimb.client.render.mc1.PlayerSkins;
 /**
  * What the parts torn off a body are drawn with: its texture and its {@link BodyShape}. A mob's
  * as it was last drawn ({@link #record}, every frame it is: a severed limb or head outlives the sight of
- * its body, and a zombie villager's or a drowned's texture is its own); anyone else's, a player's skin
- * (the default skin for their UUID if this client does not know them).
+ * its body, and a zombie villager's or a drowned's texture is its own), and a player's or a mannequin's too; anyone
+ * not seen yet, a player's skin (the default skin for their UUID if this client does not know them).
  */
 public final class BodyLooks {
 
     public record Look(ResourceLocation texture, BodyShape shape) {}
 
     private static final int MAX_KEPT = 512;
-    private static final Map<UUID, Look> MOBS = new LinkedHashMap<>(16, 0.75F, true) {
+    private static final Map<UUID, Look> SEEN = new LinkedHashMap<>(16, 0.75F, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<UUID, Look> eldest) {
             return size() > MAX_KEPT;
@@ -34,27 +34,27 @@ public final class BodyLooks {
 
     private BodyLooks() {}
 
-    /** {@code owner}, a mob, is drawn with {@code texture} and {@code shape} this frame. */
+    /** {@code owner} is drawn with {@code texture} and {@code shape} this frame. */
     public static void record(UUID owner, ResourceLocation texture, BodyShape shape) {
-        Look look = MOBS.get(owner);
-        if (look == null || !look.texture().equals(texture) || look.shape() != shape) MOBS.put(owner, new Look(texture, shape));
+        Look look = SEEN.get(owner);
+        if (look == null || !look.texture().equals(texture) || look.shape() != shape) SEEN.put(owner, new Look(texture, shape));
     }
 
     public static Look of(UUID owner) {
-        Look mob = MOBS.get(owner);
-        if (mob != null) return mob;
+        Look seen = SEEN.get(owner);
+        if (seen != null) return seen;
         return new Look(PlayerSkins.texture(owner), BodyShape.player(PlayerSkins.slim(owner)));
     }
 
-    /** The shape of a mob as it was last drawn; null for anyone else. */
+    /** The shape of a body as it was last drawn; null if it never was. */
     @Nullable
-    static BodyShape mobShape(UUID owner) {
-        Look mob = MOBS.get(owner);
-        return mob == null ? null : mob.shape();
+    static BodyShape drawnShape(UUID owner) {
+        Look seen = SEEN.get(owner);
+        return seen == null ? null : seen.shape();
     }
 
     /** Leaving the world. */
     public static void clear() {
-        MOBS.clear();
+        SEEN.clear();
     }
 }

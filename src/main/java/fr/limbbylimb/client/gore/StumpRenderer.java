@@ -35,11 +35,11 @@ public final class StumpRenderer {
      * What the stumps of one body are drawn from: its model's root (null if the parts hang from nothing
      * that moves), torso and parts, its look, which outer layers it shows, gore, its stumps' variant, light,
      * and how much smaller than its model's pixels its gore is drawn ({@code scale}: a baby's, cut from
-     * its {@link BodyShape#scaled} shape; 1 otherwise).
+     * its {@link BodyShape#scaled} shape; 1 otherwise); and whether a grabber holds it.
      */
     public record Body(@Nullable ModelPart root, ModelPart torso, Function<Limb, ModelPart> parts, BodyShape shape,
                        ResourceLocation texture, Predicate<Limb> showsOuterLayer, boolean gore, int seed, int light, int overlay,
-                       float scale) {}
+                       float scale, boolean held) {}
 
     /** The strands' time goes round once a day, to stay exact. */
     private static final long DAY_TICKS = 24000L;
@@ -69,6 +69,7 @@ public final class StumpRenderer {
                     (torso != null ? torso.xRot : 0) + swing * part.xRot);
             Poses.rotate(poseStack, turn);
             scale(body, poseStack);
+            mesh = seen(body, mesh, poseStack);
             GoreQuads.drawClosed(target, poseStack, RenderType.entityTranslucent(body.texture()), mesh.quads(TornMesh.Layer.SKIN), body.light(), body.overlay());
             if (body.showsOuterLayer().test(limb)) {
                 GoreQuads.draw(target, poseStack, RenderType.entityTranslucent(body.texture()), mesh.quads(TornMesh.Layer.SLEEVE), body.light(), body.overlay());
@@ -97,6 +98,14 @@ public final class StumpRenderer {
         return new StrandRenderer.Sway(down, drag, time(level), Float.NaN);
     }
 
+    /**
+     * {@code mesh} as {@code body}'s stump shows it: simpler from far away, but on a body held by a grabber: the
+     * piece it had before the tear was the whole one, and the change would show at the snap.
+     */
+    private static TornMesh seen(Body body, TornMesh mesh, PoseStack poseStack) {
+        return body.held() ? mesh : mesh.seenFrom(poseStack.last().pose());
+    }
+
     /** What the strands sway by (ticks). */
     static float time(ClientLevel level) {
         return level.getGameTime() % DAY_TICKS + ClientTime.partialTick();
@@ -106,6 +115,7 @@ public final class StumpRenderer {
     private static void neck(Body body, TornMesh mesh, PoseStack poseStack, DrawTarget target) {
         poseStack.pushPose();
         torsoTop(body, poseStack);
+        mesh = seen(body, mesh, poseStack);
         GoreQuads.drawClosed(target, poseStack, RenderType.entityTranslucent(body.texture()), mesh.quads(TornMesh.Layer.SKIN), body.light(), body.overlay());
         if (body.gore()) {
             GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.GORE), body.light(), body.overlay());

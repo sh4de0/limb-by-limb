@@ -58,6 +58,8 @@ final class LoadSteps {
             for (String limb : new String[] {"right_arm", "left_arm", "left_leg"}) DevGame.command(mc, "limb @e[tag=" + TAG + "] " + limb + " remove");
         }));
         measure(steps, mc, "maimed");
+        steps.add(new Step("load-far", 10, () -> DevCamera.lookAt(new Vec3(X, Y + 4.0, Z - 13.0), new Vec3(X, Y + 0.6, Z + 4.0))));
+        measure(steps, mc, "maimed, from afar");
         steps.add(new Step("load-victim", 25, () -> {
             DevCamera.lookAt(null, Vec3.ZERO);
             mc.options.setCameraType(CameraType.FIRST_PERSON);

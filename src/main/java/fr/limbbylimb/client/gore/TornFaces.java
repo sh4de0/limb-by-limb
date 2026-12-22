@@ -53,7 +53,10 @@ abstract class TornFaces {
     final boolean head;
     /** Whether the piece goes down (+y) from its kept end to the tear: a limb's stump, a head's neck. */
     final boolean downward;
+    /** What the shape is drawn from. */
     final RandomSource random;
+    /** What the texels are picked with: apart, so that the shape is the same however many faces it is made of. */
+    private final RandomSource paint;
     float x0;
     float x1;
     float z0;
@@ -77,6 +80,7 @@ abstract class TornFaces {
         this.head = limb.isHead();
         this.downward = downward;
         this.random = random;
+        this.paint = RandomSource.create(random.nextLong());
     }
 
     /** Height in the model of the point {@code t} along the piece. */
@@ -143,8 +147,8 @@ abstract class TornFaces {
             case GORE, BREAK -> {
                 layer = look == Look.GORE ? TornMesh.Layer.GORE : TornMesh.Layer.BREAK;
                 if (material.hasGrain()) grainUv(corners, side, material, tb);
-                else GoreFaces.goreUv(corners, direction, material, random);
-                tint *= 0.94F + 0.06F * random.nextFloat();
+                else GoreFaces.goreUv(corners, direction, material, paint);
+                tint *= 0.94F + 0.06F * paint.nextFloat();
             }
         }
         Vector3f normal = new Vector3f(direction.getStepX(), direction.getStepY(), direction.getStepZ());
@@ -243,7 +247,7 @@ abstract class TornFaces {
                            float normalOut, float normalT, float normalAcross, float shade) {
         // The texels it had on the limb: read from where it was, flat.
         float[][] flat = {point(side, a, 0.0F, flatA), point(side, b, 0.0F, flatA), point(side, b, 0.0F, flatB), point(side, a, 0.0F, flatB)};
-        if (inside != null) GoreFaces.goreUv(flat, facing(side), inside, random);
+        if (inside != null) GoreFaces.goreUv(flat, facing(side), inside, paint);
         else GoreFaces.skinUv(flat, look == Look.SLEEVE ? sleeve : skin, head ? Direction.UP : facing(side), Float.NaN);
         float[][] corners = {point(side, a, oa, ta), point(side, b, oa, ta), point(side, b, ob, tb), point(side, a, ob, tb)};
         for (int i = 0; i < 4; i++) {
@@ -256,7 +260,7 @@ abstract class TornFaces {
     /** The strip's cut edges: a line of its texels at {@code across}, from {@code flatA} to {@code flatB}. */
     private void stripUv(Side side, float[][] corners, float across, float flatA, float flatB, Look look, GoreMaterial inside) {
         if (inside != null) {
-            GoreFaces.goreUv(corners, facing(side), inside, random);
+            GoreFaces.goreUv(corners, facing(side), inside, paint);
             return;
         }
         float[][] flat = {point(side, across, 0.0F, flatA), point(side, across, 0.0F, flatA), point(side, across, 0.0F, flatB), point(side, across, 0.0F, flatB)};

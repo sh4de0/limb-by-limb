@@ -19,7 +19,7 @@ final class GoreQuads {
     static final int UNTINTED = -1;
 
     /** Drawn bigger than this (blocks a unit), it is not in the world but on a screen, seen from another place than the camera's. */
-    private static final float ON_SCREEN = 12.0F;
+    static final float ON_SCREEN = 12.0F;
     private static final float ON_JOINT = 1.0E-3F;
 
     /**
