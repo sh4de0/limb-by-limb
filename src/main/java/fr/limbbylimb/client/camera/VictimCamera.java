@@ -126,10 +126,11 @@ public final class VictimCamera {
         Entity grabber = player.getVehicle();
         yaw = yawO = grabber.getYRot();
         target = targetO = aim(grabber, player);
-        // The side with more room, the grabber's right when both have enough.
+        // The side with more room; when both have enough, the one the grabber's tearing arm is not in the way on (their right, for a split).
         double right = room(player.level(), player, target, direction(yaw, 1));
         double left = room(player.level(), player, target, direction(yaw, -1));
-        side = right >= CameraTuning.DISTANCE || right >= left ? 1 : -1;
+        int clear = GrabClient.tearingHand(player) == Limb.RIGHT_ARM ? -1 : 1;
+        side = Math.min(right, left) >= CameraTuning.DISTANCE ? clear : right >= left ? 1 : -1;
         mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
     }
 

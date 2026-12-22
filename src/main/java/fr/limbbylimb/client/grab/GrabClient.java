@@ -556,6 +556,13 @@ public final class GrabClient {
         return scene == null || scene.headTear() == null ? 0.0F : scene.headTear().closeness();
     }
 
+    /** The hand tearing something off {@code player}, held; null when there is none. */
+    @Nullable
+    public static Limb tearingHand(Entity player) {
+        Hold hold = heldBy(player);
+        return hold == null || hold.tearing == null ? null : hold.hand;
+    }
+
     /** Whether {@code player} is held by someone whose hand has {@code limb}, to tear it off. */
     public static boolean isTearing(Entity player, Limb limb, float partialTick) {
         Hold hold = heldBy(player);

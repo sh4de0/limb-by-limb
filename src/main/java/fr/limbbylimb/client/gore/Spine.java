@@ -207,12 +207,16 @@ final class Spine {
                 if (side.lengthSqr() < 1.0E-12) side = above.cross(Math.abs(above.y) < 0.9 ? new Vec3(0.0, 1.0, 0.0) : new Vec3(1.0, 0.0, 0.0));
                 way = above.scale(Math.cos(SpineTuning.MAX_BEND)).add(side.normalize().scale(Math.sin(SpineTuning.MAX_BEND)));
             }
+            Vec3 before = previous[i] == null ? null : previous[i].subtract(previous[i - 1]);
+            if (before != null && before.lengthSqr() > 1.0E-12) way = turned(before.normalize(), way, SpineTuning.MAX_TURN);
             Vec3 at = from.add(way.scale(link));
             double top = ground(level, at, 0.0);
             if (!Double.isNaN(top) && at.y < top + rest) {
                 double rise = Mth.clamp(top + rest - from.y, -link, link);
                 double flat = Math.sqrt(link * link - rise * rise);
+                // Coming down on end, it falls the way it leant already: which way it points now may flip from tick to tick.
                 Vec3 heading = new Vec3(way.x, 0.0, way.z);
+                if (before != null) heading = heading.add(new Vec3(before.x, 0.0, before.z).scale(1.0 / link));
                 if (heading.lengthSqr() < 1.0E-12) heading = new Vec3(above.x, 0.0, above.z);
                 heading = heading.lengthSqr() < 1.0E-12 ? new Vec3(1.0, 0.0, 0.0) : heading.normalize();
                 way = heading.scale(flat / link).add(0.0, rise / link, 0.0);
@@ -221,6 +225,15 @@ final class Spine {
             position[i] = at;
             above = way;
         }
+    }
+
+    /** The way from {@code from} to {@code to} (units), turned at most {@code most} radians. */
+    private static Vec3 turned(Vec3 from, Vec3 to, double most) {
+        double cos = Mth.clamp(from.dot(to), -1.0, 1.0);
+        if (Math.acos(cos) <= most) return to;
+        Vec3 side = to.subtract(from.scale(cos));
+        if (side.lengthSqr() < 1.0E-12) return from;
+        return from.scale(Math.cos(most)).add(side.normalize().scale(Math.sin(most)));
     }
 
     /**
