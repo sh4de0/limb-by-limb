@@ -1,6 +1,7 @@
 package fr.limbbylimb.client.dev;
 
 import fr.limbbylimb.client.KeyBindings;
+import fr.limbbylimb.client.corpse.Corpses;
 import fr.limbbylimb.client.dev.DevAutoTest.Step;
 import fr.limbbylimb.client.grab.GrabClient;
 import net.minecraft.client.CameraType;
@@ -78,8 +79,15 @@ final class LoadSteps {
         steps.add(new Step("load-splitting-later", 20, () -> {}));
         steps.add(new Step("load-splitting-end", 80, () -> log("splitting, later", mc.getFps())));
         measure(steps, mc, "maimed and split");
+        steps.add(new Step("load-shot", 0, () -> DevAutoTest.shot(mc, "load")));
+        steps.add(new Step("load-behead", 100, () -> DevGame.command(mc, "limb @e[tag=" + TAG + "] head remove")));
+        measure(steps, mc, "maimed corpses");
+        steps.add(new Step("load-corpses-shot", 0, () -> {
+            DevAutoTest.shot(mc, "load-corpses");
+            Corpses.clear();
+        }));
+        measure(steps, mc, "corpses gone");
         steps.add(new Step("load-end", 5, () -> {
-            DevAutoTest.shot(mc, "load");
             DevCamera.lookAt(null, Vec3.ZERO);
             DevGame.command(mc, "kill @e[tag=" + TAG + "]");
             mc.options.setCameraType(CameraType.FIRST_PERSON);

@@ -1,6 +1,7 @@
 package fr.limbbylimb.client.dev;
 
 import fr.limbbylimb.client.KeyBindings;
+import fr.limbbylimb.client.corpse.Corpses;
 import fr.limbbylimb.client.dev.DevAutoTest.Step;
 import fr.limbbylimb.client.gore.Blood;
 import fr.limbbylimb.client.grab.GrabClient;
@@ -194,6 +195,7 @@ final class TearSteps {
             mc.options.setCameraType(CameraType.FIRST_PERSON);
             DevGame.command(mc, "kill @e[type=limbbylimb:severed_limb]");
             Blood.clear();
+            Corpses.clear();
             setting(DismemberSteps.clientSettingsFile(), take.gore() ? clientSettings : clientSettings.replace("gore=true", "gore=false"));
             setting(DismemberSteps.serverSettingsFile(), take.longArms() ? serverSettings
                     : serverSettings.replace("grab_long_arms=true", "grab_long_arms=false"));

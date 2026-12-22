@@ -155,6 +155,7 @@ public final class DevAutoTest {
         all.addAll(TearSteps.steps(mc, FROM.startsWith("tear") && !FROM.startsWith("tear-head")));
         all.addAll(TearSteps.headSteps(mc, FROM.startsWith("tear-head")));
         all.addAll(SplitSteps.steps(mc));
+        all.addAll(CorpseSteps.steps(mc));
         all.addAll(WoundSteps.steps(mc));
         all.addAll(SplitFilm.steps(mc));
         all.addAll(SettingsScreenSteps.steps(mc));
