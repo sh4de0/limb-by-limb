@@ -43,6 +43,10 @@ final class LoadSteps {
             mc.options.chatVisibility().set(ChatVisiblity.HIDDEN);
             mc.options.framerateLimit().set(UNCAPPED);
             mc.options.enableVsync().set(false);
+            //? if >=26.1 {
+            /*// Nobody touches a key for minutes: not slowed down for that.
+            mc.options.inactivityFpsLimit().set(net.minecraft.client.InactivityFpsLimit.MINIMIZED);
+            *///?}
             DevGame.hideHud(mc, true);
             DevGame.command(mc, "difficulty easy");
             DevGame.command(mc, format("tp @s %.2f %.2f %.2f 0 15", X, Y, Z));

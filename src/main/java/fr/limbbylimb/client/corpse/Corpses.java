@@ -129,7 +129,9 @@ public final class Corpses {
         BodyPose start = last != null && now - last.pose.time < CorpseTuning.LAST_DRAWN_TICKS ? last.pose
                 : BodyPose.standing(entity.position(), Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot));
         LivingEntity body = entity instanceof LocalPlayer player ? standIn(level, player) : entity;
-        CORPSES.add(new Corpse(level, entity, body, LimbPresence.missing(entity), armour, start, GrabClient.asHeld(entity, partialTick) != null, now));
+        int earlier = 0;
+        for (Corpse corpse : CORPSES) if (corpse.dead.getUUID().equals(entity.getUUID())) earlier++;
+        CORPSES.add(new Corpse(level, entity, body, LimbPresence.missing(entity), armour, start, GrabClient.asHeld(entity, partialTick) != null, earlier, now));
         int lying = 0;
         for (Corpse corpse : CORPSES) if (!corpse.isSinking()) lying++;
         for (Corpse corpse : CORPSES) {
@@ -229,6 +231,11 @@ public final class Corpses {
     public static int drawn(Entity entity) {
         Corpse corpse = of(entity);
         return corpse == null ? 0 : corpse.drawsBefore;
+    }
+
+    /** Where each lies (world). */
+    public static List<Vec3> places() {
+        return CORPSES.stream().map(corpse -> corpse.pose(0.0F).place).toList();
     }
 
     /** Every corpse sinks from now, as at the end of its time. */

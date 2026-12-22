@@ -5,6 +5,7 @@ import fr.limbbylimb.client.KeyBindings;
 import fr.limbbylimb.client.body.BodyView;
 import fr.limbbylimb.client.pose.PoseReadout;
 import fr.limbbylimb.client.limb.LimbPresence;
+import fr.limbbylimb.client.corpse.Corpses;
 import fr.limbbylimb.client.dev.DevAutoTest.Step;
 import fr.limbbylimb.client.grab.GrabClient;
 import fr.limbbylimb.grab.GrabGeometry;
@@ -287,6 +288,13 @@ final class GrabSteps {
 
     /** The end of the test on this side: the frame checks' report, the view as it was. */
     private static void report(List<Step> steps, Minecraft mc, String side) {
+        // The guest, whole again, beside the two bodies they left.
+        steps.add(new Step("grab-" + side + "-corpses", 5, () -> filmFromSide(mc)));
+        steps.add(new Step("grab-" + side + "-corpses-shot", 0, () -> {
+            DevAutoTest.shot(mc, "grab-" + side + "-corpses");
+            DevAutoTest.log("the guest's bodies lie at " + Corpses.places());
+            if (Corpses.count() != 2) DevAutoTest.fail(Corpses.count() + " bodies of the guest on the ground, not 2");
+        }));
         steps.add(new Step("grab-" + side + "-report", 0, () -> {
             frameCheck.report();
             PoseReadout.recordFrames(false);

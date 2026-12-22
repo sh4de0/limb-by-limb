@@ -66,7 +66,7 @@ public final class Corpse {
     int draws;
     int drawsBefore;
 
-    Corpse(ClientLevel level, LivingEntity dead, LivingEntity body, Set<Limb> missing, ItemStack[] armour, BodyPose start, boolean held, float now) {
+    Corpse(ClientLevel level, LivingEntity dead, LivingEntity body, Set<Limb> missing, ItemStack[] armour, BodyPose start, boolean held, int earlier, float now) {
         this.dead = dead;
         this.body = body;
         this.missing = missing.isEmpty() ? EnumSet.noneOf(Limb.class) : EnumSet.copyOf(missing);
@@ -83,8 +83,8 @@ public final class Corpse {
 
         Vector3f up = start.turn.transform(new Vector3f(0.0F, 1.0F, 0.0F));
         Vec3 from = start.place.add(start.feet.x * scale, start.feet.y * scale - height(start.turn), start.feet.z * scale);
-        // The same on every client, and not the same again for the same player.
-        RandomSource random = RandomSource.create(dead.getUUID().getLeastSignificantBits() * 31L + Math.round(from.x * 2.0) * 7L + Math.round(from.z * 2.0));
+        // The same on every client, and not the same again for a player who dies where they did ({@code earlier}).
+        RandomSource random = RandomSource.create(dead.getUUID().getLeastSignificantBits() * 31L + Math.round(from.x * 2.0) * 7L + Math.round(from.z * 2.0) + earlier * 101L);
         double size = pixel / Limb.PIXEL;
         this.sprawl = Sprawl.choose(level, start.turn, from, length, size, held, this::holdsItem, droop(shape, torso, Limb.RIGHT_ARM),
                 droop(shape, torso, Limb.RIGHT_LEG), random);
