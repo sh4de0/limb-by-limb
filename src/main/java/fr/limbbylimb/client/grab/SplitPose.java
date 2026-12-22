@@ -236,6 +236,23 @@ public final class SplitPose {
         return dest.set(px, py - (side > 0.0F ? liftLeft : liftRight), z);
     }
 
+    /**
+     * How much {@code limb}, hung at height {@code y}, turns with its half: a leg only as its half falls, even
+     * one that hangs from inside the torso (an enderman's), above the end of the tear.
+     */
+    public float limbTurn(Limb limb, float y) {
+        return turn(limb.isRight() ? -1.0F : 1.0F, limb.isArm() ? y : Math.max(y, CROTCH + shift));
+    }
+
+    /** Where {@code limb}, hung from the point {@code (x, y, z)}, hangs from its half ({@link #limbTurn}), into {@code dest}. */
+    public Vector3f placeLimb(Limb limb, float x, float y, float z, Vector3f dest) {
+        float side = limb.isRight() ? -1.0F : 1.0F;
+        float above = limb.isArm() ? 0.0F : Math.max(0.0F, CROTCH + shift - y);
+        place(side, x, y + above, z, dest);
+        float turn = limbTurn(limb, y);
+        return dest.add(above * Mth.sin(turn), -above * Mth.cos(turn), 0.0F);
+    }
+
     /** {@code (x, y)} turned by {@code angle} about the model's z, as a {@code ModelPart}'s zRot turns it, into {@code dest}. */
     public static Vector3f turned(float angle, float x, float y, float z, Vector3f dest) {
         float cos = Mth.cos(angle);
@@ -258,8 +275,8 @@ public final class SplitPose {
                 if (limb.isRight() == side > 0.0F || !present.test(limb)) continue;
                 Vector3f rotation = rotations[limb.ordinal()];
                 float pivotY = limb.pivot().y() + shift;
-                Matrix3f turn = new Matrix3f().rotationZYX(rotation.z + turn(side, pivotY), rotation.y, rotation.x);
-                float pivot = place(side, limb.pivot().x(), pivotY, 0.0F, at).y;
+                Matrix3f turn = new Matrix3f().rotationZYX(rotation.z + limbTurn(limb, pivotY), rotation.y, rotation.x);
+                float pivot = placeLimb(limb, limb.pivot().x(), pivotY, 0.0F, at).y;
                 for (float x : new float[] {-2.0F, 2.0F}) {
                     for (float y : new float[] {limb.topY(), limb.endY()}) {
                         for (float z : new float[] {-2.0F, 2.0F}) {

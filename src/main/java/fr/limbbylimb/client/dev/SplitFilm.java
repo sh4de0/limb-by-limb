@@ -9,7 +9,6 @@ import fr.limbbylimb.client.grab.GrabClient;
 import fr.limbbylimb.grab.GrabTuning;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.player.ChatVisiblity;
 import net.minecraft.world.phys.Vec3;
 

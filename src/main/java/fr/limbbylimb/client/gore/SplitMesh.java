@@ -154,9 +154,9 @@ final class SplitMesh {
             if (!onSides(side)) continue;
             ModelPart part = stumps.parts().apply(limb);
             //? if >=26.1 {
-            /*float turn = split.turn(side, part.getInitialPose().y());
+            /*float turn = split.limbTurn(limb, part.getInitialPose().y());
             *///?} else {
-            float turn = split.turn(side, part.getInitialPose().y);
+            float turn = split.limbTurn(limb, part.getInitialPose().y);
             //?}
             float swing = GoreTuning.STUMP_SWING;
             Matrix4f matrix = new Matrix4f(root).translate(part.x, part.y, part.z)

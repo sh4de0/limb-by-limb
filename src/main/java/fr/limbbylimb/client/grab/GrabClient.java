@@ -214,7 +214,10 @@ public final class GrabClient {
         Entity held = mc.level.getEntity(hold.heldId);
         if (grabber instanceof Player grabbing) {
             GrabScene last = GrabScene.compute(hold, grabbing, held instanceof LivingEntity living ? living : null, 1.0F);
-            for (Limb arm : new Limb[] {Limb.RIGHT_ARM, Limb.LEFT_ARM}) hold.releasedHands[arm.ordinal()] = last.handModel[arm.ordinal()];
+            for (Limb arm : new Limb[] {Limb.RIGHT_ARM, Limb.LEFT_ARM}) {
+                // A hand that has let go already (of the halves of a split body) has nothing to come back from.
+                hold.releasedHands[arm.ordinal()] = last.handWeight(arm) > 0.0F ? last.handModel[arm.ordinal()] : null;
+            }
             hold.releasedYaw = last.heldFrame().bodyYaw();
             if (held instanceof LivingEntity living) {
                 living.yBodyRot = living.yBodyRotO = hold.releasedYaw;
