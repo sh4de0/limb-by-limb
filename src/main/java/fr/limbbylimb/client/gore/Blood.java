@@ -388,17 +388,28 @@ public final class Blood {
         }
     }
 
-    /** A drop falling off {@code at} (a stump, the end of a spine), moving at {@code velocity}: it pools with the others. */
-    static void drip(Vec3 at, Vec3 velocity) {
+    /** A drop falling off {@code at} (a stump, the end of a spine, a joint coming apart), moving at {@code velocity}: it pools with the others. */
+    public static void drip(Vec3 at, Vec3 velocity) {
         Drop drop = new Drop(at, velocity, dropSize(), false);
         drop.pools = true;
         add(drop);
+    }
+
+    /** A drop thrown out of {@code at} at {@code velocity}: it splatters where it lands. */
+    public static void spit(Vec3 at, Vec3 velocity) {
+        add(new Drop(at, velocity, dropSize(), false));
     }
 
     /** Mostly small, a few heavy ones. */
     private static float dropSize() {
         float pick = RANDOM.nextFloat();
         return Mth.lerp(pick * pick, GoreTuning.DROP_MIN, GoreTuning.DROP_MAX);
+    }
+
+    /** {@code drops} drops' worth of blood spreading on the ground just under {@code at}; nothing if there is no ground there. */
+    static void pool(ClientLevel level, Entity source, Vec3 at, float drops) {
+        BlockHitResult ground = level.clip(new ClipContext(at, at.add(0.0, -0.6, 0.0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, source));
+        if (ground.getType() == HitResult.Type.BLOCK && ground.getDirection() == Direction.UP) BloodStains.feed(level, ground, drops);
     }
 
     private static void add(Drop drop) {

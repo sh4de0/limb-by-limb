@@ -1,16 +1,14 @@
 package fr.limbbylimb.client.gore;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.limbbylimb.client.render.DrawTarget;
-import fr.limbbylimb.client.render.Vertices;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -37,14 +35,27 @@ final class StrandRenderer {
     private StrandRenderer() {}
 
     static void draw(DrawTarget target, PoseStack poseStack, List<TornMesh.Strand> strands, @Nullable Sway sway, int tint, int light, int overlay) {
-        if (strands.isEmpty() || sway == null) return;
+        draw(target, poseStack, strands, sway, 1.0F, tint, light, overlay);
+    }
+
+    /** The same, only {@code out} (0 to 1) of their length out of the wound yet. */
+    static void draw(DrawTarget target, PoseStack poseStack, List<TornMesh.Strand> strands, @Nullable Sway sway, float out, int tint, int light,
+                     int overlay) {
+        if (strands.isEmpty() || sway == null || out <= 0.0F) return;
         target.draw(poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), (pose, buffer) -> {
-            for (TornMesh.Strand strand : strands) emit(strand, sway, tint, pose, buffer, light, overlay);
+            List<TornMesh.Quad> quads = new ArrayList<>(strands.size() * (PIECES * 4 + 1));
+            add(quads, strands, sway, out);
+            GoreQuads.emit(quads, pose, buffer, light, overlay, tint);
         });
     }
 
-    private static void emit(TornMesh.Strand strand, Sway sway, int tint, PoseStack.Pose pose, VertexConsumer buffer, int light, int overlay) {
-        float step = strand.length() / PIECES;
+    /** Adds {@code strands} to {@code into}, as quads of the gore texture in the piece's space. */
+    static void add(List<TornMesh.Quad> into, List<TornMesh.Strand> strands, Sway sway, float out) {
+        for (TornMesh.Strand strand : strands) add(into, strand, sway, out);
+    }
+
+    private static void add(List<TornMesh.Quad> into, TornMesh.Strand strand, Sway sway, float out) {
+        float step = strand.length() * out / PIECES;
         float idle = GoreTuning.STRAND_IDLE;
         float swingX = idle * Mth.sin(sway.time() * 0.11F + strand.phase());
         float swingZ = idle * Mth.sin(sway.time() * 0.083F + strand.phase() * 2.3F);
@@ -71,15 +82,15 @@ final class StrandRenderer {
             Vector3f[] after = ring(strand, at, direction, Mth.lerp(give, 1.0F, TAPER));
             float v0 = (material.v() + material.height() - texelsLong * (1.0F - (float) i / PIECES)) / GoreMaterial.TEXTURE_SIZE;
             float v1 = (material.v() + material.height() - texelsLong * (1.0F - give)) / GoreMaterial.TEXTURE_SIZE;
-            int color = GoreQuads.multiply(GoreFaces.grey(0.8F + 0.2F * give), tint);
+            int color = GoreFaces.grey(0.8F + 0.2F * give);
             if (strand.depth() == 0.0F) {
-                quad(pose, buffer, before[0], before[1], after[1], after[0], u0, u1, v0, v1, color, light, overlay);
+                quad(into, before[0], before[1], after[1], after[0], u0, u1, v0, v1, color);
             } else {
                 for (int face = 0; face < 4; face++) {
                     int next = (face + 1) % 4;
-                    quad(pose, buffer, before[face], before[next], after[next], after[face], u0, u1, v0, v1, color, light, overlay);
+                    quad(into, before[face], before[next], after[next], after[face], u0, u1, v0, v1, color);
                 }
-                if (i == PIECES - 1) quad(pose, buffer, after[0], after[1], after[2], after[3], u0, u1, v1 - 1.0F / GoreMaterial.TEXTURE_SIZE, v1, color, light, overlay);
+                if (i == PIECES - 1) quad(into, after[0], after[1], after[2], after[3], u0, u1, v1 - 1.0F / GoreMaterial.TEXTURE_SIZE, v1, color);
             }
             before = after;
         }
@@ -101,21 +112,11 @@ final class StrandRenderer {
         return ring;
     }
 
-    private static void quad(PoseStack.Pose pose, VertexConsumer buffer, Vector3f a, Vector3f b, Vector3f c, Vector3f d, float u0, float u1, float v0,
-                             float v1, int color, int light, int overlay) {
+    private static void quad(List<TornMesh.Quad> into, Vector3f a, Vector3f b, Vector3f c, Vector3f d, float u0, float u1, float v0, float v1, int color) {
         Vector3f normal = new Vector3f(b).sub(a).cross(new Vector3f(d).sub(a));
         if (normal.lengthSquared() < 1.0E-10F) normal.set(0.0F, -1.0F, 0.0F);
         normal.normalize().add(0.0F, -WET_LIFT, 0.0F).normalize();
-        Vertices.normal(pose, normal, normal);
-        Matrix4f matrix = pose.pose();
-        vertex(matrix, buffer, a, u0, v0, color, light, overlay, normal);
-        vertex(matrix, buffer, b, u1, v0, color, light, overlay, normal);
-        vertex(matrix, buffer, c, u1, v1, color, light, overlay, normal);
-        vertex(matrix, buffer, d, u0, v1, color, light, overlay, normal);
-    }
-
-    private static void vertex(Matrix4f matrix, VertexConsumer buffer, Vector3f at, float u, float v, int color, int light, int overlay, Vector3f normal) {
-        Vector3f position = matrix.transformPosition(at.x / 16.0F, at.y / 16.0F, at.z / 16.0F, new Vector3f());
-        Vertices.put(buffer, position.x, position.y, position.z, color, u, v, overlay, light, normal.x, normal.y, normal.z);
+        into.add(new TornMesh.Quad(new float[][] {{a.x, a.y, a.z, u0, v0}, {b.x, b.y, b.z, u1, v0}, {c.x, c.y, c.z, u1, v1}, {d.x, d.y, d.z, u0, v1}},
+                normal, color));
     }
 }

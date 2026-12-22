@@ -66,7 +66,8 @@ final class Dismemberment {
      */
     static void pulledOff(LivingEntity body, Limb limb, BodyFrame frame, Vec3 carried) {
         Level level = body.level();
-        Vector3f middle = new Vector3f(GrabGeometry.pullDirection(limb)).mul((limb.tearY() + limb.endY()) / 2.0F).add(limb.pivot());
+        Vector3f middle = new Vector3f(GrabGeometry.pullDirection(limb)).mul((limb.tearY() + limb.endY()) / 2.0F + GrabTuning.TEAR_SNAP_PULL)
+                .add(limb.pivot());
         Vec3 at = frame.toWorld(middle).subtract(0.0, SeveredLimb.halfThickness(limb), 0.0);
         Vec3 motion = GrabGeometry.toWorldDirection(frame, GrabGeometry.pullDirection(limb)).normalize()
                 .scale(GrabTuning.TEAR_THROW_SPEED)

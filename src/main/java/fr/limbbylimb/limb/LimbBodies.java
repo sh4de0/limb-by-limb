@@ -28,6 +28,8 @@ public final class LimbBodies {
     /** The player renderer's own scale (mobs are drawn at 1). */
     private static final float PLAYER_MODEL_SCALE = 0.9375F;
 
+    private static final float ENDERMAN_TORSO_TOP = -14.0F;
+
     private LimbBodies() {}
 
     /** What {@code entity} is made of, or null if it cannot lose its limbs. */
@@ -53,6 +55,11 @@ public final class LimbBodies {
     /** Whether a player can grab {@code entity} and hold it up: any body that can lose its limbs, but the giant. */
     public static boolean canBeGrabbed(Entity entity) {
         return canLoseLimbs(entity) && !(entity instanceof Giant);
+    }
+
+    /** Where the top of {@code entity}'s torso is in its model (pixels, y down): 0, but for the endermen, taller. */
+    public static float torsoTop(Entity entity) {
+        return (entity instanceof EnderMan) ? ENDERMAN_TORSO_TOP : 0.0F;
     }
 
     /**

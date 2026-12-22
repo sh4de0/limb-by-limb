@@ -92,7 +92,7 @@ public final class StumpRenderer {
      * standing), and the swing the limb would have had, which they lag behind.
      */
     @Nullable
-    private static StrandRenderer.Sway sway(Quaternionf turn, ModelPart part) {
+    static StrandRenderer.Sway sway(Quaternionf turn, ModelPart part) {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null) return null;
         Quaternionf toStump = new Quaternionf(turn).conjugate();

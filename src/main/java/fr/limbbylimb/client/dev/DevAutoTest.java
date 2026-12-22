@@ -41,7 +41,8 @@ public final class DevAutoTest {
     /**
      * Environment variable <MOD ID>_AUTOTEST_LAN: {@code host} ({@code runAutotest}) or {@code guest}
      * ({@code runClient2}, which this variable alone turns into a test) for the two-client test of the
-     * limbs' sync; {@code grab-host} and {@code grab-guest} for the grab's ({@link GrabSteps}).
+     * limbs' sync; {@code grab-host} and {@code grab-guest} for the grab's ({@link GrabSteps});
+     * {@code split-host} and {@code split-guest} for the split's ({@link SplitLanSteps}).
      */
     private static final String LAN = environment("LAN");
     public static final boolean ENABLED = Boolean.getBoolean(LimbByLimb.MOD_ID + ".autotest") || !LAN.isEmpty();
@@ -125,6 +126,7 @@ public final class DevAutoTest {
         if (LAN.endsWith("guest")) {
             all.addAll(switch (LAN) {
                 case "grab-guest" -> GrabSteps.guest(mc);
+                case "split-guest" -> SplitLanSteps.guest(mc);
                 default -> LanSyncSteps.guest(mc);
             });
             all.add(endStep(mc));
@@ -138,6 +140,7 @@ public final class DevAutoTest {
         if (LAN.endsWith("host")) {
             all.addAll(switch (LAN) {
                 case "grab-host" -> GrabSteps.host(mc);
+                case "split-host" -> SplitLanSteps.host(mc);
                 default -> LanSyncSteps.host(mc);
             });
             all.add(endStep(mc));
@@ -149,9 +152,12 @@ public final class DevAutoTest {
         all.addAll(DecapitationSteps.steps(mc));
         all.addAll(HandicapSteps.steps(mc));
         all.addAll(MobSteps.steps(mc));
+        all.addAll(TearSteps.steps(mc, FROM.startsWith("tear")));
         all.addAll(SplitSteps.steps(mc));
         all.addAll(WoundSteps.steps(mc));
+        all.addAll(SplitFilm.steps(mc));
         all.addAll(SettingsScreenSteps.steps(mc));
+        if (FROM.startsWith("load")) all.addAll(LoadSteps.steps(mc));
         all.add(endStep(mc));
         return all.toArray(new Step[0]);
     }

@@ -17,7 +17,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * Server -> client: what player {@code grabber} (an entity id) holds now: {@code held}, or nobody (-1),
  * and the limb being torn off the held player, if any, with the grabber's hand that tears it. A tear is
  * sent once, when it starts: each client animates it from the moment it receives it, and the limb goes
- * at the snap ({@link LimbStatePayload}, sent {@code grab.GrabTuning.TEAR_SNAP_TICK} ticks later, so
+ * at the snap ({@link LimbStatePayload}, sent {@code grab.GrabTuning.snapTick} ticks later, so
  * arriving as late). Sent to every player who may see the grabber, and to a player who starts seeing
  * them ({@code server.Grabs}).
  *

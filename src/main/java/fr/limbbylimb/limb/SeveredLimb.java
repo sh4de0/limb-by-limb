@@ -22,6 +22,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
+import org.joml.Quaternionfc;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
@@ -239,6 +240,16 @@ public class SeveredLimb extends Entity {
         return correctionBefore.lerp(correction, partialTick);
     }
 
+    /**
+     * On a client, as it shows up: it is drawn with its middle at {@code middle} and turned by {@code turn},
+     * where the client had the limb while it was still on the body, and joins its own place over the next
+     * ticks; {@code halfSize} is half its box (blocks).
+     */
+    public void goOnFrom(Vec3 middle, Quaternionfc turn, Vector3fc halfSize) {
+        startTumbling(turn);
+        correctionBefore = correction = middle.subtract(position()).subtract(0.0, middleHeight(1.0F, halfSize), 0.0);
+    }
+
     /** Whether it lies still on the ground. */
     public boolean isResting() {
         return onGround() && getDeltaMovement().horizontalDistanceSqr() < 1.0E-4;
@@ -291,17 +302,7 @@ public class SeveredLimb extends Entity {
 
     /** Turns it for drawing: spinning in the air, settling flat on a side on the ground. */
     private void tumble(boolean landed) {
-        if (!oriented) {
-            oriented = true;
-            orientation.rotationY((float) Math.toRadians(180.0F - getYRot()));
-            RandomSource spinRandom = RandomSource.create(getId());
-            Vec3 motion = getDeltaMovement();
-            spin.set((float) motion.z, 0.0F, (float) -motion.x);
-            if (spin.lengthSquared() < 1.0E-6F) spin.set(1.0F, 0.0F, 0.0F);
-            spin.normalize().add(spinRandom.nextFloat() - 0.5F, spinRandom.nextFloat() - 0.5F, spinRandom.nextFloat() - 0.5F).normalize()
-                    .mul(Mth.lerp(spinRandom.nextFloat(), LimbTuning.MIN_SPIN, LimbTuning.MAX_SPIN));
-            previousOrientation.set(orientation);
-        }
+        if (!oriented) startTumbling(new Quaternionf().rotationY((float) Math.toRadians(180.0F - getYRot())));
         previousOrientation.set(orientation);
         if (landed) spin.mul(LimbTuning.GROUND_SPIN_KEPT);
         if (onGround()) {
@@ -356,6 +357,19 @@ public class SeveredLimb extends Entity {
             case WOOD -> SoundEvents.WOOD_HIT;
         };
         level().playLocalSound(getX(), getY(), getZ(), sound, SoundSource.NEUTRAL, (float) Math.min(1.0, speed * 2.5), 0.7F + random.nextFloat() * 0.3F, false);
+    }
+
+    /** Turned so to begin with, it spins the way it flies, a little askew. */
+    private void startTumbling(Quaternionfc turn) {
+        oriented = true;
+        RandomSource spinRandom = RandomSource.create(getId());
+        Vec3 motion = getDeltaMovement();
+        spin.set((float) motion.z, 0.0F, (float) -motion.x);
+        if (spin.lengthSquared() < 1.0E-6F) spin.set(1.0F, 0.0F, 0.0F);
+        spin.normalize().add(spinRandom.nextFloat() - 0.5F, spinRandom.nextFloat() - 0.5F, spinRandom.nextFloat() - 0.5F).normalize()
+                .mul(Mth.lerp(spinRandom.nextFloat(), LimbTuning.MIN_SPIN, LimbTuning.MAX_SPIN));
+        orientation.set(turn);
+        previousOrientation.set(turn);
     }
 
     /** The nearest way to lie: the limb's axis turned level, then rolled about it onto its nearest side. */

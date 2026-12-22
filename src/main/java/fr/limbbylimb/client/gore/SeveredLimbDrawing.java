@@ -112,12 +112,24 @@ public final class SeveredLimbDrawing {
         int red = Math.round(255.0F * Mth.lerp(gone, 1.0F, 0.62F));
         int green = Math.round(255.0F * Mth.lerp(gone, 1.0F, 0.55F));
         int blue = Math.round(255.0F * Mth.lerp(gone, 1.0F, 0.50F));
-        return red << 16 | green << 8 | blue;
+        return 0xFF000000 | red << 16 | green << 8 | blue;
     }
 
     /** How far the severed limb with entity id {@code entityId} is drawn above where it lies (blocks), its own among the limbs lying with it. */
     private static float lift(int entityId) {
         return LIFT + Math.floorMod(entityId, LIFT_STEPS) * LIFT_STEP;
+    }
+
+    /** The middle of the piece {@code severed} is (its limb's own space, model pixels): what is drawn at its place. */
+    public static Vector3fc center(SeveredLimb severed) {
+        return TornMesh.of(severed.limb(), BodyLooks.of(severed.owner()).shape(), severed.owner().hashCode(), TornMesh.Part.SEVERED,
+                ClientConfig.gore() && severed.bodyKind().bleeds()).center();
+    }
+
+    /** {@code severed}, just thrown, goes on from where the client drew the limb last: its middle at {@code middle}, turned by {@code turn}. */
+    public static void goOnFrom(SeveredLimb severed, Vec3 middle, Quaternionfc turn) {
+        severed.goOnFrom(middle.subtract(0.0, lift(severed.getId()) - severed.sink(1.0F), 0.0), turn,
+                halfSize(severed.limb(), BodyLooks.of(severed.owner()).shape()).mul(Limb.PIXEL * severed.scale()));
     }
 
     /** Half the piece's box (model pixels), the head's with its hat. */

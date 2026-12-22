@@ -5,12 +5,13 @@ import com.mojang.math.Axis;
 import fr.limbbylimb.client.grab.GrabClient;
 import fr.limbbylimb.client.grab.GrabScene;
 import fr.limbbylimb.client.grab.HeldFrame;
+import fr.limbbylimb.client.grab.LimbTear;
 import fr.limbbylimb.client.grab.SplitPose;
 import fr.limbbylimb.client.mob.ModelChanges;
 import fr.limbbylimb.limb.Limb;
+import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.player.PlayerModel;
-import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.util.Mth;
@@ -44,6 +45,12 @@ public final class GrabPose {
     private GrabScene asGrabber;
     @Nullable
     private GrabScene asHeld;
+    /** The body's own model, whose head and torso are drawn cut apart from the gore's side: every other is something it wears. */
+    @Nullable
+    private Model<?> cutModel;
+    /** The model whose limb the mod draws half torn off this frame, in its place. */
+    @Nullable
+    private Object tornModel;
 
     public static GrabPose of(LivingEntityRenderState state) {
         return ((Holder) state).limbbylimb$grabPose();
@@ -57,6 +64,8 @@ public final class GrabPose {
         GrabPose pose = of(state);
         pose.asGrabber = null;
         pose.asHeld = null;
+        pose.cutModel = null;
+        pose.tornModel = null;
         // Only a grab mounts a body on a player: never drawn sitting.
         if (entity.getVehicle() instanceof Player && state instanceof HumanoidRenderState humanoid) humanoid.isPassenger = false;
         GrabScene grabbing = entity instanceof Player player ? GrabClient.asGrabber(player, partialTick) : null;
@@ -69,6 +78,7 @@ public final class GrabPose {
             // The body turns to face what the hands hold (and back, as they let go).
             float hands = Math.max(grabbing.handWeight(Limb.RIGHT_ARM), grabbing.handWeight(Limb.LEFT_ARM));
             state.bodyRot = Mth.rotLerp(hands, state.bodyRot, GrabScene.viewYaw((Player) entity, partialTick));
+            state.y -= grabbing.braceDrop() * Limb.PIXEL * state.scale;
         }
 
         if (held != null) {
@@ -81,8 +91,6 @@ public final class GrabPose {
                 state.bodyRot = frame.bodyYaw();
                 // Hanging, not sitting.
                 if (state instanceof HumanoidRenderState humanoid) humanoid.isPassenger = false;
-                // Split in half, no torso for a cape to hang from.
-                if (held.split() != null && state instanceof AvatarRenderState avatar) avatar.showCape = false;
             }
         }
         state.yRot = Mth.clamp(Mth.wrapDegrees(headYaw - state.bodyRot), -75.0F, 75.0F);
@@ -125,6 +133,20 @@ public final class GrabPose {
      */
     public static void poseHeld(PlayerModel model, LivingEntityRenderState state) {
         poseHeld(limb -> part(model, limb), state);
+        brace(model, state);
+    }
+
+    /** A grabber pulling a limb off stands with their feet apart. */
+    private static void brace(PlayerModel model, LivingEntityRenderState state) {
+        GrabScene grabbing = of(state).asGrabber;
+        if (grabbing == null || grabbing.brace() <= 0) return;
+        for (Limb leg : new Limb[] {Limb.RIGHT_LEG, Limb.LEFT_LEG}) {
+            ModelPart part = part(model, leg);
+            Vector3fc braced = grabbing.bracedLeg(leg);
+            part.xRot = Mth.lerp(grabbing.brace(), part.xRot, braced.x());
+            part.yRot = Mth.lerp(grabbing.brace(), part.yRot, braced.y());
+            part.zRot = Mth.lerp(grabbing.brace(), part.zRot, braced.z());
+        }
     }
 
     /** The same for a body whose parts are {@code parts} (a mob's, once vanilla posed it). */
@@ -140,6 +162,13 @@ public final class GrabPose {
             part.yRot = Mth.lerp(weight, part.yRot, rotation.y());
             part.zRot = Mth.lerp(weight, part.zRot, rotation.z());
             part.yScale = Mth.lerp(weight, part.yScale, held.stretch(limb));
+        }
+        // Out of its joint, the limb is drawn as far from it as the pull has it; the torn joint, by the mod.
+        LimbTear tear = held.limbTear();
+        if (tear != null && tear.isOpen() && !tear.isSnapped()) {
+            ModelPart part = parts.apply(tear.limb());
+            float w = weight * state.ageScale;
+            part.setPos(part.x + tear.offset().x() * w, part.y + tear.offset().y() * w, part.z + tear.offset().z() * w);
         }
         Vector3fc pulled = held.headOffset();
         if (pulled != null) {
@@ -157,9 +186,8 @@ public final class GrabPose {
         Vector3f at = new Vector3f();
         for (Limb limb : Limb.LIMBS) {
             ModelPart part = parts.apply(limb);
-            float side = limb.isRight() ? -1.0F : 1.0F;
-            split.place(side, part.x, part.y, part.z, at);
-            part.zRot += split.turn(side, part.y);
+            split.placeLimb(limb, part.x, part.y, part.z, part.xRot, at);
+            part.zRot += split.limbTurn(limb, part.y);
             part.setPos(at.x, at.y, at.z);
         }
     }
@@ -169,6 +197,17 @@ public final class GrabPose {
     public static SplitPose split(LivingEntityRenderState state) {
         GrabScene held = of(state).asHeld;
         return held == null || !held.holdsBody() ? null : held.split();
+    }
+
+    /** {@code model}, the own model of a body being split in half, is drawn cut apart this frame. */
+    public static void cut(LivingEntityRenderState state, Model<?> model) {
+        of(state).cutModel = model;
+    }
+
+    /** How to cut {@code model} apart as something worn by a body being split in half; null if it is not one. */
+    @Nullable
+    public static SplitPose splitWorn(LivingEntityRenderState state, Model<?> model) {
+        return model == of(state).cutModel ? null : split(state);
     }
 
     /** Where the held body's model is placed this frame (only while it is held). */
@@ -188,6 +227,38 @@ public final class GrabPose {
         if (split(state) == null) return null;
         ModelChanges changes = new ModelChanges();
         for (ModelPart part : parts) if (part != null) changes.hide(part);
+        return changes;
+    }
+
+    /** The limb being torn off the held body this frame, or just gone; null when there is none. */
+    @Nullable
+    public static LimbTear limbTear(LivingEntityRenderState state) {
+        GrabScene held = of(state).asHeld;
+        return held == null ? null : held.limbTear();
+    }
+
+    /** How much the held body's limbs follow the grab (1 while held, down to 0 once let go). */
+    public static float heldWeight(LivingEntityRenderState state) {
+        GrabScene held = of(state).asHeld;
+        return held == null ? 0.0F : held.heldWeight();
+    }
+
+    /** {@code model}'s limb is drawn half torn off by the mod this frame ({@code client.gore.LimbTearRenderer}): it is left out of its draw ({@link #hideTorn}). */
+    public static void drawnTorn(LivingEntityRenderState state, Object model) {
+        of(state).tornModel = model;
+    }
+
+    /**
+     * {@code model} about to be drawn, its parts {@code parts}: the limb the mod
+     * draws half torn off is left out. Only of that model: its armour's goes with the limb. Returns
+     * {@code changes} (or new ones, if null) with it.
+     */
+    @Nullable
+    public static ModelChanges hideTorn(LivingEntityRenderState state, Object model, Function<Limb, ModelPart> parts, @Nullable ModelChanges changes) {
+        LimbTear tear = limbTear(state);
+        if (tear == null || of(state).tornModel != model) return changes;
+        if (changes == null) changes = new ModelChanges();
+        changes.hide(parts.apply(tear.limb()));
         return changes;
     }
 

@@ -15,7 +15,7 @@ import java.util.List;
 final class GoreQuads {
 
     /** No change to the quads' own colours. */
-    static final int UNTINTED = 0xFFFFFF;
+    static final int UNTINTED = -1;
 
     private static final float ON_JOINT = 1.0E-3F;
 
@@ -39,10 +39,15 @@ final class GoreQuads {
         draw(target, poseStack, renderType, quads, Bend.NONE, UNTINTED, light, overlay);
     }
 
-    /** The same, bent, its colours multiplied by {@code tint} (RGB). */
+    /** The same, bent, its colours multiplied by {@code tint} (ARGB). */
     static void draw(DrawTarget target, PoseStack poseStack, RenderType renderType, List<TornMesh.Quad> quads, Bend bend, int tint, int light, int overlay) {
         if (quads.isEmpty()) return;
         target.draw(poseStack, renderType, (pose, buffer) -> emit(quads, bend, tint, pose, buffer, light, overlay));
+    }
+
+    /** Emits {@code quads} into {@code buffer}, their colours multiplied by {@code tint} (ARGB). */
+    static void emit(List<TornMesh.Quad> quads, PoseStack.Pose pose, VertexConsumer buffer, int light, int overlay, int tint) {
+        emit(quads, Bend.NONE, tint, pose, buffer, light, overlay);
     }
 
     private static void emit(List<TornMesh.Quad> quads, Bend bend, int tint, PoseStack.Pose pose, VertexConsumer buffer, int light, int overlay) {
@@ -56,7 +61,7 @@ final class GoreQuads {
             normal.set(quad.normal());
             if (bent && isBelow(quad, bend.jointY())) turn.transform(normal);
             Vertices.normal(pose, normal, normal);
-            int color = tint == UNTINTED ? quad.color() : multiply(quad.color(), tint);
+            int color = multiply(quad.color(), tint);
             for (float[] corner : quad.corners()) {
                 position.set(corner[0], corner[1], corner[2]);
                 if (bent) {
@@ -75,11 +80,12 @@ final class GoreQuads {
         return false;
     }
 
-    /** {@code argb} multiplied by {@code tint} (RGB), its alpha kept. */
+    /** {@code argb} multiplied by {@code tint} (ARGB), channel by channel. */
     static int multiply(int argb, int tint) {
-        int red = (argb >> 16 & 0xFF) * (tint >> 16 & 0xFF) / 255;
-        int green = (argb >> 8 & 0xFF) * (tint >> 8 & 0xFF) / 255;
-        int blue = (argb & 0xFF) * (tint & 0xFF) / 255;
-        return argb & 0xFF000000 | red << 16 | green << 8 | blue;
+        if (tint == UNTINTED) return argb;
+        if (argb == UNTINTED) return tint;
+        int color = 0;
+        for (int shift = 0; shift < 32; shift += 8) color |= (argb >>> shift & 0xFF) * (tint >>> shift & 0xFF) / 255 << shift;
+        return color;
     }
 }

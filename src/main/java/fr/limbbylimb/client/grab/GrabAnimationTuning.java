@@ -60,10 +60,53 @@ final class GrabAnimationTuning {
 
     /** Anticipation: the hand pushes the limb in (pixels along the pull, negative: into the body). */
     static final float WINDUP_PUSH = -1.4F;
-    /** At the snap, how far the hand has pulled the limb out (pixels along the pull). */
-    static final float TENSION_PULL = 3.4F;
-    /** Of the pull, the share that drags the body along; the rest stretches the limb. */
-    static final float BODY_DRAG_SHARE = 0.45F;
+    /** Of the push, the share the body goes back with. */
+    static final float BODY_PUSH_SHARE = 0.45F;
+    /** The pull takes up the slack over this long. */
+    static final float SLACK_TICKS = 2.5F;
+    /** Pulled as hard as it goes, the body is dragged this far (pixels): this share of it by the strain, the rest as the limb opens. */
+    static final float ARM_DRAG = 2.2F;
+    static final float LEG_DRAG = 2.7F;
+    static final float STRAIN_DRAG_SHARE = 0.65F;
+    /** Each time the joint gives, the body springs back from the pull (pixels), once or twice (ticks). */
+    static final float GIVE_RECOIL = 1.0F;
+    static final float GIVE_RECOIL_PERIOD = 4.5F;
+    /** The limb's own give before its joint does (pixels). */
+    static final float LIMB_STRETCH = 1.3F;
+    /** How far out of its joint the limb is as the last of it gives (pixels): flesh, longest at the hip; a crack in bone or wood. */
+    static final float ARM_GAP = 5.8F;
+    static final float LEG_GAP = 6.2F;
+    static final float CRACK_GAP = 1.4F;
+    /** Out of its joint, the limb slips aside (pixels) and hangs askew (degrees), by the time it is open by this share. */
+    static final float JOINT_SLIP = 0.45F;
+    static final float JOINT_ASKEW = 7.0F;
+    static final float CRACK_SLIP = 0.3F;
+    static final float CRACK_ASKEW = 11.0F;
+    static final float SLIP_OPENING = 0.3F;
+    /** The least it slips, so that no face of the limb lies in the same plane as what is left on the body. */
+    static final float SLIP_MIN = 0.04F;
+    /** The grabber braces over this long: feet apart (radians, forwards and out), hips lower (pixels), the other hand pushing on the body. */
+    static final float BRACE_TICKS = 5.0F;
+    static final float BRACE_STEP = 0.42F;
+    static final float BRACE_SPREAD = 0.08F;
+    static final float BRACE_DROP = 0.9F;
+    /** Moving this fast (vanilla's walk animation speed), the grabber walks instead of bracing. */
+    static final float BRACE_WALK_SPEED = 0.35F;
+    /** Where the other hand pushes, tearing an arm (on the chest, towards that shoulder) or a leg (on the hip): pixels, x on the hand's side. */
+    static final float BRACE_CHEST_X = 1.2F;
+    static final float BRACE_CHEST_Y = 4.5F;
+    static final float BRACE_HIP_X = 2.6F;
+    static final float BRACE_HIP_Y = 10.0F;
+    static final float BRACE_FRONT = -2.4F;
+    /** The held body's head thrown back by the pain, and tossed from side to side (radians). */
+    static final float AGONY_BACK = 0.5F;
+    static final float AGONY_ROLL = 0.3F;
+    static final float AGONY_TOSS = 0.16F;
+    /** The limb gone, the body sways back from the pull, and what is left of the limb back to rest: damped swings (ticks). */
+    static final float SNAP_SWAY_DAMPING = 3.2F;
+    static final float SNAP_SWAY_PERIOD = 9.0F;
+    static final float STUMP_RETURN_DAMPING = 2.4F;
+    static final float STUMP_RETURN_PERIOD = 8.0F;
     /** The body turns its torn side towards the pull, and leans. */
     static final float TENSION_TWIST = 14.0F;
     static final float TENSION_LEAN = 7.0F;
@@ -72,7 +115,11 @@ final class GrabAnimationTuning {
     static final float SHAKE_DEGREES = 2.2F;
     static final float SHAKE_FREQUENCY = 0.62F;
     /** After the snap the hand carries on this far along the pull, then comes back. */
-    static final float FOLLOW_THROUGH = 5.0F;
+    static final float FOLLOW_THROUGH = 6.5F;
+    /** With arms of normal length: already stretched out at the snap, any further would bring the body into the grabber. */
+    static final float SHORT_FOLLOW_THROUGH = 1.0F;
+    /** A torn-off limb goes on from where the hand had it if it shows up within this long of the snap. */
+    static final int HAND_OVER_TICKS = 3;
     /** If the limb has not gone this long after its snap was due, the tear is over all the same. */
     static final float SNAP_WAIT_TICKS = 20.0F;
 
@@ -124,18 +171,49 @@ final class GrabAnimationTuning {
     static final float SPLIT_RECOIL = -0.16F;
     static final float SPLIT_RECOIL_DAMPING = 2.5F;
     static final float SPLIT_RECOIL_PERIOD = 4.0F;
-    /** The view kicks each time the body gives way (degrees of roll). */
+    /** The view kicks each time the body gives way (degrees of roll), less as the halves land. */
     static final float SPLIT_CAMERA_GIVE = 1.1F;
+    static final float SPLIT_CAMERA_LAND = 0.7F;
     /** Never bent tighter than this radius at the hinge (pixels): the halves' outer sides would fold into themselves. */
     static final float SPLIT_MIN_RADIUS = 5.0F;
-    /** Apart, each half falls this far to its side (radians: propped on its arm), straightening to this bend. */
-    static final float SPLIT_FALL_ANGLE = 1.22F;
-    static final float SPLIT_REST_TIP = 0.25F;
+    /**
+     * Apart, each half falls this far to its side (radians: propped on its arm), one this much after the
+     * other, hits the ground after this long, bounces (radians, ticks; then again, smaller), and has
+     * straightened to this bend.
+     */
+    static final float SPLIT_FALL_ANGLE = 1.37F;
+    static final float SPLIT_FALL_DELAY = 1.2F;
+    static final float SPLIT_IMPACT_TICKS = 7.5F;
+    static final float SPLIT_BOUNCE = 0.13F;
+    static final float SPLIT_BOUNCE_TICKS = 3.2F;
+    static final float SPLIT_REST_TIP = 0.2F;
+    /** The top of the halves whips this much further as they hit the ground, and comes back (radians). */
+    static final float SPLIT_WHIP = 0.16F;
+    static final float SPLIT_WHIP_TICKS = 3.5F;
     /** The hands let go of the halves over this long once apart. */
     static final float SPLIT_LET_GO_TICKS = 5.0F;
     /** The body goes limp as the tear comes down past the neck (where the hinge is, pixels, and over how far). */
     static final float SPLIT_LIMP_FROM = -2.0F;
     static final float SPLIT_LIMP_OVER = 8.0F;
+    /** Limp, the arms make up for this share of their half's turn: they hang down from it. */
+    static final float SPLIT_ARM_HANG = 0.85F;
+    /** And trail behind it as it swings: this many times what it turned in this long. */
+    static final float SPLIT_TRAIL = 0.9F;
+    static final float SPLIT_TRAIL_TICKS = 1.5F;
+    /** The legs jerk each time the body gives way, and shake against the pull before that (degrees). */
+    static final float SPLIT_LEG_JERK = 15.0F;
+    static final float SPLIT_LEG_BRACE = 5.0F;
+    /** Lying on the ground, an arm is thrown forwards this far (the other half as far back), a leg a little (degrees). */
+    static final float SPLIT_ARM_REST = 55.0F;
+    static final float SPLIT_LEG_REST = 7.0F;
+    /**
+     * Straining at the skull, each hand slips once, this long into the tear: it slides up this far
+     * (pixels), and takes hold again.
+     */
+    static final float SPLIT_SLIP_RIGHT = 4.5F;
+    static final float SPLIT_SLIP_LEFT = 11.5F;
+    static final float SPLIT_SLIP = 2.2F;
+    static final float SPLIT_REGRIP_TICKS = 2.5F;
     /** Blood comes out of the front of the body at the tear, this far in front of the cut's middle (pixels). */
     static final float SPLIT_TEAR_FRONT = 2.2F;
 
@@ -144,6 +222,8 @@ final class GrabAnimationTuning {
     /** The view shakes this much (degrees of roll) while pulling, kicks at the snap and settles. */
     static final float CAMERA_TENSION_ROLL = 0.35F;
     static final float CAMERA_SNAP_ROLL = 1.6F;
+    /** And less each time a limb's joint gives before that. */
+    static final float CAMERA_GIVE_ROLL = 0.8F;
     static final float CAMERA_SNAP_TICKS = 8.0F;
 
     private GrabAnimationTuning() {}

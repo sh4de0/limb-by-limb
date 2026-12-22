@@ -141,6 +141,12 @@ final class GoreFaces {
         return 0xFF000000 | Math.round((rgb >> 16 & 0xFF) * s) << 16 | Math.round((rgb >> 8 & 0xFF) * s) << 8 | Math.round((rgb & 0xFF) * s);
     }
 
+    /** 0 to 1 with no jump in speed at either end. */
+    static float smooth(float t) {
+        float x = Math.min(1.0F, Math.max(0.0F, t));
+        return x * x * (3.0F - 2.0F * x);
+    }
+
     /** An opaque grey (ARGB) of {@code shade} (0 to 1). */
     static int grey(float shade) {
         int grey = Math.round(Math.min(1.0F, Math.max(0.0F, shade)) * 255.0F);

@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import fr.limbbylimb.client.gore.mc26.Stumps;
 import fr.limbbylimb.client.grab.mc26.GrabPose;
 import fr.limbbylimb.client.mob.ModelChanges;
 import fr.limbbylimb.client.pose.mc26.BentLimbs;
@@ -16,6 +17,7 @@ import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
 /**
@@ -37,12 +39,14 @@ public abstract class ModelFeatureRendererMixin {
         }
         // Split in half, the head and torso are drawn cut apart by the mod.
         ModelChanges split = GrabPose.hideSplit(state, player.head, player.body);
+        // Half torn off, a limb too.
+        split = GrabPose.hideTorn(state, player, limb -> BentLimbs.part(player, limb), split);
         LimbPose pose = LimbPoses.of(state);
         if (!pose.changesModel()) {
             try {
                 original.call(model, poseStack, buffer, light, overlay, color);
             } finally {
-                if (split != null) split.undo();
+                if (split != null) limbbylimb$worn(split, player, state, submit, poseStack, buffer, light, overlay, color);
             }
             return;
         }
@@ -52,7 +56,16 @@ public abstract class ModelFeatureRendererMixin {
             original.call(model, poseStack, buffer, light, overlay, color);
         } finally {
             if (bent) BentLimbs.drawBent(player, pose, hidden, poseStack, buffer, light, overlay, color);
-            if (split != null) split.undo();
+            if (split != null) limbbylimb$worn(split, player, state, submit, poseStack, buffer, light, overlay, color);
         }
+    }
+
+    /** The hidden parts shown again, and drawn cut apart if this is not the player's own model but something worn. */
+    @Unique
+    private static void limbbylimb$worn(ModelChanges split, PlayerModel player, AvatarRenderState state, ModelFeatureRenderer.Submit<?> submit,
+                                        PoseStack poseStack, VertexConsumer buffer, int light, int overlay, int color) {
+        split.undo();
+        // Texels moved into an atlas (an armour trim's) cannot be drawn again on their own.
+        Stumps.submitWorn(state, player, submit.uvMapping() == null ? submit.renderType() : null, poseStack, buffer, light, overlay, color);
     }
 }

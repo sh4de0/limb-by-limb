@@ -65,7 +65,7 @@ public final class TearEffects {
                 Blood.burst(at, new Vec3(direction), carried, GoreTuning.BURST_DROPS, GoreTuning.BURST_BITS);
                 Blood.bleed(entity, limb);
             } else if (kind != BodyKind.FLESH) {
-                shards(entity, at, new Vec3(direction), kind);
+                shards(entity, at, new Vec3(direction), kind, GoreTuning.SHARDS);
             }
             // Away from a torn arm, towards a missing leg (the body loses its support there); a head jolts it back only.
             if (!limb.isHead()) lean += (limb.isRight() ? 1.0F : -1.0F) * (limb.isArm() ? 1.0F : -0.6F);
@@ -109,11 +109,17 @@ public final class TearEffects {
         }
     }
 
+    /** A body of bone or wood cracking at {@code at}, before it breaks: {@code count} chips fly off, around {@code direction} (none off flesh). */
+    public static void chips(LivingEntity entity, Vec3 at, Vec3 direction, int count) {
+        BodyKind kind = kindOf(entity);
+        if (kind != BodyKind.FLESH) shards(entity, at, direction, kind, count);
+    }
+
     /** Bits of bone or splinters of wood out of the break, around {@code direction}. */
-    private static void shards(LivingEntity entity, Vec3 at, Vec3 direction, BodyKind kind) {
+    private static void shards(LivingEntity entity, Vec3 at, Vec3 direction, BodyKind kind, int count) {
         BlockParticleOption shard = new BlockParticleOption(ParticleTypes.BLOCK,
                 (kind == BodyKind.BONE ? Blocks.BONE_BLOCK : Blocks.OAK_PLANKS).defaultBlockState());
-        for (int i = 0; i < GoreTuning.SHARDS; i++) {
+        for (int i = 0; i < count; i++) {
             Vec3 velocity = direction.scale(GoreTuning.SHARD_SPEED)
                     .add((RANDOM.nextDouble() - 0.5) * GoreTuning.SHARD_SPREAD, RANDOM.nextDouble() * GoreTuning.SHARD_SPREAD,
                             (RANDOM.nextDouble() - 0.5) * GoreTuning.SHARD_SPREAD);

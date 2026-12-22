@@ -4,6 +4,8 @@ import fr.limbbylimb.client.ClientConfig;
 import fr.limbbylimb.client.Hud;
 import fr.limbbylimb.client.KeyBindings;
 import fr.limbbylimb.client.gore.Blood;
+import fr.limbbylimb.client.gore.HeadPlacement;
+import fr.limbbylimb.client.gore.SeveredLimbDrawing;
 import fr.limbbylimb.client.gore.TearEffects;
 import fr.limbbylimb.client.limb.LimbPresence;
 import fr.limbbylimb.grab.GrabGeometry;
@@ -12,6 +14,7 @@ import fr.limbbylimb.limb.BodyFrame;
 import fr.limbbylimb.limb.BodyKind;
 import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.limb.LimbBodies;
+import fr.limbbylimb.limb.SeveredLimb;
 import fr.limbbylimb.network.GrabActionPayload;
 import fr.limbbylimb.network.GrabStatePayload;
 import fr.limbbylimb.network.ModNetwork;
@@ -83,6 +86,17 @@ public final class GrabClient {
         float splitStart;
         /** The split's tear stage at the last tick, to play each of its events once. */
         int splitStage = -1;
+        /** And how many times the crack had jerked on in that stage. */
+        int splitJerk;
+        /** A limb's tear, as it was at the last tick, to play each of its events once. */
+        @Nullable
+        private LimbTear.Event tearEvent;
+        /** Whether the limb torn off goes on from where the hand had it ({@link #handOver}). */
+        private boolean limbHandedOver;
+        /** Let go with a limb half torn off: which one, and how far into its tear (ticks). */
+        @Nullable
+        Limb releasedTear;
+        float releasedTearFor;
         private final RandomSource sounds = RandomSource.create();
         float snapAt = Float.NaN;
         float releasedAt = Float.NaN;
@@ -191,6 +205,8 @@ public final class GrabClient {
             current.hand = state.hand() != null ? state.hand() : Limb.RIGHT_ARM;
             current.tearStart = received();
             current.snapAt = Float.NaN;
+            current.tearEvent = null;
+            current.limbHandedOver = false;
         }
     }
 
@@ -212,11 +228,18 @@ public final class GrabClient {
         Entity held = mc.level.getEntity(hold.heldId);
         if (grabber instanceof Player grabbing) {
             GrabScene last = GrabScene.compute(hold, grabbing, held instanceof LivingEntity living ? living : null, 1.0F);
-            for (Limb arm : new Limb[] {Limb.RIGHT_ARM, Limb.LEFT_ARM}) hold.releasedHands[arm.ordinal()] = last.handModel[arm.ordinal()];
+            for (Limb arm : new Limb[] {Limb.RIGHT_ARM, Limb.LEFT_ARM}) {
+                // A hand that has let go already (of the halves of a split body) has nothing to come back from.
+                hold.releasedHands[arm.ordinal()] = last.handWeight(arm) > 0.0F ? last.handModel[arm.ordinal()] : null;
+            }
             hold.releasedYaw = last.heldFrame().bodyYaw();
             if (held instanceof LivingEntity living) {
                 living.yBodyRot = living.yBodyRotO = hold.releasedYaw;
             }
+        }
+        if (hold.tearing != null && !hold.tearing.isHead() && Float.isNaN(hold.snapAt)) {
+            hold.releasedTear = hold.tearing;
+            hold.releasedTearFor = Math.min(received() - hold.tearStart, GrabTuning.snapTick(hold.tearing));
         }
         hold.tearing = null;
         hold.releasedAt = received();
@@ -303,13 +326,16 @@ public final class GrabClient {
             if (hold.splitting) splitting(mc, hold, grabbing, now - hold.splitStart);
             if (hold.tearing != null) {
                 boolean head = hold.tearing.isHead();
-                int afterSnap = head ? GrabTuning.HEAD_TOTAL_TICKS - GrabTuning.HEAD_SNAP_TICK : GrabTuning.TEAR_FOLLOW_TICKS + GrabTuning.TEAR_RETURN_TICKS;
-                int snapTick = head ? GrabTuning.HEAD_SNAP_TICK : GrabTuning.TEAR_SNAP_TICK;
-                int strainTick = head ? GrabTuning.HEAD_REACH_TICKS + GrabTuning.HEAD_WINDUP_TICKS : GrabTuning.TEAR_REACH_TICKS + GrabTuning.TEAR_WINDUP_TICKS;
+                int snapTick = GrabTuning.snapTick(hold.tearing);
+                int afterSnap = GrabTuning.totalTicks(hold.tearing) - snapTick;
+                int strainTick = GrabTuning.HEAD_REACH_TICKS + GrabTuning.HEAD_WINDUP_TICKS;
                 boolean snapDone = !Float.isNaN(hold.snapAt) && now - hold.snapAt >= afterSnap;
                 boolean snapMissed = Float.isNaN(hold.snapAt) && now - hold.tearStart > snapTick + GrabAnimationTuning.SNAP_WAIT_TICKS;
                 if (snapDone || snapMissed) hold.tearing = null;
-                else if (now - hold.tearStart == strainTick) strain(mc, hold);
+                else if (head && now - hold.tearStart == strainTick) strain(mc, hold);
+                else if (!head && mc.level.getEntity(hold.heldId) instanceof LivingEntity held) {
+                    hold.tearEvent = LimbTearEvents.tick(GrabScene.compute(hold, grabbing, held, 0.0F), held, hold.tearEvent, hold.random());
+                }
             }
         }
         tellHeld(mc);
@@ -317,9 +343,9 @@ public final class GrabClient {
 
     /**
      * {@code ticks} into a split, its sounds and blood, from what the tear is doing ({@link SplitTear}): a
-     * cry as the hands squeeze and each time the body holds; and at each anatomical event, layered
-     * cracks of bone and wet tearing, played where the tear is ({@link #tearSound}), with blood; the halves
-     * coming apart, then landing.
+     * cry as the hands squeeze, and while the head and chest still hold; at each anatomical event, layered
+     * cracks of bone and wet tearing, played where the tear is ({@link #tearSound}), with blood; small cracks
+     * as the bone strains; the halves coming apart, then landing, one after the other.
      */
     private static void splitting(Minecraft mc, Hold hold, Player grabber, float ticks) {
         if (!(mc.level.getEntity(hold.heldId) instanceof LivingEntity held)) return;
@@ -329,23 +355,63 @@ public final class GrabClient {
         if (ticks == tearTick - GrabTuning.SPLIT_WINDUP_TICKS) play(held, cry(held), 0.8F, 1.3F);
         if (ticks >= tearTick && ticks < GrabTuning.SPLIT_APART_TICK) {
             SplitTear tear = SplitTear.at(ticks - tearTick);
-            boolean newStage = tear.stage() != hold.splitStage;
-            hold.splitStage = tear.stage();
             GrabScene scene = GrabScene.compute(hold, grabber, held, 1.0F);
             Vec3 at = scene.splitTear() != null ? scene.splitTear() : held.position();
-            if (newStage) {
-                tearSound(held.level(), at, tear.event(), kind, hold.random());
-                if (tear.kind() == SplitTear.Kind.HOLD && tear.event() != SplitTear.Event.PELVIS_STRAIN) play(held, cry(held), 0.8F, 1.2F + 0.3F * hold.random());
-                if (tear.kind() == SplitTear.Kind.GIVE) bleed(scene, gore, 6, 2);
+            // Every stage begun since the last tick: the shortest last no longer than one.
+            for (int stage = hold.splitStage + 1; stage <= tear.stage(); stage++) {
+                SplitTear.Event event = SplitTear.event(stage);
+                tearSound(held.level(), at, event, kind, hold.random());
+                switch (event) {
+                    case SKULL_STRAIN -> play(held, cry(held), 0.8F, 1.3F);
+                    case SKULL_HOLD -> play(held, cry(held), 0.9F, 1.45F);
+                    // Little breath left.
+                    case STERNUM_STRAIN -> play(held, cry(held), 0.6F, 0.95F);
+                    case CROWN_CRACK, SKULL_SHATTER, PELVIS_CRACK -> bleed(scene, gore, 9, 2);
+                    case UPPER_RIB_SNAP, LOWER_RIB_SNAP -> bleed(scene, gore, 4, 1);
+                    default -> {}
+                }
+                hold.splitJerk = 0;
             }
-            if (tear.kind() == SplitTear.Kind.RIP && (int) ticks % 2 == 0) bleed(scene, gore, 2, 1);
+            hold.splitStage = tear.stage();
+            if (tear.jerk() > hold.splitJerk) {
+                hold.splitJerk = tear.jerk();
+                crackSound(held.level(), at, kind, hold.splitJerk, hold.random());
+                if (hold.splitStage > 0 || hold.splitJerk > 1) bleed(scene, gore, 2, 0);
+            }
+            if (tear.kind() == SplitTear.Kind.RIP) bleed(scene, gore, 2, (int) ticks % 2);
+            drip(scene, gore, hold);
         }
         if (ticks == GrabTuning.SPLIT_APART_TICK) {
             GrabScene scene = GrabScene.compute(hold, grabber, held, 1.0F);
             tearSound(held.level(), scene.splitTear() != null ? scene.splitTear() : held.position(), null, kind, hold.random());
-            bleed(scene, gore, 8, 3);
+            bleed(scene, gore, 10, 3);
         }
-        if (ticks == GrabTuning.SPLIT_LAID_TICK - 2) landing(held.level(), GrabScene.compute(hold, grabber, held, 1.0F).heldFrame().feet(), kind);
+        for (float side : new float[] {1.0F, -1.0F}) {
+            if (ticks != Mth.ceil(SplitMotion.impact(side, hold.heldId))) continue;
+            GrabScene scene = GrabScene.compute(hold, grabber, held, 1.0F);
+            if (scene.split() != null) landing(held.level(), scene, side, kind, gore);
+        }
+    }
+
+    /** The bone cracking a little further under the strain, higher each time. */
+    private static void crackSound(Level level, Vec3 at, BodyKind kind, int jerk, float random) {
+        if (!ClientConfig.gore() && kind.bleeds()) {
+            playAt(level, at, SoundEvents.WOOL_STEP, 0.7F, 0.6F + 0.1F * jerk);
+            return;
+        }
+        playAt(level, at, SoundEvents.TURTLE_EGG_CRACK, 0.45F + 0.12F * jerk, 0.8F + 0.12F * jerk + 0.1F * random);
+        playAt(level, at, SoundEvents.BONE_BLOCK_STEP, 0.5F + 0.1F * jerk, 0.65F + 0.1F * jerk);
+    }
+
+    /** Blood dripping off the torn halves, somewhere above the tear. */
+    private static void drip(GrabScene scene, boolean gore, Hold hold) {
+        SplitPose split = scene.split();
+        if (!gore || split == null || split.hinge() - split.top() < 3.0F) return;
+        float side = hold.random() < 0.5F ? 1.0F : -1.0F;
+        float y = Mth.lerp(hold.random(), split.top() + 1.0F, split.hinge());
+        float z = (hold.random() - 0.5F) * 3.0F;
+        Vec3 at = scene.heldFrame().toWorld(split.place(side, -side * 0.1F, y, z, new Vector3f()));
+        Blood.burst(at, new Vec3(0.0, -1.0, 0.0), new Vec3(0.0, 0.12, 0.0), 1, 0);
     }
 
     /**
@@ -395,12 +461,12 @@ public final class GrabClient {
                     playAt(level, at, SoundEvents.MUD_BREAK, 0.65F, 0.65F + jitter);
                 }
             }
-            case UPPER_RIBS_SNAP -> {
+            case UPPER_RIB_SNAP -> {
                 playAt(level, at, SoundEvents.TURTLE_EGG_BREAK, 0.95F, 0.68F + jitter);
                 playAt(level, at, SoundEvents.BONE_BLOCK_BREAK, 0.95F, 0.86F + jitter);
                 if (gore) playAt(level, at, SoundEvents.SLIME_SQUISH_SMALL, 0.80F, 0.60F + jitter);
             }
-            case LOWER_RIBS_CRACK -> {
+            case LOWER_RIB_SNAP -> {
                 playAt(level, at, SoundEvents.BONE_BLOCK_BREAK, 0.90F, 1.08F + jitter);
                 playAt(level, at, SoundEvents.TURTLE_EGG_CRACK, 0.85F, 0.88F + jitter);
                 if (gore) playAt(level, at, SoundEvents.MUD_BREAK, 0.75F, 0.70F + jitter);
@@ -429,16 +495,24 @@ public final class GrabClient {
         }
     }
 
-    /** The halves hitting the ground at {@code feet}. */
-    private static void landing(Level level, Vec3 feet, BodyKind kind) {
-        Vec3 at = feet.add(0.0, 0.2, 0.0);
-        if (ClientConfig.gore() && kind.bleeds()) {
-            playAt(level, at, SoundEvents.MUD_FALL, 0.95F, 0.55F);
-            playAt(level, at, SoundEvents.SLIME_SQUISH_SMALL, 0.65F, 0.50F);
+    /** The half {@code side} of {@code scene}'s body hitting the ground, all along: heavy, wet, blood thrown up from the cut. */
+    private static void landing(Level level, GrabScene scene, float side, BodyKind kind, boolean gore) {
+        SplitPose split = scene.split();
+        Vec3 at = scene.heldFrame().toWorld(split.place(side, 0.0F, split.top() + 9.0F, 0.0F, new Vector3f()));
+        float pitch = side > 0.0F ? 0.5F : 0.56F;
+        if (gore) {
+            playAt(level, at, SoundEvents.MUD_FALL, 1.0F, pitch);
+            playAt(level, at, SoundEvents.SLIME_SQUISH, 0.7F, pitch + 0.05F);
+            playAt(level, at, SoundEvents.BONE_BLOCK_STEP, 0.5F, pitch + 0.1F);
+            for (float y : new float[] {split.top() + 4.0F, split.top() + 11.0F, split.top() + 17.0F}) {
+                Vec3 from = scene.heldFrame().toWorld(split.place(side, -side * 0.3F, y, 0.0F, new Vector3f()));
+                Vec3 out = scene.heldFrame().toWorld(split.place(side, -side * 4.0F, y - 2.0F, 0.0F, new Vector3f())).subtract(from);
+                Blood.burst(from, out, Vec3.ZERO, 4, y < split.top() + 5.0F ? 0 : 1);
+            }
         } else if (!kind.bleeds()) {
-            playAt(level, at, SoundEvents.BONE_BLOCK_STEP, 0.90F, 0.60F);
+            playAt(level, at, SoundEvents.BONE_BLOCK_STEP, 0.90F, pitch + 0.1F);
         } else {
-            playAt(level, at, SoundEvents.WOOL_HIT, 0.85F, 0.55F);
+            playAt(level, at, SoundEvents.WOOL_HIT, 0.85F, pitch);
         }
     }
 
@@ -449,6 +523,29 @@ public final class GrabClient {
         if (!gore || at == null || split == null) return;
         Vec3 out = at.subtract(scene.heldFrame().toWorld(new Vector3f(0.0F, split.hinge(), 0.0F))).normalize();
         Blood.burst(at, out.add(0.0, 0.6, 0.0), Vec3.ZERO, drops, bits);
+    }
+
+    /**
+     * The start of a frame, before any entity is placed for it: a limb this client has just seen torn off
+     * flies on from where the hand had it, turned as it was, instead of from where the server threw it.
+     */
+    public static void handOver(float partialTick) {
+        for (Hold hold : HOLDS.values()) {
+            if (hold.tearing == null || hold.tearing.isHead() || Float.isNaN(hold.snapAt) || hold.limbHandedOver) continue;
+            if (time(partialTick) - hold.snapAt > GrabAnimationTuning.HAND_OVER_TICKS) {
+                hold.limbHandedOver = true;
+                continue;
+            }
+            if (!(level.getEntity(hold.heldId) instanceof LivingEntity held) || !(level.getEntity(hold.grabberId) instanceof Player grabber)) continue;
+            for (Entity entity : level.entitiesForRendering()) {
+                if (!(entity instanceof SeveredLimb severed) || severed.limb() != hold.tearing || severed.tickCount > GrabAnimationTuning.HAND_OVER_TICKS
+                        || !severed.owner().equals(held.getUUID())) continue;
+                HeadPlacement at = GrabScene.compute(hold, grabber, held, partialTick).snappedLimb(SeveredLimbDrawing.center(severed));
+                if (at != null) SeveredLimbDrawing.goOnFrom(severed, at.center(), at.rotation());
+                hold.limbHandedOver = true;
+                break;
+            }
+        }
     }
 
     /** The pull begins: the held player cries out, the limb creaks. */
@@ -498,6 +595,12 @@ public final class GrabClient {
     public static boolean isTearingHead(Entity player) {
         Hold hold = heldBy(player);
         return hold != null && hold.tearing == Limb.HEAD;
+    }
+
+    /** Whether {@code player} is held by someone whose hand has {@code limb}, to tear it off. */
+    public static boolean isTearing(Entity player, Limb limb, float partialTick) {
+        Hold hold = heldBy(player);
+        return hold != null && hold.tearing == limb && time(partialTick) - hold.tearStart >= GrabTuning.TEAR_REACH_TICKS;
     }
 
     /** Whether {@code player} is held by someone splitting them in half. */
