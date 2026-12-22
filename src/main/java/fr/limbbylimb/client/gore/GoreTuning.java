@@ -141,4 +141,12 @@ public final class GoreTuning {
     public static final int SPLIT_REMAINS_TICKS = 1200;
     public static final float SPLIT_SINK_TICKS = 40.0F;
     public static final float SPLIT_SINK_DEPTH = 0.45F;
+    /** They settle onto the ground over this long. */
+    public static final float SPLIT_SETTLE_TICKS = 4.0F;
+    /** Blood spreads under each: a new patch this often, for this long (ticks), this big, this far around the cut at the end (blocks). */
+    public static final int SPLIT_POOL_EVERY = 7;
+    public static final int SPLIT_POOL_TICKS = 130;
+    public static final float SPLIT_POOL_MIN = 0.3F;
+    public static final float SPLIT_POOL_MAX = 0.6F;
+    public static final float SPLIT_POOL_REACH = 0.42F;
 }

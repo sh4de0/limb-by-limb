@@ -2,9 +2,7 @@ package fr.limbbylimb.client.gore;
 
 import fr.limbbylimb.client.grab.SplitPose;
 import fr.limbbylimb.client.render.ModelFace;
-import fr.limbbylimb.limb.BodyKind;
 import fr.limbbylimb.limb.Limb;
-import fr.limbbylimb.limb.LimbTuning;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
@@ -25,40 +23,38 @@ import fr.limbbylimb.client.render.mc1.ModelGeometry;
  * The two halves of a body being split in half, as quads in its model's pixels ({@link TornMesh.Quad}),
  * cut from the model's own head and torso boxes as posed this frame: each face is cut at the middle plane
  * (x = 0), into slices along the height, and every corner placed by the {@link SplitPose}, texture
- * included, each slice cut on the torn edge there. The cut itself shows inside each half ({@link #cut}),
- * strands of flesh across it until they snap: flesh, the spine split down its length
- * and the skull's bone with gore on, the body's own texels darkened without (and a skeleton's or an armour
- * stand's, which do not bleed). One half with its limbs ({@link #half}): what lies on the ground once the
- * body is gone ({@link SplitRemains}). Built anew each frame: a pure function of the
- * parts and the pose.
+ * included, each slice cut on the torn edge there; flaps of skin and cloth peel off that edge. Inside
+ * each half shows what was in the body ({@link SplitRelief}); strands of tissue join the halves until they
+ * snap ({@link SplitStrandMesh}), a web of it where the tear is; without gore, or for a body that does not
+ * bleed, the inside is in the body's own texels, darkened, and nothing joins the halves. One half with its
+ * limbs ({@link #half}): what lies on the ground once the body is gone ({@link SplitRemains}). Built anew
+ * each frame: a pure function of the parts and the pose.
  */
 final class SplitMesh {
 
-    /** The slices the faces are cut into above the hinge (pixels): enough for the bend to look round. */
-    private static final float SLICE = 0.5F;
-    /** The cut's faces sit this far inside each half: the two halves' never meet, even where they still almost touch. */
-    private static final float CUT_INSET = 0.06F;
-    /** The skull's bone around the cut head, the spine's column down the cut torso (pixels from the back). */
-    private static final float SKULL_BONE = 0.8F;
-    private static final float SPINE_BACK = 0.35F;
-    private static final float SPINE_DEPTH = 1.5F;
-    private static final float CORD = 0.35F;
-    private static final float DISC_SHARE = 0.3F;
+    /** The slices the faces are cut into above the end of the crack (pixels): enough for the bend to look round. */
+    private static final float SLICE = SplitPose.STEP;
+    /** A box wider than the body's own by this much (pixels) is clothes over it: torn on an edge of its own. */
+    private static final float CLOTH_WIDER = 0.2F;
+
+    /** The edge a surface is torn on. */
+    private enum Edge { SKIN, CLOTH }
+
+    /** The inside of the skin's flaps, without gore. */
     private static final float NO_GORE_SHADE = 0.42F;
-    private static final float NO_GORE_BONE_SHADE = 0.75F;
-    /** A strand thins this much (share of its width) as it stretches to its snap; snapped, each end hangs this long (share of the gap it snapped at), this thick, drooping. */
-    private static final float STRAND_THINNING = 0.6F;
-    private static final float STRAND_END = 0.45F;
-    private static final float STRAND_END_WIDTH = 0.7F;
-    private static final float STRAND_DROOP = 0.6F;
+    private static final int WEB_LAYERS = 4;
 
     /** Both halves, for {@link #of}. */
-    private static final float BOTH = 0.0F;
+    static final float BOTH = 0.0F;
 
     final List<TornMesh.Quad> skin = new ArrayList<>();
     /** The halves this mesh is made of: both, or one ({@link #half}). */
     private float[] sides;
     final List<TornMesh.Quad> cut = new ArrayList<>();
+    /** The width of the main box of the head or torso being cut: what is wider is clothes over it. */
+    private float bodyWidth = Float.NaN;
+    /** Something worn, not the body: nothing peels off it. */
+    private boolean worn;
     /** Whether {@link #cut} is in the gore texture (else in the body's). */
     final boolean gore;
 
@@ -101,21 +97,43 @@ final class SplitMesh {
         return of(body, split, side);
     }
 
+    /**
+     * What a body wears over it ({@code layer}: armour, clothes), cut and bent with it; with the limbs' own
+     * for one half ({@code side}), without for both ({@link #BOTH}).
+     */
+    static SplitMesh layer(SplitRenderer.Layer layer, SplitPose split, float side) {
+        SplitMesh mesh = new SplitMesh(false);
+        mesh.worn = true;
+        mesh.sides = side == BOTH ? new float[] {1.0F, -1.0F} : new float[] {side};
+        Matrix4f root = new Matrix4f();
+        if (layer.root() != null) transform(layer.root(), root);
+        for (ModelPart part : layer.headAndTorso()) mesh.split(part, root, split, null);
+        if (side != BOTH) {
+            for (ModelPart part : layer.limbs()) if (Math.signum(part.x) == side) mesh.rigid(part, root);
+        }
+        return mesh;
+    }
+
     private static SplitMesh of(SplitRenderer.Body body, SplitPose split, float only) {
         SplitMesh mesh = new SplitMesh(body.gore() && body.kind().bleeds());
         mesh.sides = only == BOTH ? new float[] {1.0F, -1.0F} : new float[] {only};
         Matrix4f root = new Matrix4f();
         if (body.root() != null) transform(body.root(), root);
         float[] noGoreUv = null;
-        for (ModelPart part : body.head()) noGoreUv = mesh.split(part, root, split, noGoreUv);
-        for (ModelPart part : body.torso()) noGoreUv = mesh.split(part, root, split, noGoreUv);
-        Box head = body.head().isEmpty() ? null : box(body.head().get(0), root);
-        Box torso = body.torso().isEmpty() ? null : box(body.torso().get(0), root);
-        for (float side : mesh.sides) {
-            if (head != null) mesh.cutHead(head, side, split, noGoreUv);
-            if (torso != null) mesh.cutTorso(torso, side, split, noGoreUv, body.kind());
+        for (List<ModelPart> parts : List.of(body.head(), body.torso())) {
+            mesh.bodyWidth = Float.NaN;
+            for (ModelPart part : parts) noGoreUv = mesh.split(part, root, split, noGoreUv);
         }
-        if (mesh.gore && only == BOTH && !split.isApart()) mesh.strands(split);
+        SplitRelief.Box head = body.head().isEmpty() ? null : box(body.head().get(0), root);
+        SplitRelief.Box torso = body.torso().isEmpty() ? null : box(body.torso().get(0), root);
+        for (float side : mesh.sides) {
+            for (SplitRelief.Box box : new SplitRelief.Box[] {head, torso}) {
+                if (box == null || split.crack() <= box.minY()) continue;
+                SplitRelief.place(SplitRelief.of(box, box == head, side, split, mesh.gore, body.kind(), noGoreUv), side, split, mesh.cut);
+            }
+        }
+        if (mesh.gore) SplitStrandMesh.add(split, mesh.sides, mesh.cut);
+        if (body.kind().bleeds() && only == BOTH && !split.isApart()) mesh.web(head, torso, split, noGoreUv);
         if (only != BOTH) {
             // The limbs of that half: on its side of the middle, where the split put them.
             for (ModelPart part : body.limbs()) if (Math.signum(part.x) == only) mesh.rigid(part, root);
@@ -179,11 +197,20 @@ final class SplitMesh {
         Matrix3f normals = matrix.normal(new Matrix3f());
         if (!part.skipDraw) {
             for (ModelPart.Cube cube : ModelGeometry.cubes(part)) {
+                float width = 0.0F;
+                List<List<float[]>> faces = new ArrayList<>(6);
+                List<Vector3f> facing = new ArrayList<>(6);
                 for (ModelFace face : ModelGeometry.faces(cube)) {
                     List<float[]> corners = corners(face, matrix);
-                    Vector3f normal = normals.transform(new Vector3f(face.normal())).normalize();
-                    if (noGoreUv == null) noGoreUv = middleUv(corners);
-                    for (float side : sides) bent(corners, normal, side, split, skin, -1, Float.NaN);
+                    for (float[] c : corners) width = Math.max(width, Math.abs(c[0]));
+                    faces.add(corners);
+                    facing.add(normals.transform(new Vector3f(face.normal())).normalize());
+                }
+                if (noGoreUv == null) noGoreUv = middleUv(faces.get(0));
+                if (Float.isNaN(bodyWidth)) bodyWidth = width;
+                Edge edge = width > bodyWidth + CLOTH_WIDER ? Edge.CLOTH : Edge.SKIN;
+                for (int i = 0; i < faces.size(); i++) {
+                    for (float side : sides) bent(faces.get(i), facing.get(i), side, split, edge, noGoreUv);
                 }
             }
         }
@@ -209,50 +236,127 @@ final class SplitMesh {
     }
 
     /**
-     * The polygon {@code polygon}, its part in the half {@code side}: below the hinge cut at the middle,
-     * above it cut into slices along the height, each cut on the torn edge there ({@link SplitPose#cutX}),
-     * each corner placed by the bend and each slice's normal turned as its middle is. A polygon of the cut
-     * itself ({@code cutInset} not NaN) is not cut but laid on the torn edge, that far inside its half.
+     * The polygon {@code polygon}, its part in the half {@code side}: whole below the crack, cut at the
+     * middle; above it cut into slices along the height, each cut on the torn {@code edge} there, each
+     * corner placed by the bend and each slice's normal turned as its middle is, flaps of the front and
+     * back faces peeling off the edge ({@link #flap}).
      */
-    private static void bent(List<float[]> polygon, Vector3f normal, float side, SplitPose split, List<TornMesh.Quad> into, int color,
-                             float cutInset) {
+    private void bent(List<float[]> polygon, Vector3f normal, float side, SplitPose split, Edge edge, float[] noGoreUv) {
         float top = Float.MAX_VALUE;
         float bottom = -Float.MAX_VALUE;
         for (float[] c : polygon) {
             top = Math.min(top, c[1]);
             bottom = Math.max(bottom, c[1]);
         }
-        float hinge = split.hinge();
-        // A face across the height (a box's top or bottom): one piece, on the torn edge at its height.
+        // A face across the height (a box's top or bottom): in slices along its depth.
         if (bottom - top < 1.0E-4F) {
-            List<float[]> piece = onEdge(polygon, side, top < hinge ? split.cutX(top) : 0.0F, cutInset);
-            if (piece.size() >= 3) placed(piece, normal, side, split, top, into, color);
+            across(polygon, normal, side, split, top);
             return;
         }
-        if (bottom > hinge) {
-            List<float[]> below = onEdge(slab(polygon, Math.max(top, hinge), bottom), side, 0.0F, cutInset);
-            if (below.size() >= 3) placed(below, normal, side, split, (Math.max(top, hinge) + bottom) / 2.0F, into, color);
+        float crack = split.crack();
+        if (bottom > crack) {
+            List<float[]> below = clip(slab(polygon, Math.max(top, crack), bottom), side, 0.0F);
+            if (below.size() >= 3) placed(below, normal, side, split, (Math.max(top, crack) + bottom) / 2.0F, skin, -1);
         }
-        // The slices on one grid for every face, so that each tooth of the torn edge is the same everywhere.
-        float end = Math.min(bottom, hinge);
-        for (int k = Mth.floor((top - SplitPose.TOP) / SLICE); SplitPose.TOP + k * SLICE < end - 1.0E-4F; k++) {
-            float y0 = Math.max(top, SplitPose.TOP + k * SLICE);
-            float y1 = Math.min(end, SplitPose.TOP + (k + 1) * SLICE);
+        boolean peels = !worn && Math.abs(normal.z) > 0.9F;
+        // The slices on one grid for every face, so that each step of the torn edge is the same everywhere.
+        float end = Math.min(bottom, crack);
+        for (int k = Mth.floor((top - split.top()) / SLICE + 1.0E-3F); split.top() + k * SLICE < end - 1.0E-4F; k++) {
+            float y0 = Math.max(top, split.top() + k * SLICE);
+            float y1 = Math.min(end, split.top() + (k + 1) * SLICE);
             if (y1 - y0 < 1.0E-4F) continue;
-            List<float[]> slice = onEdge(slab(polygon, y0, y1), side, split.cutX((y0 + y1) / 2.0F), cutInset);
-            if (slice.size() >= 3) placed(slice, normal, side, split, (y0 + y1) / 2.0F, into, color);
+            float middle = (y0 + y1) / 2.0F;
+            float at = split.torn(middle) * (edge == Edge.CLOTH ? split.clothEdge(middle) : split.skinEdge(middle));
+            List<float[]> slice = clip(slab(polygon, y0, y1), side, at);
+            if (slice.size() < 3) continue;
+            placed(slice, normal, side, split, middle, skin, -1);
+            if (peels) flap(slice, normal, side, split, edge, at, k, y0, y1, noGoreUv);
+        }
+    }
+
+    /** The top or bottom of a box, at height {@code y}: torn across from its front to its back, its ends on the front's and back's edges. */
+    private void across(List<float[]> polygon, Vector3f normal, float side, SplitPose split, float y) {
+        float front = Float.MAX_VALUE;
+        float back = -Float.MAX_VALUE;
+        for (float[] c : polygon) {
+            front = Math.min(front, c[2]);
+            back = Math.max(back, c[2]);
+        }
+        float torn = split.torn(y + SLICE / 2.0F);
+        for (float z = front; z < back - 1.0E-4F; z += SLICE) {
+            float z0 = z;
+            float z1 = Math.min(back, z + SLICE);
+            float at = torn * (z == front || z1 >= back - 1.0E-4F ? split.skinEdge(y + SLICE / 2.0F) : split.crownEdge((z0 + z1) / 2.0F));
+            List<float[]> slice = clip(clipped(clipped(polygon, c -> c[2] - z0), c -> z1 - c[2]), side, at);
+            if (slice.size() >= 3) placed(slice, normal, side, split, y, skin, -1);
         }
     }
 
     /**
-     * The part of {@code polygon} in the half {@code side} of a tear at x = {@code edge}; or, a polygon of
-     * the cut itself ({@code cutInset} not NaN), laid on the tear, that far inside the half.
+     * The flap of skin (or cloth) peeling off the torn edge at step {@code step}, if there is one: what is
+     * left of the edge's ragged tongues, in the texels next to it, curling outwards as the halves open; a
+     * tongue spans a few steps, longest in its middle. The inside of the skin shows raw.
      */
-    private static List<float[]> onEdge(List<float[]> polygon, float side, float edge, float cutInset) {
-        if (Float.isNaN(cutInset)) return clip(polygon, side, edge);
-        List<float[]> laid = new ArrayList<>(polygon.size());
-        for (float[] c : polygon) laid.add(new float[] {edge + side * cutInset, c[1], c[2], c[3], c[4]});
-        return laid;
+    private void flap(List<float[]> slice, Vector3f normal, float side, SplitPose split, Edge edge, float at, int step, float y0, float y1,
+                      float[] noGoreUv) {
+        float middle = (y0 + y1) / 2.0F;
+        float open = Mth.clamp((split.hinge() - middle) / SplitTuning.FLAP_OPENS, 0.0F, 1.0F);
+        if (open <= 0.0F) return;
+        int seed = split.seed() + 60 + (edge == Edge.CLOTH ? 5 : 0) + (side > 0.0F ? 1 : 0) + (normal.z > 0.0F ? 2 : 0);
+        int tongue = Math.floorDiv(step, SplitTuning.FLAP_STEPS);
+        float size = SplitPose.noise(seed, tongue);
+        if (size < -0.2F) return;
+        float across = (Math.floorMod(step, SplitTuning.FLAP_STEPS) + 0.5F) / SplitTuning.FLAP_STEPS;
+        float length = (edge == Edge.CLOTH ? SplitTuning.CLOTH_FLAP_LENGTH : SplitTuning.FLAP_LENGTH) * (0.6F + 0.4F * size)
+                * Mth.sin(Mth.PI * across) * (0.85F + 0.15F * SplitPose.noise(seed + 9, step)) * open;
+        if (length < 0.15F) return;
+        // The texels next to the edge, going back into the half.
+        float[] near = null;
+        float[] far = null;
+        for (float[] c : slice) {
+            if (near == null || side * c[0] < side * near[0]) near = c;
+            if (far == null || side * c[0] > side * far[0]) far = c;
+        }
+        float reach = side * (far[0] - near[0]);
+        if (reach < 0.5F) return;
+        float[] row0 = near;
+        float[] row1 = near;
+        for (float[] c : slice) {
+            if (Math.abs(c[0] - at) > 1.0E-3F) continue;
+            if (c[1] < row0[1]) row0 = c;
+            if (c[1] > row1[1]) row1 = c;
+        }
+        float perPixelU = (far[3] - near[3]) / reach;
+        float perPixelV = Math.abs(far[1] - near[1]) < 1.0E-3F ? (far[4] - near[4]) / reach : 0.0F;
+        Vector3f p0 = split.place(side, at, y0, near[2], new Vector3f());
+        Vector3f p1 = split.place(side, at, y1, near[2], new Vector3f());
+        float turn = split.turn(side, middle);
+        Vector3f out = SplitPose.turned(turn, normal.x, normal.y, normal.z, new Vector3f());
+        Vector3f over = SplitPose.turned(turn, -side, 0.0F, 0.0F, new Vector3f());
+        for (int part = 0; part < 2; part++) {
+            float curl = open * (part == 0 ? SplitTuning.FLAP_CURL : SplitTuning.FLAP_CURL_END);
+            Vector3f along = new Vector3f(over).mul(Mth.cos(curl) * length / 2.0F).add(new Vector3f(out).mul(Mth.sin(curl) * length / 2.0F));
+            Vector3f facing = new Vector3f(out).mul(Mth.cos(curl)).sub(new Vector3f(over).mul(Mth.sin(curl)));
+            Vector3f q0 = new Vector3f(p0).add(along);
+            Vector3f q1 = new Vector3f(p1).add(along);
+            float from = part * length / 2.0F;
+            float to = from + length / 2.0F;
+            skin.add(new TornMesh.Quad(new float[][] {
+                    {p0.x, p0.y, p0.z, row0[3] + perPixelU * from, row0[4] + perPixelV * from},
+                    {p1.x, p1.y, p1.z, row1[3] + perPixelU * from, row1[4] + perPixelV * from},
+                    {q1.x, q1.y, q1.z, row1[3] + perPixelU * to, row1[4] + perPixelV * to},
+                    {q0.x, q0.y, q0.z, row0[3] + perPixelU * to, row0[4] + perPixelV * to}}, facing, -1));
+            if (edge == Edge.SKIN) {
+                Vector3f off = new Vector3f(facing).mul(-SplitTuning.FLAP_THICKNESS);
+                float[] uv = gore ? texels(GoreMaterial.WOUND_EDGE, step * 3 + part * 2, step) : noGoreUv;
+                cut.add(new TornMesh.Quad(new float[][] {
+                        {p0.x + off.x, p0.y + off.y, p0.z + off.z, uv[0], uv[1]}, {p1.x + off.x, p1.y + off.y, p1.z + off.z, uv[0], uv[3]},
+                        {q1.x + off.x, q1.y + off.y, q1.z + off.z, uv[2], uv[3]}, {q0.x + off.x, q0.y + off.y, q0.z + off.z, uv[2], uv[1]}},
+                        new Vector3f(facing).negate(), gore ? -1 : GoreFaces.grey(NO_GORE_SHADE)));
+            }
+            p0 = q0;
+            p1 = q1;
+        }
     }
 
     private static void placed(List<float[]> polygon, Vector3f normal, float side, SplitPose split, float middleY, List<TornMesh.Quad> into,
@@ -267,147 +371,45 @@ final class SplitMesh {
         emit(moved, turned, into, color);
     }
 
-    // --- The cut ---
-
-    /** The inside of the half {@code side} of the head: what was in the skull, and the skull's bone around it. */
-    private void cutHead(Box box, float side, SplitPose split, @Nullable float[] noGoreUv) {
-        float bottom = Math.min(box.maxY, split.hinge());
-        if (bottom <= box.minY) return;
-        float bone = SKULL_BONE;
-        if (gore) {
-            cutRect(side, split, box.minY + bone, bottom, box.minZ + bone, box.maxZ - bone, GoreMaterial.FLESH_DARK, -1);
-            cutRect(side, split, box.minY, Math.min(bottom, box.minY + bone), box.minZ, box.maxZ, GoreMaterial.BONE, -1);
-            cutRect(side, split, box.minY + bone, bottom, box.minZ, box.minZ + bone, GoreMaterial.BONE, -1);
-            cutRect(side, split, box.minY + bone, bottom, box.maxZ - bone, box.maxZ, GoreMaterial.BONE, -1);
-        } else if (noGoreUv != null) {
-            cutRect(side, split, box.minY, bottom, box.minZ, box.maxZ, noGoreUv, GoreFaces.grey(NO_GORE_SHADE));
-        }
-    }
-
-    /** The inside of the half {@code side} of the torso: flesh, and the spine cut down its middle near the back. */
-    private void cutTorso(Box box, float side, SplitPose split, @Nullable float[] noGoreUv, BodyKind kind) {
-        float bottom = Math.min(box.maxY, split.hinge());
-        if (bottom <= box.minY) return;
-        float spineBack = box.maxZ - SPINE_BACK;
-        float spineFront = spineBack - SPINE_DEPTH;
-        if (kind == BodyKind.WOOD) {
-            // No spine: the cut is all of one stuff.
-            cutFlesh(side, split, box.minY, bottom, box.minZ, box.maxZ, noGoreUv);
-            return;
-        }
-        // Side by side, never over one another (they would flicker): the flesh in front of the spine and
-        // behind it, the spine's vertebrae and discs either side of the cord down its middle.
-        cutFlesh(side, split, box.minY, bottom, box.minZ, spineFront, noGoreUv);
-        cutFlesh(side, split, box.minY, bottom, spineBack, box.maxZ, noGoreUv);
-        float middle = (spineFront + spineBack) / 2.0F;
-        float cordFront = middle - CORD / 2.0F;
-        float cordBack = middle + CORD / 2.0F;
-        float pitch = LimbTuning.SPINE_PITCH;
-        for (float y = box.minY; y < bottom; y += pitch) {
-            float discTop = Math.min(bottom, y + pitch * (1.0F - DISC_SHARE));
-            float next = Math.min(bottom, y + pitch);
-            for (float[] z : new float[][] {{spineFront, cordFront}, {cordBack, spineBack}}) {
-                if (gore) {
-                    cutRect(side, split, y, discTop, z[0], z[1], GoreMaterial.VERTEBRA, -1);
-                    if (next > discTop) cutRect(side, split, discTop, next, z[0], z[1], GoreMaterial.DISC, -1);
-                } else if (noGoreUv != null) {
-                    cutRect(side, split, y, next, z[0], z[1], noGoreUv, GoreFaces.grey(NO_GORE_BONE_SHADE));
-                }
-            }
-        }
-        if (gore) cutRect(side, split, box.minY, bottom, cordFront, cordBack, GoreMaterial.MARROW, -1);
-        else if (noGoreUv != null) cutRect(side, split, box.minY, bottom, cordFront, cordBack, noGoreUv, GoreFaces.grey(NO_GORE_BONE_SHADE));
-    }
-
-    /** Flesh across the cut (the body's own texels darkened, without gore). */
-    private void cutFlesh(float side, SplitPose split, float y0, float y1, float z0, float z1, @Nullable float[] noGoreUv) {
-        if (gore) cutRect(side, split, y0, y1, z0, z1, GoreMaterial.FLESH, -1);
-        else if (noGoreUv != null) cutRect(side, split, y0, y1, z0, z1, noGoreUv, GoreFaces.grey(NO_GORE_SHADE));
-    }
-
-    /** A rectangle of the cut in a gore tile, mapped onto it from its corners (no repeat: each piece is small). */
-    private void cutRect(float side, SplitPose split, float y0, float y1, float z0, float z1, GoreMaterial material, int color) {
-        float u0 = material.u() / GoreMaterial.TEXTURE_SIZE;
-        float u1 = (material.u() + material.width()) / GoreMaterial.TEXTURE_SIZE;
-        float v0 = material.v() / GoreMaterial.TEXTURE_SIZE;
-        float v1 = (material.v() + material.height()) / GoreMaterial.TEXTURE_SIZE;
-        cutRect(side, split, y0, y1, z0, z1, new float[] {u0, v0, u1, v1}, color);
-    }
+    // --- The bottom of the tear ---
 
     /**
-     * A rectangle of the cut, on the torn edge seen from the other half, its texture spanning {@code uv}
-     * (u0, v0, u1, v1); with the steps between the edge's teeth, which would show inside the body otherwise.
+     * What still holds the halves together where the tear is: a web of flesh across it, from the end of
+     * the crack up to where the halves are too far apart, ragged at its top, in a few layers from the front
+     * to the back (without gore, a dark filling: nothing is seen through the crack).
      */
-    private void cutRect(float side, SplitPose split, float y0, float y1, float z0, float z1, float[] uv, int color) {
-        float inset = CUT_INSET;
-        if (y1 - y0 < 1.0E-4F || z1 - z0 < 1.0E-4F) return;
-        List<float[]> rect = new ArrayList<>(4);
-        rect.add(new float[] {0.0F, y0, z0, uv[0], uv[1]});
-        rect.add(new float[] {0.0F, y1, z0, uv[0], uv[3]});
-        rect.add(new float[] {0.0F, y1, z1, uv[2], uv[3]});
-        rect.add(new float[] {0.0F, y0, z1, uv[2], uv[1]});
-        bent(rect, new Vector3f(-side, 0.0F, 0.0F), side, split, cut, color, inset);
-        int first = Mth.floor((y0 - SplitPose.TOP) / SLICE) + 1;
-        for (int k = first; SplitPose.TOP + k * SLICE < Math.min(y1, split.hinge()) - 1.0E-4F; k++) {
-            float y = SplitPose.TOP + k * SLICE;
-            float above = split.cutX(y - SLICE / 2.0F) + side * inset;
-            float below = split.cutX(y + SLICE / 2.0F) + side * inset;
-            if (Math.abs(above - below) < 1.0E-3F) continue;
-            List<float[]> step = new ArrayList<>(4);
-            step.add(new float[] {above, y, z0, uv[0], uv[1]});
-            step.add(new float[] {below, y, z0, uv[2], uv[1]});
-            step.add(new float[] {below, y, z1, uv[2], uv[3]});
-            step.add(new float[] {above, y, z1, uv[0], uv[3]});
-            placed(step, new Vector3f(0.0F, Math.signum(side * (below - above)), 0.0F), side, split, y, cut, color);
-        }
-    }
-
-    // --- The strands ---
-
-    /**
-     * The strands of flesh across the tear ({@link SplitPose#strands}): stretched thin between the halves
-     * while they hold, two ends hanging from either half once snapped.
-     */
-    private void strands(SplitPose split) {
-        GoreMaterial material = GoreMaterial.SINEW;
-        float[] uv = {material.u() / GoreMaterial.TEXTURE_SIZE, material.v() / GoreMaterial.TEXTURE_SIZE,
-                (material.u() + material.width()) / GoreMaterial.TEXTURE_SIZE, (material.v() + material.height()) / GoreMaterial.TEXTURE_SIZE};
-        for (SplitPose.Strand strand : split.strands()) {
-            if (!split.reaches(strand)) continue;
-            float edge = split.cutX(strand.y());
-            Vector3f left = split.place(1.0F, edge, strand.y(), strand.z(), new Vector3f());
-            Vector3f right = split.place(-1.0F, edge, strand.y(), strand.z(), new Vector3f());
-            float gap = left.distance(right);
-            if (gap < 1.0E-3F) continue;
-            if (gap < strand.snapsAt()) {
-                // Thinner as it stretches.
-                ribbon(left, right, strand.width() * (1.0F - STRAND_THINNING * gap / strand.snapsAt()), uv);
-            } else {
-                float end = Math.min(STRAND_END * strand.snapsAt(), gap / 2.0F);
-                for (Vector3f[] ends : new Vector3f[][] {{left, right}, {right, left}}) {
-                    Vector3f from = ends[0];
-                    Vector3f to = new Vector3f(ends[1]).sub(from).normalize().mul(end).add(from).add(0.0F, STRAND_DROOP * end, 0.0F);
-                    ribbon(from, to, strand.width() * STRAND_END_WIDTH, uv);
-                }
+    private void web(SplitRelief.@Nullable Box head, SplitRelief.@Nullable Box torso, SplitPose split, float[] noGoreUv) {
+        Vector3f left = new Vector3f();
+        Vector3f right = new Vector3f();
+        for (int layer = 0; layer < WEB_LAYERS; layer++) {
+            for (int k = Mth.floor((split.crack() - split.top()) / SLICE); k >= 0; k--) {
+                float y0 = split.top() + k * SLICE;
+                float y1 = Math.min(y0 + SLICE, split.crack());
+                SplitRelief.Box box = torso != null && y0 >= torso.minY() ? torso : head;
+                if (box == null || y1 - y0 < 1.0E-4F || y0 < box.minY() || y0 >= box.maxY()) continue;
+                float z = Mth.lerp((layer + 0.5F) / WEB_LAYERS, box.minZ(), box.maxZ());
+                float x = split.torn(y0) * split.wander(y0);
+                float gap = split.place(1.0F, x, y0, z, left).distance(split.place(-1.0F, x, y0, z, right));
+                if (gap > SplitTuning.WEB_GAP * (1.0F + 0.6F * SplitPose.noise(split.seed() + 70 + layer, k))) break;
+                Vector3f lowLeft = split.place(1.0F, x + 0.3F, y1, z, new Vector3f());
+                Vector3f lowRight = split.place(-1.0F, x - 0.3F, y1, z, new Vector3f());
+                split.place(1.0F, x + 0.3F, y0, z, left);
+                split.place(-1.0F, x - 0.3F, y0, z, right);
+                float[] uv = gore ? texels(GoreMaterial.FLESH_DARK, k * 3 + layer * 7, k) : noGoreUv;
+                cut.add(new TornMesh.Quad(new float[][] {
+                        {left.x, left.y, left.z, uv[0], uv[1]}, {lowLeft.x, lowLeft.y, lowLeft.z, uv[0], uv[3]},
+                        {lowRight.x, lowRight.y, lowRight.z, uv[2], uv[3]}, {right.x, right.y, right.z, uv[2], uv[1]}},
+                        new Vector3f(0.0F, 0.0F, layer * 2 < WEB_LAYERS ? -1.0F : 1.0F), gore ? -1 : GoreFaces.grey(NO_GORE_SHADE / 2.0F)));
             }
         }
     }
 
-    /** A strand from {@code a} to {@code b}, {@code width} thick: two crossed quads, so that it has some body from anywhere. */
-    private void ribbon(Vector3f a, Vector3f b, float width, float[] uv) {
-        Vector3f along = new Vector3f(b).sub(a);
-        Vector3f across = new Vector3f(along).cross(0.0F, 0.0F, 1.0F);
-        if (across.lengthSquared() < 1.0E-6F) across.set(0.0F, 1.0F, 0.0F);
-        across.normalize().mul(width / 2.0F);
-        Vector3f deep = new Vector3f(along).cross(across).normalize().mul(width / 2.0F);
-        for (Vector3f offset : new Vector3f[] {across, deep}) {
-            List<float[]> quad = new ArrayList<>(4);
-            quad.add(new float[] {a.x - offset.x, a.y - offset.y, a.z - offset.z, uv[0], uv[1]});
-            quad.add(new float[] {b.x - offset.x, b.y - offset.y, b.z - offset.z, uv[2], uv[1]});
-            quad.add(new float[] {b.x + offset.x, b.y + offset.y, b.z + offset.z, uv[2], uv[3]});
-            quad.add(new float[] {a.x + offset.x, a.y + offset.y, a.z + offset.z, uv[0], uv[3]});
-            emit(quad, new Vector3f(offset).cross(along).normalize(), cut, -1);
-        }
+    /** Two texels of {@code material} by one, picked by {@code i} and {@code j}: u0, v0, u1, v1. */
+    private static float[] texels(GoreMaterial material, int i, int j) {
+        float u = material.u() + Math.floorMod(i, material.width() - 1);
+        float v = material.v() + Math.floorMod(j, material.height());
+        return new float[] {u / GoreMaterial.TEXTURE_SIZE, v / GoreMaterial.TEXTURE_SIZE, (u + 2.0F) / GoreMaterial.TEXTURE_SIZE,
+                (v + 1.0F) / GoreMaterial.TEXTURE_SIZE};
     }
 
     // --- Geometry ---
@@ -484,11 +486,8 @@ final class SplitMesh {
         return new float[] {u, v, u, v};
     }
 
-    /** A box's extent in the body's model pixels (its first box, as posed). */
-    private record Box(float minY, float maxY, float minZ, float maxZ) {}
-
-    @Nullable
-    private static Box box(ModelPart part, Matrix4f root) {
+    /** The extent of {@code part}'s first box in the body's model pixels, as posed. */
+    private static SplitRelief.@Nullable Box box(ModelPart part, Matrix4f root) {
         List<ModelPart.Cube> cubes = ModelGeometry.cubes(part);
         if (cubes.isEmpty()) return null;
         Matrix4f matrix = transform(part, new Matrix4f(root));
@@ -506,6 +505,6 @@ final class SplitMesh {
                 maxZ = Math.max(maxZ, at.z);
             }
         }
-        return new Box(minY, maxY, minZ, maxZ);
+        return new SplitRelief.Box(minY, maxY, minZ, maxZ);
     }
 }

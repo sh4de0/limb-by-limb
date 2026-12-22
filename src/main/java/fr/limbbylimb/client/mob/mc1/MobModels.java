@@ -63,6 +63,7 @@ public final class MobModels {
         if (parts == null) return;
         GrabPose.poseHeld(parts::part, frame);
         parts.copyOuterLayers();
+        GrabPose.cut(frame, renderer.getModel());
         BodyShape shape = ModelShapes.of(parts.body(), parts::part);
         if (shape == null) return;
         shape = Stumps.babyShape(parts, shape);

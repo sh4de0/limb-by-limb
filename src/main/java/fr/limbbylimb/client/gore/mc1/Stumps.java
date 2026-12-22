@@ -1,6 +1,7 @@
 package fr.limbbylimb.client.gore.mc1;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.limbbylimb.client.ClientConfig;
 import fr.limbbylimb.client.gore.BodyShape;
 import fr.limbbylimb.client.gore.SplitRenderer;
@@ -49,6 +50,7 @@ public final class Stumps {
         if (pose == null || frame.entity().isInvisible() || !(frame.entity() instanceof AbstractClientPlayer player)) return;
         SplitPose split = GrabPose.split(frame);
         if (split != null) {
+            GrabPose.cut(frame, model);
             List<ModelPart> limbs = new ArrayList<>();
             for (Limb limb : Limb.LIMBS) {
                 if (!pose.isPresent(limb)) continue;
@@ -66,6 +68,24 @@ public final class Stumps {
                 limb -> player.isModelPartShown(outerLayer(limb)), ClientConfig.gore(), pose.variantSeed(), light,
                 LivingEntityRenderer.getOverlayCoords(player, 0.0F), 1.0F);
         StumpRenderer.draw(body, pose.changesModel(), pose::isPresent, GrabPose.headPull(frame), poseStack, new BufferTarget(buffers));
+    }
+
+    /**
+     * {@code model}, something a body being split in half wears (its armour, a mob's outer clothes), has just
+     * been drawn for {@code frame} without its head and torso: they are drawn cut apart like the body.
+     */
+    public static void submitWorn(EntityFrame frame, HumanoidModel<?> model, PoseStack poseStack, VertexConsumer buffer, int light, int overlay,
+                                  int color) {
+        SplitPose split = GrabPose.splitWorn(frame, model);
+        if (split == null) return;
+        LimbPose pose = LimbPoses.of(frame);
+        List<ModelPart> limbs = new ArrayList<>();
+        for (Limb limb : Limb.LIMBS) {
+            if (pose != null ? !pose.isPresent(limb) : !frame.mob().isPresent(limb)) continue;
+            limbs.add(part(model, limb));
+        }
+        SplitRenderer.drawLayer(new SplitRenderer.Layer(null, List.of(model.head, model.hat, model.body), limbs), split, frame.entity(),
+                frame.layerType, poseStack, buffer, light, overlay, color);
     }
 
     /** A mob's stumps, its model's parts {@code parts}, its look {@code shape} and {@code texture}. */
@@ -145,7 +165,7 @@ public final class Stumps {
         };
     }
 
-    private static ModelPart part(PlayerModel<?> model, Limb limb) {
+    private static ModelPart part(HumanoidModel<?> model, Limb limb) {
         return switch (limb) {
             case RIGHT_ARM -> model.rightArm;
             case LEFT_ARM -> model.leftArm;

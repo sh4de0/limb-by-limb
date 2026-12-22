@@ -1,6 +1,7 @@
 package fr.limbbylimb.client.gore.mc26;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.limbbylimb.client.ClientConfig;
 import fr.limbbylimb.client.gore.BodyShape;
 import fr.limbbylimb.client.gore.SplitRenderer;
@@ -22,6 +23,7 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.PlayerModelType;
@@ -46,6 +48,7 @@ public final class Stumps {
         if (state.isInvisible) return;
         SplitPose split = GrabPose.split(state);
         if (split != null) {
+            GrabPose.cut(state, model);
             List<ModelPart> limbs = new ArrayList<>();
             for (Limb limb : Limb.LIMBS) if (pose.isPresent(limb)) limbs.add(part(model, limb));
             SplitRenderer.Body body = new SplitRenderer.Body(model.root(), List.of(model.head), List.of(model.body), limbs,
@@ -61,6 +64,18 @@ public final class Stumps {
                 limb -> showsOuterLayer(state, limb), ClientConfig.gore(), pose.variantSeed(), state.lightCoords,
                 LivingEntityRenderer.getOverlayCoords(state, 0.0F), 1.0F);
         StumpRenderer.draw(body, pose.changesModel(), pose::isPresent, GrabPose.headPull(state), poseStack, new SubmitTarget(collector));
+    }
+
+    /** {@code model}, something a player being split in half wears (armour, a cape), has just been drawn without its head and torso: cut apart like it. */
+    public static void submitWorn(AvatarRenderState state, PlayerModel model, @Nullable RenderType type, PoseStack poseStack, VertexConsumer buffer,
+                                  int light, int overlay, int color) {
+        SplitPose split = GrabPose.splitWorn(state, model);
+        if (split == null) return;
+        LimbPose pose = LimbPoses.of(state);
+        List<ModelPart> limbs = new ArrayList<>();
+        for (Limb limb : Limb.LIMBS) if (pose.isPresent(limb)) limbs.add(part(model, limb));
+        SplitRenderer.drawLayer(new SplitRenderer.Layer(model.root(), List.of(model.head, model.body), limbs), split, entity(state.id), type,
+                poseStack, buffer, light, overlay, color);
     }
 
     /**
@@ -88,8 +103,9 @@ public final class Stumps {
         StumpRenderer.draw(body, limbs.changesModel(), limbs::isPresent, GrabPose.headPull(state), poseStack, new SubmitTarget(collector));
     }
 
+    /** This client's entity of {@code id}, if it has it. */
     @Nullable
-    private static Entity entity(int id) {
+    public static Entity entity(int id) {
         ClientLevel level = Minecraft.getInstance().level;
         return level == null ? null : level.getEntity(id);
     }

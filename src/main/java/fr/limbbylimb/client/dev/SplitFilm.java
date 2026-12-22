@@ -27,7 +27,7 @@ import fr.limbbylimb.client.grab.mc1.LimbWheelScreen;
 /**
  * The split in half filmed every other tick, to judge its motion: only with the environment variable
  * {@code LIMBBYLIMB_AUTOTEST_SPLIT_FILM}, a list of {@code body/view} (and
- * {@code LIMBBYLIMB_AUTOTEST_FROM=split-film}). Bodies: {@code zombie}, {@code maimed}, {@code armoured},
+ * {@code LIMBBYLIMB_AUTOTEST_FROM=film}). Bodies: {@code zombie}, {@code maimed}, {@code armoured},
  * {@code skeleton}, {@code vindicator}, {@code piglin}, {@code enderman}, {@code mannequin} (26.x), with
  * {@code -bloodless} for gore off. Views: {@code front}, {@code back}, {@code side}, {@code first} (the
  * grabber's own). Screenshots {@code film-<body>-<view>-<tick>}, then the halves on the ground from four
@@ -51,7 +51,7 @@ final class SplitFilm {
     static List<Step> steps(Minecraft mc) {
         List<Step> steps = new ArrayList<>();
         if (FILMS.isEmpty()) return steps;
-        steps.add(new Step("split-film", 40, () -> {
+        steps.add(new Step("film", 40, () -> {
             mc.options.chatVisibility().set(ChatVisiblity.HIDDEN);
             DevGame.hideHud(mc, true);
             DevGame.command(mc, "difficulty easy");
@@ -59,10 +59,10 @@ final class SplitFilm {
             DevGame.command(mc, format("tp @s %.2f %.2f %.2f 0 15", X, Y, Z));
         }));
         // High up: shade against the sun, without darkening the ground.
-        steps.add(new Step("split-film-shade", 40, () ->
+        steps.add(new Step("film-shade", 40, () ->
                 DevGame.command(mc, format("fill %d -52 %d %d -52 %d minecraft:smooth_stone", (int) X - 5, (int) Z - 4, (int) X + 5, (int) Z + 6))));
         for (String film : FILMS.split(",")) film(steps, mc, film.substring(0, film.indexOf('/')), film.substring(film.indexOf('/') + 1));
-        steps.add(new Step("split-film-end", 5, () -> {
+        steps.add(new Step("film-end", 5, () -> {
             ClientConfig.setGore(true);
             DevCamera.lookAt(null, Vec3.ZERO);
             mc.options.setCameraType(CameraType.FIRST_PERSON);
@@ -91,7 +91,7 @@ final class SplitFilm {
             if (view.equals("first")) return;
             mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
             DevCamera.lookAt(switch (view) {
-                case "front" -> new Vec3(X - 0.35, Y + 2.7, Z - 0.75);
+                case "front" -> new Vec3(X - 0.75, Y + 2.45, Z + 0.2);
                 case "side" -> new Vec3(X + 2.9, Y + 1.6, Z + 1.5);
                 default -> new Vec3(X + 0.9, Y + 2.0, Z + 4.4);
             }, MIDDLE);
@@ -111,6 +111,7 @@ final class SplitFilm {
             DevGame.command(mc, "kill @e[tag=" + TAG + "]");
             DevGame.command(mc, "kill @e[type=minecraft:item]");
             DevGame.command(mc, "clear @s");
+            DevGame.command(mc, "kill @e[type=limbbylimb:severed_limb]");
         }));
     }
 

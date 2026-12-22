@@ -10,6 +10,7 @@ import fr.limbbylimb.client.mob.ModelChanges;
 import fr.limbbylimb.client.render.Poses;
 import fr.limbbylimb.client.render.mc1.EntityFrame;
 import fr.limbbylimb.limb.Limb;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
@@ -39,6 +40,9 @@ public final class GrabPose {
     private GrabScene asGrabber;
     @Nullable
     private GrabScene asHeld;
+    /** The body's own model, whose head and torso are drawn cut apart from the gore's side: every other is something it wears. */
+    @Nullable
+    private EntityModel<?> cutModel;
     /** The parts the held pose moved, as vanilla had them: put back once the entity is drawn ({@link #restore}). */
     private final List<Moved> moved = new ArrayList<>();
 
@@ -195,6 +199,17 @@ public final class GrabPose {
     public static SplitPose split(EntityFrame frame) {
         GrabScene held = of(frame).asHeld;
         return held == null || !held.holdsBody() ? null : held.split();
+    }
+
+    /** {@code model}, the own model of a body being split in half, is drawn cut apart this frame. */
+    public static void cut(EntityFrame frame, EntityModel<?> model) {
+        of(frame).cutModel = model;
+    }
+
+    /** How to cut {@code model} apart as something worn by a body being split in half; null if it is not one. */
+    @Nullable
+    public static SplitPose splitWorn(EntityFrame frame, EntityModel<?> model) {
+        return model == of(frame).cutModel ? null : split(frame);
     }
 
     /** Where the held body's model is placed this frame (only while it is held). */

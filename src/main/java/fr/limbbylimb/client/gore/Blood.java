@@ -378,6 +378,12 @@ public final class Blood {
         add(new Drop(at, velocity, Mth.lerp(RANDOM.nextFloat(), GoreTuning.DROP_MIN, GoreTuning.DROP_MAX * 0.8F), false));
     }
 
+    /** Blood spreading on the ground just under {@code at}, {@code size} across (blocks); nothing if there is no ground there. */
+    static void pool(ClientLevel level, Entity source, Vec3 at, float size) {
+        BlockHitResult ground = level.clip(new ClipContext(at, at.add(0.0, -0.6, 0.0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, source));
+        if (ground.getType() == HitResult.Type.BLOCK && ground.getDirection() == Direction.UP) splat(ground, size);
+    }
+
     private static void add(Drop drop) {
         if (DROPS.size() >= GoreTuning.MAX_DROPS) DROPS.remove(0);
         DROPS.add(drop);

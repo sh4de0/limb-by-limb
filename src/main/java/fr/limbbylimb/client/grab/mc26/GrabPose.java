@@ -8,9 +8,9 @@ import fr.limbbylimb.client.grab.HeldFrame;
 import fr.limbbylimb.client.grab.SplitPose;
 import fr.limbbylimb.client.mob.ModelChanges;
 import fr.limbbylimb.limb.Limb;
+import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.player.PlayerModel;
-import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.util.Mth;
@@ -44,6 +44,9 @@ public final class GrabPose {
     private GrabScene asGrabber;
     @Nullable
     private GrabScene asHeld;
+    /** The body's own model, whose head and torso are drawn cut apart from the gore's side: every other is something it wears. */
+    @Nullable
+    private Model<?> cutModel;
 
     public static GrabPose of(LivingEntityRenderState state) {
         return ((Holder) state).limbbylimb$grabPose();
@@ -57,6 +60,7 @@ public final class GrabPose {
         GrabPose pose = of(state);
         pose.asGrabber = null;
         pose.asHeld = null;
+        pose.cutModel = null;
         // Only a grab mounts a body on a player: never drawn sitting.
         if (entity.getVehicle() instanceof Player && state instanceof HumanoidRenderState humanoid) humanoid.isPassenger = false;
         GrabScene grabbing = entity instanceof Player player ? GrabClient.asGrabber(player, partialTick) : null;
@@ -81,8 +85,6 @@ public final class GrabPose {
                 state.bodyRot = frame.bodyYaw();
                 // Hanging, not sitting.
                 if (state instanceof HumanoidRenderState humanoid) humanoid.isPassenger = false;
-                // Split in half, no torso for a cape to hang from.
-                if (held.split() != null && state instanceof AvatarRenderState avatar) avatar.showCape = false;
             }
         }
         state.yRot = Mth.clamp(Mth.wrapDegrees(headYaw - state.bodyRot), -75.0F, 75.0F);
@@ -169,6 +171,17 @@ public final class GrabPose {
     public static SplitPose split(LivingEntityRenderState state) {
         GrabScene held = of(state).asHeld;
         return held == null || !held.holdsBody() ? null : held.split();
+    }
+
+    /** {@code model}, the own model of a body being split in half, is drawn cut apart this frame. */
+    public static void cut(LivingEntityRenderState state, Model<?> model) {
+        of(state).cutModel = model;
+    }
+
+    /** How to cut {@code model} apart as something worn by a body being split in half; null if it is not one. */
+    @Nullable
+    public static SplitPose splitWorn(LivingEntityRenderState state, Model<?> model) {
+        return model == of(state).cutModel ? null : split(state);
     }
 
     /** Where the held body's model is placed this frame (only while it is held). */

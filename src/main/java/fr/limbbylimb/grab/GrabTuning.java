@@ -74,7 +74,7 @@ public final class GrabTuning {
     // --- Splitting the body in half, ticks from the request ---
 
     /** The body is set down on its feet in front of the grabber. */
-    public static final int SPLIT_LOWER_TICKS = 8;
+    public static final int SPLIT_LOWER_TICKS = 7;
     /** Both hands leave the ribs and take the skull, one on each side. */
     public static final int SPLIT_REACH_TICKS = 5;
     /** Anticipation: the hands squeeze the skull. */
@@ -83,9 +83,9 @@ public final class GrabTuning {
      * The tear runs down the middle, from the top of the head to the crotch, both halves bending away; in
      * fits and starts, as the body holds and gives ({@code client.grab.SplitTear}).
      */
-    public static final int SPLIT_TEAR_TICKS = 44;
-    /** The halves come apart and fall to either side. */
-    public static final int SPLIT_FALL_TICKS = 12;
+    public static final int SPLIT_TEAR_TICKS = 45;
+    /** The halves come apart, fall to either side, bounce and come to rest. */
+    public static final int SPLIT_FALL_TICKS = 14;
     public static final int SPLIT_TEAR_TICK = SPLIT_LOWER_TICKS + SPLIT_REACH_TICKS + SPLIT_WINDUP_TICKS;
     public static final int SPLIT_APART_TICK = SPLIT_TEAR_TICK + SPLIT_TEAR_TICKS;
     public static final int SPLIT_LAID_TICK = SPLIT_APART_TICK + SPLIT_FALL_TICKS;

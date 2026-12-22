@@ -1,6 +1,7 @@
 package fr.limbbylimb.client.gore;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.limbbylimb.client.grab.HeldFrame;
 import fr.limbbylimb.client.grab.SplitPose;
 import fr.limbbylimb.client.render.DrawTarget;
@@ -43,6 +44,13 @@ public final class SplitRenderer {
     public record Stumps(Function<Limb, ModelPart> parts, Predicate<Limb> present, BodyShape shape, Predicate<Limb> showsOuterLayer,
                          int seed) {}
 
+    /**
+     * A model drawn over a split body, posed like it (its armour, its outer clothes, its eyes, its cape):
+     * its root (null if its parts hang from nothing that moves), the parts of its head and torso, the limbs
+     * the body still has (each with its outer layer).
+     */
+    public record Layer(@Nullable ModelPart root, List<ModelPart> headAndTorso, List<ModelPart> limbs) {}
+
     private SplitRenderer() {}
 
     /**
@@ -55,6 +63,19 @@ public final class SplitRenderer {
             return;
         }
         draw(SplitMesh.of(body, split), body.texture(), body.light(), body.overlay(), poseStack, target);
+    }
+
+    /**
+     * The head and torso of {@code layer}, which its model's own draw has just left out, cut and bent with
+     * the body into the same {@code buffer}; once laid, the layer is kept with the halves of {@code entity},
+     * drawn with {@code type} (null: it cannot be drawn on its own, and goes).
+     */
+    public static void drawLayer(Layer layer, SplitPose split, @Nullable Entity entity, @Nullable RenderType type, PoseStack poseStack,
+                                 VertexConsumer buffer, int light, int overlay, int color) {
+        GoreQuads.emit(SplitMesh.layer(layer, split, SplitMesh.BOTH).skin, poseStack.last(), buffer, light, overlay, color);
+        if (split.isLaid() && entity != null && type != null) {
+            SplitRemains.keepLayer(entity, SplitMesh.layer(layer, split, 1.0F), SplitMesh.layer(layer, split, -1.0F), type, color);
+        }
     }
 
     /** Draws {@code mesh} in model space, as {@code poseStack} places it. */
