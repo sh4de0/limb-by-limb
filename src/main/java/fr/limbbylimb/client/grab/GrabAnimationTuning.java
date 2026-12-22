@@ -158,7 +158,7 @@ final class GrabAnimationTuning {
     static final float SPLIT_LEG_BRACE = 5.0F;
     /** Lying on the ground, an arm is thrown forwards this far (the other half as far back), a leg a little (degrees). */
     static final float SPLIT_ARM_REST = 55.0F;
-    static final float SPLIT_LEG_REST = 11.0F;
+    static final float SPLIT_LEG_REST = 7.0F;
     /**
      * Straining at the skull, each hand slips once, this long into the tear: it slides up this far
      * (pixels), and takes hold again.
