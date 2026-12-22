@@ -116,6 +116,8 @@ final class GrabAnimationTuning {
     static final float SHAKE_FREQUENCY = 0.62F;
     /** After the snap the hand carries on this far along the pull, then comes back. */
     static final float FOLLOW_THROUGH = 6.5F;
+    /** With arms of normal length: already stretched out at the snap, any further would bring the body into the grabber. */
+    static final float SHORT_FOLLOW_THROUGH = 1.0F;
     /** A torn-off limb goes on from where the hand had it if it shows up within this long of the snap. */
     static final int HAND_OVER_TICKS = 3;
     /** If the limb has not gone this long after its snap was due, the tear is over all the same. */

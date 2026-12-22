@@ -820,7 +820,8 @@ public final class GrabScene {
                 return out.lerp(ribs, smooth((sinceThrow - GrabTuning.HEAD_FOLLOW_TICKS) / GrabTuning.HEAD_RETURN_TICKS));
             }
             if (!snapped) return reaching(ribs, limbGrip);
-            float follow = GrabAnimationTuning.FOLLOW_THROUGH * easeOut(sinceSnap / GrabTuning.TEAR_FOLLOW_TICKS);
+            float reach = GrabGeometry.longArms() ? GrabAnimationTuning.FOLLOW_THROUGH : GrabAnimationTuning.SHORT_FOLLOW_THROUGH;
+            float follow = reach * easeOut(sinceSnap / GrabTuning.TEAR_FOLLOW_TICKS);
             Vector3f out = new Vector3f(GrabGeometry.pullDirection(limb)).mul(follow).add(snapGrip);
             return out.lerp(ribs, smooth((sinceSnap - GrabTuning.TEAR_FOLLOW_TICKS) / GrabTuning.TEAR_RETURN_TICKS));
         }
