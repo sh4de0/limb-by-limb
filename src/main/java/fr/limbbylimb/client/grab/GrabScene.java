@@ -361,7 +361,7 @@ public final class GrabScene {
         for (Limb arm : new Limb[] {Limb.RIGHT_ARM, Limb.LEFT_ARM}) {
             // The grabber's right hand holds the held player's left side, facing them.
             float side = arm.isRight() ? 1.0F : -1.0F;
-            Vector3f ribs = new Vector3f(side * GrabAnimationTuning.TORSO_GRIP_SIDE, GrabAnimationTuning.TORSO_GRIP_Y, GrabAnimationTuning.TORSO_GRIP_DEPTH);
+            Vector3f ribs = ribs(arm);
             if (tear.limb != null && arm == tear.hand) ribs = tear.hand(ribs, tornGrip);
             else if (tear.limb != null) ribs.lerp(bracingHand(tear.limb, side).add(0.0F, head ? neck.y() : 0.0F, 0.0F), tear.brace);
             handHeld[arm.ordinal()] = ribs;
@@ -489,6 +489,13 @@ public final class GrabScene {
         headWeight = tear.agony;
     }
 
+    /** Where the grabber's {@code arm} holds the body hanging, on its ribs (held player's model pixels). */
+    private static Vector3f ribs(Limb arm) {
+        // The grabber's right hand holds the held player's left side, facing them.
+        float side = arm.isRight() ? 1.0F : -1.0F;
+        return new Vector3f(side * GrabAnimationTuning.TORSO_GRIP_SIDE, GrabAnimationTuning.TORSO_GRIP_Y, GrabAnimationTuning.TORSO_GRIP_DEPTH);
+    }
+
     /** Where the hand that does not pull pushes on the body (held player's model pixels), on its {@code side}. */
     private static Vector3f bracingHand(Limb torn, float side) {
         if (torn.isHead()) {
@@ -527,7 +534,7 @@ public final class GrabScene {
     }
 
     /**
-     * A split, {@code now}: the body set down straight under where it hung ({@code liftedFeet}), standing,
+     * A split, {@code now}: the body set down under where it is held ({@code liftedFeet}), standing,
      * its head facing the grabber; both hands go from its ribs to either side of its skull and
      * pull the halves apart as {@link SplitPose} bends them, letting go as they come apart.
      */
@@ -545,13 +552,17 @@ public final class GrabScene {
         float shift = held == null ? 0.0F : LimbBodies.torsoTop(held);
         SplitPose split = SplitMotion.pose(t, hold.heldId, shift);
 
-        // Straight down from where it hung, onto the grabber's ground: it falls there, not back towards them.
+        // From where it was drawn hanging, within the grabber's reach, to the ground under where it is held.
+        float tiltPivot = HeldFrame.heightOf(GrabAnimationTuning.TORSO_GRIP_Y);
+        Vector3f[] hanging = new Vector3f[LIMBS];
+        for (Limb arm : new Limb[] {Limb.RIGHT_ARM, Limb.LEFT_ARM}) hanging[arm.ordinal()] = ribs(arm);
+        Vec3 pulledIn = pullIn(new HeldFrame(liftedFeet, yaw, heldScale, GoreTuning.JOLT_PIVOT_HEIGHT, new float[2], tiltPivot, tilt),
+                grabberFrame, hanging, armScale(1.0F), grabberScale);
         Vec3 ground = new Vec3(liftedFeet.x, grabberFeet.y, liftedFeet.z);
-        Vec3 feet = liftedFeet.lerp(ground, lower);
+        Vec3 feet = liftedFeet.add(pulledIn).lerp(ground, lower);
         float yawToGrabber = GrabGeometry.heldYaw(grabberYaw);
         yaw = Mth.rotLerp(lower, yaw, yawToGrabber);
         float[] settled = {tilt[0] * (1.0F - lower), tilt[1] * (1.0F - lower)};
-        float tiltPivot = HeldFrame.heightOf(GrabAnimationTuning.TORSO_GRIP_Y);
 
         GrabScene draft = new GrabScene(true, new HeldFrame(feet, yaw, heldScale, GoreTuning.JOLT_PIVOT_HEIGHT, new float[2], tiltPivot, settled),
                 1.0F, 0.0F, 1.0F);
@@ -568,11 +579,10 @@ public final class GrabScene {
         for (Limb arm : new Limb[] {Limb.RIGHT_ARM, Limb.LEFT_ARM}) {
             // The grabber's right hand on the held body's left half.
             float side = arm.isRight() ? 1.0F : -1.0F;
-            Vector3f ribs = new Vector3f(side * GrabAnimationTuning.TORSO_GRIP_SIDE, GrabAnimationTuning.TORSO_GRIP_Y, GrabAnimationTuning.TORSO_GRIP_DEPTH);
             float x = side * (GrabAnimationTuning.SPLIT_GRIP_SIDE - GrabAnimationTuning.SPLIT_SQUEEZE * squeeze);
             float slip = GrabAnimationTuning.SPLIT_SLIP * SplitMotion.slip(arm, t);
             Vector3f skull = split.place(side, x, GrabAnimationTuning.SPLIT_GRIP_Y + shift - slip, -0.4F * slip, new Vector3f());
-            Vector3f hand = new Vector3f(ribs).lerp(skull, grip);
+            Vector3f hand = ribs(arm).lerp(skull, grip);
             float arc = GrabAnimationTuning.REACH_ARC * Mth.sin(Mth.PI * grip);
             handHeld[arm.ordinal()] = hand.add(side * arc, -0.5F * arc, -0.5F * arc);
         }
