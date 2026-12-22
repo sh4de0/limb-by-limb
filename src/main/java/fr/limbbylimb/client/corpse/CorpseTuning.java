@@ -30,8 +30,18 @@ final class CorpseTuning {
     static final float TURN_AT_RANDOM = 18.0F;
 
     /** Its lowest point sits this far above the ground, outer clothes and armour under it: not in the plane of the ground's top. */
-    static final float GROUND_GAP = 0.35F;
-    static final float ARMOUR_THICKNESS = 1.1F;
+    static final float GROUND_GAP = 0.5F;
+    static final float ARMOUR_THICKNESS = 1.3F;
+
+    /**
+     * How far each limb lies above the plane of the torso (in the order of {@code Limb.LIMBS}): lying flat, a limb
+     * turned into the torso or another limb would have its faces in the same plane as theirs. No two of these differ
+     * by as much as two of what they are drawn with do (sleeves 0.25, leggings 0.4 and 0.5, boots 0.9, chestplate 1).
+     */
+    static final float[] LIMB_LIFTS = {0.08F, 0.4F, 0.04F, 0.37F};
+    /** Bodies lying across each other are not at the same height either: one of so many, this far apart. */
+    static final int BODY_LIFTS = 8;
+    static final float BODY_LIFT_STEP = 0.05F;
 
     /** What is under it: this far across (half, blocks at a player's size), this thick, at these shares of its length. */
     static final double FOOTPRINT_HALF = 0.17;

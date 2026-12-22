@@ -12,6 +12,7 @@ import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 /**
@@ -26,13 +27,16 @@ final class Sprawl {
     final boolean faceDown;
     /** The turn of each limb, lying (xRot, yRot, zRot). */
     final float[][] limbs;
+    /** How far each part is from its place towards the back (model pixels, as {@link BodyPose#depths}). */
+    final float[] depths;
     /** What it rests on, for the feet at the place it was chosen for. */
     final List<AABB> footprints;
 
-    private Sprawl(Quaternionf turn, boolean faceDown, float[][] limbs, List<AABB> footprints) {
+    private Sprawl(Quaternionf turn, boolean faceDown, float[][] limbs, float[] depths, List<AABB> footprints) {
         this.turn = turn;
         this.faceDown = faceDown;
         this.limbs = limbs;
+        this.depths = depths;
         this.footprints = footprints;
     }
 
@@ -42,11 +46,12 @@ final class Sprawl {
     /**
      * For a body now turned as {@code from}, its feet at {@code feet} (world), {@code length} blocks from feet
      * to neck, {@code size} times a player's; {@code pushedBack}: something in front of it, it falls on its back;
-     * {@code holds}: which arms hold something, laid flat with it; {@code droop}: how far down a limb goes to
+     * {@code holds}: which arms hold something, laid flat with it; {@code middles}: how far each limb's middle
+     * is to the side of its pivot (model pixels, {@code +x}); {@code droop}: how far down a limb goes to
      * touch the ground, from its middle (radians).
      */
     static Sprawl choose(ClientLevel level, Quaternionf from, Vec3 feet, double length, double size, boolean pushedBack,
-                         Predicate<Limb> holds, float armDroop, float legDroop, RandomSource random) {
+                         Predicate<Limb> holds, Function<Limb, Float> middles, float armDroop, float legDroop, RandomSource random) {
         Vector3f up = from.transform(new Vector3f(0.0F, 1.0F, 0.0F));
         Vector3f back = from.transform(new Vector3f(0.0F, 0.0F, 1.0F));
         float chance = random.nextFloat();
@@ -74,7 +79,8 @@ final class Sprawl {
         }
         Quaternionf turn = new Quaternionf().rotationY((float) Math.toRadians(180.0F - (best.faceDown ? best.yaw : best.yaw + 180.0F)))
                 .rotateX(best.faceDown ? -Mth.HALF_PI : Mth.HALF_PI);
-        return new Sprawl(turn, best.faceDown, limbs(best.faceDown, holds, armDroop, legDroop, random), best.footprints);
+        float[][] limbs = limbs(best.faceDown, holds, armDroop, legDroop, random);
+        return new Sprawl(turn, best.faceDown, limbs, depths(best.faceDown, limbs, middles), best.footprints);
     }
 
     /** The yaw an entity facing along {@code direction} would have. */
@@ -117,6 +123,16 @@ final class Sprawl {
             y -= 0.04;
         }
         return feet.y;
+    }
+
+    /** Each limb a little above the torso, at its own height; one turned over on its side brought back to the middle of the body's depth. */
+    private static float[] depths(boolean faceDown, float[][] limbs, Function<Limb, Float> middles) {
+        float[] depths = new float[limbs.length];
+        for (Limb limb : Limb.LIMBS) {
+            float lift = CorpseTuning.LIMB_LIFTS[limb.ordinal()];
+            depths[limb.ordinal()] = (faceDown ? lift : -lift) + middles.apply(limb) * Mth.sin(limbs[limb.ordinal()][1]);
+        }
+        return depths;
     }
 
     private static float[][] limbs(boolean faceDown, Predicate<Limb> holds, float armDroop, float legDroop, RandomSource random) {

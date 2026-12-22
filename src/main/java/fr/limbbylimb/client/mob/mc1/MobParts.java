@@ -6,6 +6,7 @@ import fr.limbbylimb.mixin.client.IllagerModelAccessor;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.IllagerModel;
+import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
 import org.jetbrains.annotations.Nullable;
 
@@ -54,5 +55,7 @@ public record MobParts(@Nullable ModelPart root, ModelPart head, ModelPart body,
     public void copyOuterLayers() {
         if (humanoid == null) return;
         for (Limb limb : Limb.values()) outerLayer(limb).copyFrom(part(limb));
+        // A piglin's.
+        if (humanoid instanceof PlayerModel<?> player) player.jacket.copyFrom(player.body);
     }
 }

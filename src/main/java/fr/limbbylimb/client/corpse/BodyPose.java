@@ -36,6 +36,8 @@ public final class BodyPose {
     /** Each part's place (model pixels), as taken; and how far from it to the model's own rest place it is (0 to 1). */
     final float[][] pivots = new float[PARTS][3];
     float settled;
+    /** How far each part is moved from there along the body's depth, towards its back (model pixels). */
+    final float[] depths = new float[PARTS];
     /** When it was taken (the corpses' clock). */
     float time;
 
@@ -57,6 +59,7 @@ public final class BodyPose {
             copy.turns[i] = turns[i].clone();
             copy.pivots[i] = pivots[i].clone();
         }
+        System.arraycopy(depths, 0, copy.depths, 0, PARTS);
         copy.settled = settled;
         copy.time = time;
         return copy;
@@ -95,7 +98,8 @@ public final class BodyPose {
             remember.accept(part);
             part.setRotation(turns[i][0], turns[i][1], turns[i][2]);
             Vector3f rest = ModelShapes.pivot(part);
-            part.setPos(Mth.lerp(settled, pivots[i][0], rest.x), Mth.lerp(settled, pivots[i][1], rest.y), Mth.lerp(settled, pivots[i][2], rest.z));
+            part.setPos(Mth.lerp(settled, pivots[i][0], rest.x), Mth.lerp(settled, pivots[i][1], rest.y), 
+                    Mth.lerp(settled, pivots[i][2], rest.z) + depths[i]);
         }
     }
 }

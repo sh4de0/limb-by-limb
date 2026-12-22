@@ -78,7 +78,8 @@ public final class Corpse {
         this.scale = ownScale(dead);
         BodyShape shape = BodyLooks.drawnShape(dead.getUUID());
         float torso = shape == null ? 2.0F : shape.torsoHalfDepth();
-        this.halfDepth = (torso + (armour[0].isEmpty() ? CorpseTuning.GROUND_GAP : CorpseTuning.ARMOUR_THICKNESS)) * pixel;
+        float lift = Math.floorMod(dead.getId() + earlier, CorpseTuning.BODY_LIFTS) * CorpseTuning.BODY_LIFT_STEP;
+        this.halfDepth = (torso + (isBare() ? CorpseTuning.GROUND_GAP : CorpseTuning.ARMOUR_THICKNESS) + lift) * pixel;
         this.length = (SOLES - NeckPlaces.of(dead).y()) * pixel;
 
         Vector3f up = start.turn.transform(new Vector3f(0.0F, 1.0F, 0.0F));
@@ -86,7 +87,7 @@ public final class Corpse {
         // The same on every client, and not the same again for a player who dies where they did ({@code earlier}).
         RandomSource random = RandomSource.create(dead.getUUID().getLeastSignificantBits() * 31L + Math.round(from.x * 2.0) * 7L + Math.round(from.z * 2.0) + earlier * 101L);
         double size = pixel / Limb.PIXEL;
-        this.sprawl = Sprawl.choose(level, start.turn, from, length, size, held, this::holdsItem, droop(shape, torso, Limb.RIGHT_ARM),
+        this.sprawl = Sprawl.choose(level, start.turn, from, length, size, held, this::holdsItem, limb -> middle(shape, limb), droop(shape, torso, Limb.RIGHT_ARM),
                 droop(shape, torso, Limb.RIGHT_LEG), random);
         double ground = sprawl.footprints.get(0).minY - 0.02;
         this.rise = Math.max(0.0, ground - from.y);
@@ -114,7 +115,20 @@ public final class Corpse {
         return (float) Math.asin(Mth.clamp((torso - Math.max(Math.abs(box.z0()), Math.abs(box.z1()))) / box.bottom(), 0.0F, 0.3F));
     }
 
+    /** How far {@code limb}'s middle is to the side of where it hangs from (model pixels). */
+    private static float middle(@Nullable BodyShape shape, Limb limb) {
+        if (shape == null) return limb.axisX(false);
+        BodyShape.LimbBox box = shape.limb(limb);
+        return (box.x0() + box.x1()) / 2.0F;
+    }
+
+    private boolean isBare() {
+        for (ItemStack worn : armour) if (!worn.isEmpty()) return false;
+        return true;
+    }
+
     private boolean holdsItem(Limb arm) {
+        if (!isPresent(arm)) return false;
         boolean main = body.getMainArm() == (arm.isRight() ? HumanoidArm.RIGHT : HumanoidArm.LEFT);
         return !(main ? body.getMainHandItem() : body.getOffhandItem()).isEmpty();
     }
@@ -149,6 +163,7 @@ public final class Corpse {
                 drawn.turns[part][axis] = Mth.lerp(follow, from, to);
                 drawn.pivots[part][axis] = start.pivots[part][axis];
             }
+            drawn.depths[part] = sprawl.depths[part] * follow;
         }
         for (Limb limb : Limb.LIMBS) {
             // Left behind by the falling body: in front of it on its back, behind on its face.
