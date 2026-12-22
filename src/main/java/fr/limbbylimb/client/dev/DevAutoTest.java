@@ -150,6 +150,7 @@ public final class DevAutoTest {
         all.addAll(HandicapSteps.steps(mc));
         all.addAll(MobSteps.steps(mc));
         all.addAll(SplitSteps.steps(mc));
+        all.addAll(WoundSteps.steps(mc));
         all.addAll(SettingsScreenSteps.steps(mc));
         all.add(endStep(mc));
         return all.toArray(new Step[0]);
