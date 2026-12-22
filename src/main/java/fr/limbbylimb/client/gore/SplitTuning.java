@@ -15,13 +15,13 @@ final class SplitTuning {
     static final float RIB_OUT_MAX = 1.15F;
     static final float SPLINTER_OUT = 0.7F;
     /** Share of the skull's edge, and of the spine, that is splintered. */
-    static final float SPLINTERS = 0.14F;
+    static final float SPLINTERS = 0.09F;
 
     // --- The skin and clothes peeling off the edge (SplitMesh) ---
 
     /** A flap at most every this many steps of the edge, up to this long (cloth: longer), once the halves have opened over this. */
-    static final int FLAP_STEPS = 5;
-    static final float FLAP_LENGTH = 1.4F;
+    static final int FLAP_STEPS = 6;
+    static final float FLAP_LENGTH = 1.5F;
     static final float CLOTH_FLAP_LENGTH = 1.9F;
     static final float FLAP_OPENS = 4.0F;
     /** It curls outwards: its first half this far off the skin's plane, its end further. */
@@ -44,9 +44,9 @@ final class SplitTuning {
     /** Slack, it sags; a loop of gut hangs this much longer than the gap. */
     static final float GUT_SLACK = 1.35F;
     /** Snapped, each end shrinks back to this share of its length over this long (ticks), at most this long (pixels). */
-    static final float RECOIL_SHARE = 0.62F;
+    static final float RECOIL_SHARE = 0.8F;
     static final float RECOIL_TICKS = 1.2F;
-    static final float END_LONGEST = 3.2F;
+    static final float END_LONGEST = 4.2F;
     static final float GUT_LONGEST = 5.0F;
     /** It then swings about the way it hangs: how fast it settles, its period (ticks), how much later each segment follows. */
     static final float SWING_DAMPING = 4.5F;

@@ -342,8 +342,8 @@ public final class GrabClient {
                     case SKULL_HOLD -> play(held, cry(held), 0.9F, 1.45F);
                     // Little breath left.
                     case STERNUM_STRAIN -> play(held, cry(held), 0.6F, 0.95F);
-                    case CROWN_CRACK, SKULL_SHATTER, PELVIS_CRACK -> bleed(scene, gore, 12, 2);
-                    case UPPER_RIB_SNAP, LOWER_RIB_SNAP -> bleed(scene, gore, 6, 1);
+                    case CROWN_CRACK, SKULL_SHATTER, PELVIS_CRACK -> bleed(scene, gore, 9, 2);
+                    case UPPER_RIB_SNAP, LOWER_RIB_SNAP -> bleed(scene, gore, 4, 1);
                     default -> {}
                 }
                 hold.splitJerk = 0;
@@ -352,15 +352,15 @@ public final class GrabClient {
             if (tear.jerk() > hold.splitJerk) {
                 hold.splitJerk = tear.jerk();
                 crackSound(held.level(), at, kind, hold.splitJerk, hold.random());
-                if (hold.splitStage > 0 || hold.splitJerk > 1) bleed(scene, gore, 3, 0);
+                if (hold.splitStage > 0 || hold.splitJerk > 1) bleed(scene, gore, 2, 0);
             }
-            if (tear.kind() == SplitTear.Kind.RIP) bleed(scene, gore, 4, (int) ticks % 2);
+            if (tear.kind() == SplitTear.Kind.RIP) bleed(scene, gore, 2, (int) ticks % 2);
             drip(scene, gore, hold);
         }
         if (ticks == GrabTuning.SPLIT_APART_TICK) {
             GrabScene scene = GrabScene.compute(hold, grabber, held, 1.0F);
             tearSound(held.level(), scene.splitTear() != null ? scene.splitTear() : held.position(), null, kind, hold.random());
-            bleed(scene, gore, 14, 3);
+            bleed(scene, gore, 10, 3);
         }
         for (float side : new float[] {1.0F, -1.0F}) {
             if (ticks != Mth.ceil(SplitMotion.impact(side, hold.heldId))) continue;
@@ -483,7 +483,7 @@ public final class GrabClient {
             for (float y : new float[] {split.top() + 4.0F, split.top() + 11.0F, split.top() + 17.0F}) {
                 Vec3 from = scene.heldFrame().toWorld(split.place(side, -side * 0.3F, y, 0.0F, new Vector3f()));
                 Vec3 out = scene.heldFrame().toWorld(split.place(side, -side * 4.0F, y - 2.0F, 0.0F, new Vector3f())).subtract(from);
-                Blood.burst(from, out, Vec3.ZERO, 6, y < split.top() + 5.0F ? 0 : 1);
+                Blood.burst(from, out, Vec3.ZERO, 4, y < split.top() + 5.0F ? 0 : 1);
             }
         } else if (!kind.bleeds()) {
             playAt(level, at, SoundEvents.BONE_BLOCK_STEP, 0.90F, pitch + 0.1F);

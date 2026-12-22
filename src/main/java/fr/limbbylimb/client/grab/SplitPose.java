@@ -50,7 +50,7 @@ public final class SplitPose {
     /** Fully torn this far above the end of the crack. */
     private static final float JAG_OPENS = 1.0F;
     /** The crack ahead of the tear: how far each half has moved off the other along it, and over how long it opens so (pixels). */
-    private static final float CRACK_WIDTH = 0.17F;
+    private static final float CRACK_WIDTH = 0.22F;
     private static final float CRACK_OPENS = 3.0F;
 
     private final float shift;

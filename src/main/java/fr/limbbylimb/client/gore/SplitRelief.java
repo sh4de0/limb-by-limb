@@ -158,8 +158,8 @@ final class SplitRelief {
             case 'V' -> new Stuff(GoreMaterial.VERTEBRA, WHITE, 0.8F, 0.08F, 0.12F, true);
             case 'D' -> new Stuff(GoreMaterial.DISC, WHITE, 0.6F, 0.25F, 0.0F, false);
             case 'v' -> new Stuff(GoreMaterial.DISC, 0xF0D8B0, 0.45F, 0.5F, 0.0F, false);
-            case 'b' -> new Stuff(GoreMaterial.SINEW, BRAIN, 0.3F, 0.3F, 0.15F, false);
-            case 'g' -> new Stuff(GoreMaterial.SINEW, GROOVE, 0.3F, 0.65F, 0.1F, false);
+            case 'b' -> new Stuff(GoreMaterial.SINEW, BRAIN, 0.3F, 0.3F, 0.08F, false);
+            case 'g' -> new Stuff(GoreMaterial.SINEW, GROOVE, 0.3F, 0.6F, 0.06F, false);
             case 'c' -> new Stuff(GoreMaterial.FLESH, BRAIN, 0.3F, 0.45F, 0.2F, false);
             case 't' -> new Stuff(GoreMaterial.WOUND_EDGE, TONGUE, 0.3F, 0.1F, 0.1F, false);
             case 'l' -> new Stuff(GoreMaterial.FLESH, LUNG, 0.3F, 1.0F, 0.15F, false);
@@ -169,7 +169,7 @@ final class SplitRelief {
             case 'j' -> new Stuff(GoreMaterial.FLESH_DARK, GUT, 0.3F, 0.65F, 0.1F, false);
             case 'o' -> new Stuff(GoreMaterial.CAVITY, WHITE, 0.25F, 1.35F, 0.2F, false);
             case '.' -> new Stuff(gore ? GoreMaterial.CLOT : GoreMaterial.CAVITY, WHITE, 0.25F, 1.1F, 0.2F, false);
-            default -> new Stuff(GoreMaterial.FLESH, WHITE, 0.42F, 0.25F, 0.2F, false);
+            default -> new Stuff(GoreMaterial.FLESH, WHITE, 0.42F, 0.25F, 0.1F, false);
         };
     }
 

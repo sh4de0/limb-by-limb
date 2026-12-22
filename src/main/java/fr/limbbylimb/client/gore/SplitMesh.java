@@ -139,6 +139,7 @@ final class SplitMesh {
             for (ModelPart part : body.limbs()) if (Math.signum(part.x) == only) mesh.rigid(part, root);
         }
         mesh.stumps(body.stumps(), split, root);
+        mesh.cut.replaceAll(SplitMesh::facing);
         return mesh;
     }
 
@@ -305,10 +306,10 @@ final class SplitMesh {
         int seed = split.seed() + 60 + (edge == Edge.CLOTH ? 5 : 0) + (side > 0.0F ? 1 : 0) + (normal.z > 0.0F ? 2 : 0);
         int tongue = Math.floorDiv(step, SplitTuning.FLAP_STEPS);
         float size = SplitPose.noise(seed, tongue);
-        if (size < -0.2F) return;
+        if (size < 0.0F) return;
         float across = (Math.floorMod(step, SplitTuning.FLAP_STEPS) + 0.5F) / SplitTuning.FLAP_STEPS;
         float length = (edge == Edge.CLOTH ? SplitTuning.CLOTH_FLAP_LENGTH : SplitTuning.FLAP_LENGTH) * (0.6F + 0.4F * size)
-                * Mth.sin(Mth.PI * across) * (0.85F + 0.15F * SplitPose.noise(seed + 9, step)) * open;
+                * Mth.sin(Mth.PI * across) * (0.92F + 0.08F * SplitPose.noise(seed + 9, step)) * open;
         if (length < 0.15F) return;
         // The texels next to the edge, going back into the half.
         float[] near = null;
@@ -457,6 +458,15 @@ final class SplitMesh {
             }
         }
         return out;
+    }
+
+    /** {@code quad} with its corners wound around its normal, as vanilla's: since 26.1, a face seen from the other way round is lit as its back. */
+    private static TornMesh.Quad facing(TornMesh.Quad quad) {
+        float[][] c = quad.corners();
+        Vector3f across = new Vector3f(c[2][0] - c[0][0], c[2][1] - c[0][1], c[2][2] - c[0][2]);
+        Vector3f down = new Vector3f(c[3][0] - c[1][0], c[3][1] - c[1][1], c[3][2] - c[1][2]);
+        if (across.cross(down).dot(quad.normal()) >= 0.0F) return quad;
+        return new TornMesh.Quad(new float[][] {c[3], c[2], c[1], c[0]}, quad.normal(), quad.color());
     }
 
     /** A convex polygon as quads (a fan of triangles, each a quad with its last corner twice), as the entity render types draw them. */

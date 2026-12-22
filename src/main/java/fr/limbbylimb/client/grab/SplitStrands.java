@@ -26,21 +26,21 @@ public final class SplitStrands {
     private record Patch(Kind kind, int count, float y0, float y1, float z0, float z1, float width0, float width1, float gap0, float gap1) {}
 
     private static final Patch[] PATCHES = {
-            new Patch(Kind.FIBRE, 9, -7.0F, -0.5F, -3.2F, 3.2F, 0.18F, 0.3F, 0.8F, 2.4F),
-            new Patch(Kind.FIBRE, 9, 0.0F, 3.0F, -1.7F, 1.7F, 0.2F, 0.4F, 0.9F, 3.0F),
-            new Patch(Kind.FIBRE, 12, 3.0F, 7.5F, -1.7F, 1.7F, 0.2F, 0.4F, 0.9F, 3.2F),
-            new Patch(Kind.FIBRE, 14, 7.5F, 11.8F, -1.7F, 1.7F, 0.2F, 0.45F, 1.0F, 3.8F),
-            new Patch(Kind.TENDON, 2, -0.2F, 1.4F, -0.6F, 1.6F, 0.6F, 0.8F, 3.2F, 5.0F),
-            new Patch(Kind.TENDON, 1, 2.2F, 3.4F, -1.5F, -1.0F, 0.5F, 0.7F, 2.8F, 3.8F),
-            new Patch(Kind.TENDON, 1, 5.0F, 7.0F, 0.7F, 1.4F, 0.6F, 0.8F, 3.0F, 4.6F),
-            new Patch(Kind.TENDON, 2, 10.6F, 11.7F, -1.2F, 1.4F, 0.6F, 0.9F, 3.4F, 5.0F),
+            new Patch(Kind.FIBRE, 10, -7.0F, -0.5F, -3.2F, 3.2F, 0.2F, 0.32F, 0.9F, 3.0F),
+            new Patch(Kind.FIBRE, 10, 0.0F, 3.0F, -1.7F, 1.7F, 0.22F, 0.44F, 1.2F, 4.8F),
+            new Patch(Kind.FIBRE, 13, 3.0F, 7.5F, -1.7F, 1.7F, 0.22F, 0.44F, 1.2F, 5.0F),
+            new Patch(Kind.FIBRE, 16, 7.5F, 11.8F, -1.7F, 1.7F, 0.22F, 0.48F, 1.4F, 5.2F),
+            new Patch(Kind.TENDON, 2, -0.2F, 1.4F, -0.6F, 1.6F, 0.6F, 0.8F, 5.0F, 8.0F),
+            new Patch(Kind.TENDON, 1, 2.2F, 3.4F, -1.5F, -1.0F, 0.5F, 0.7F, 4.0F, 6.0F),
+            new Patch(Kind.TENDON, 1, 5.0F, 7.0F, 0.7F, 1.4F, 0.6F, 0.8F, 5.0F, 8.0F),
+            new Patch(Kind.TENDON, 2, 10.6F, 11.7F, -1.2F, 1.4F, 0.6F, 0.9F, 4.5F, 7.5F),
             new Patch(Kind.GUT, 1, 8.0F, 8.6F, -1.4F, -0.9F, 0.75F, 0.9F, 6.0F, 7.5F),
             new Patch(Kind.GUT, 1, 9.2F, 9.9F, -1.2F, -0.4F, 0.8F, 1.0F, 7.0F, 9.0F),
     };
     /** Sheets: the height of the top of each, its depth, how many strips, and the gap its last strip snaps at. */
     private static final float[][] SHEETS = {
-            {-1.4F, -2.2F, 4, 2.2F}, {0.4F, 1.5F, 4, 2.6F}, {2.0F, -1.7F, 3, 2.0F}, {4.6F, 1.8F, 4, 2.4F},
-            {6.8F, -1.75F, 5, 3.6F}, {8.0F, 0.6F, 4, 3.4F}, {9.0F, 1.8F, 5, 3.8F}, {9.6F, -1.7F, 4, 3.6F}
+            {-1.4F, -2.2F, 4, 2.8F}, {0.4F, 1.5F, 4, 3.2F}, {2.0F, -1.7F, 3, 2.6F}, {4.6F, 1.8F, 4, 3.2F},
+            {6.6F, -1.75F, 6, 5.2F}, {8.0F, 0.6F, 4, 4.6F}, {8.6F, 1.8F, 6, 5.4F}, {9.4F, -1.7F, 5, 5.0F}
     };
     /** The height of a sheet's strip. */
     private static final float STRIP = 0.5F;
