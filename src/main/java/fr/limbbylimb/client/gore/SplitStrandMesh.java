@@ -94,8 +94,8 @@ final class SplitStrandMesh {
         float lean = 0.35F * SplitPose.noise(strand.pick(), 5);
         for (int i = 1; i <= segments; i++) {
             float t = Math.max(0.0F, since - SplitTuning.SWING_LAG * (i - 1));
-            // From where it was pulled, over to the other half, down to hanging: swinging past, less and less.
-            float swing = Mth.HALF_PI * (float) Math.exp(-t / SplitTuning.SWING_DAMPING) * Mth.cos(Mth.TWO_PI * t / SplitTuning.SWING_PERIOD) * still;
+            // From where it was pulled, over to the other half, down to hanging: swinging past, less and less, its end the heaviest.
+            float swing = SplitTuning.SWING_FROM * (1.0F - 0.45F * i / segments) * (float) Math.exp(-t / SplitTuning.SWING_DAMPING) * Mth.cos(Mth.TWO_PI * t / SplitTuning.SWING_PERIOD) * still;
             Vector3f direction = new Vector3f(DOWN).mul(Mth.cos(swing)).add(-side * Mth.sin(swing), 0.0F, lean);
             // Not into the half: along its cut instead.
             float into = direction.dot(open);

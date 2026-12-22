@@ -48,7 +48,8 @@ final class SplitTuning {
     static final float RECOIL_TICKS = 1.2F;
     static final float END_LONGEST = 4.2F;
     static final float GUT_LONGEST = 5.0F;
-    /** It then swings about the way it hangs: how fast it settles, its period (ticks), how much later each segment follows. */
+    /** It then swings about the way it hangs: from how far (radians), how fast it settles, its period (ticks), how much later each segment follows. */
+    static final float SWING_FROM = 1.15F;
     static final float SWING_DAMPING = 2.6F;
     static final float SWING_PERIOD = 5.0F;
     static final float SWING_LAG = 0.35F;
