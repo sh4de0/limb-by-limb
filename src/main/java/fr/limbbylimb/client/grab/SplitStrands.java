@@ -34,8 +34,8 @@ public final class SplitStrands {
             new Patch(Kind.TENDON, 1, 2.2F, 3.4F, -1.5F, -1.0F, 0.5F, 0.7F, 4.0F, 6.0F),
             new Patch(Kind.TENDON, 1, 5.0F, 7.0F, 0.7F, 1.4F, 0.6F, 0.8F, 5.0F, 8.0F),
             new Patch(Kind.TENDON, 2, 10.6F, 11.7F, -1.2F, 1.4F, 0.6F, 0.9F, 4.5F, 7.5F),
-            new Patch(Kind.GUT, 1, 8.0F, 8.6F, -1.4F, -0.9F, 0.75F, 0.9F, 6.0F, 7.5F),
-            new Patch(Kind.GUT, 1, 9.2F, 9.9F, -1.2F, -0.4F, 0.8F, 1.0F, 7.0F, 9.0F),
+            new Patch(Kind.GUT, 1, 8.0F, 8.6F, -1.4F, -0.9F, 0.5F, 0.6F, 6.0F, 7.5F),
+            new Patch(Kind.GUT, 1, 9.2F, 9.9F, -1.2F, -0.4F, 0.55F, 0.65F, 7.0F, 9.0F),
     };
     /** Sheets: the height of the top of each, its depth, how many strips, and the gap its last strip snaps at. */
     private static final float[][] SHEETS = {

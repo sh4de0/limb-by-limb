@@ -19,9 +19,9 @@ import java.util.List;
 final class SplitStrandMesh {
 
     private static final Vector3f DOWN = new Vector3f(0.0F, 1.0F, 0.0F);
-    private static final int GUT_TINT = 0xFFC86A60;
-    private static final int MEMBRANE_TINT = 0xFFC88078;
-    private static final int SINEW_TINT = 0xFFD89890;
+    private static final int GUT_TINT = 0xFF9A4640;
+    private static final int MEMBRANE_TINT = 0xFFB46C66;
+    private static final int SINEW_TINT = 0xFFC07C74;
 
     private final SplitPose pose;
     private final List<TornMesh.Quad> into;
@@ -103,7 +103,7 @@ final class SplitStrandMesh {
             if (into < least) direction.add(new Vector3f(open).mul(least - into)).add(new Vector3f(along).mul(0.25F * (least - into)));
             direction.normalize().mul(length / segments);
             points[i] = new Vector3f(points[i - 1]).add(direction);
-            widths[i] = strand.width() * Mth.lerp((float) i / segments, 1.0F, gut ? 0.75F : 0.4F);
+            widths[i] = strand.width() * Mth.lerp((float) i / segments, 1.0F, gut ? 0.45F : 0.3F);
         }
         widths[0] = strand.width();
         line(strand, points, widths, side);

@@ -159,7 +159,7 @@ public final class GrabPose {
         Vector3f at = new Vector3f();
         for (Limb limb : Limb.LIMBS) {
             ModelPart part = parts.apply(limb);
-            split.placeLimb(limb, part.x, part.y, part.z, at);
+            split.placeLimb(limb, part.x, part.y, part.z, part.xRot, at);
             part.zRot += split.limbTurn(limb, part.y);
             part.setPos(at.x, at.y, at.z);
         }

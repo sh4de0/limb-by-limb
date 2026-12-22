@@ -42,16 +42,16 @@ final class SplitTuning {
     /** Stretched, a strand thins in its middle by up to this share of its width. */
     static final float NECKING = 0.78F;
     /** Slack, it sags; a loop of gut hangs this much longer than the gap. */
-    static final float GUT_SLACK = 1.35F;
+    static final float GUT_SLACK = 1.6F;
     /** Snapped, each end shrinks back to this share of its length over this long (ticks), at most this long (pixels). */
     static final float RECOIL_SHARE = 0.8F;
     static final float RECOIL_TICKS = 1.2F;
     static final float END_LONGEST = 4.2F;
     static final float GUT_LONGEST = 5.0F;
     /** It then swings about the way it hangs: how fast it settles, its period (ticks), how much later each segment follows. */
-    static final float SWING_DAMPING = 4.5F;
-    static final float SWING_PERIOD = 7.0F;
-    static final float SWING_LAG = 0.7F;
+    static final float SWING_DAMPING = 2.6F;
+    static final float SWING_PERIOD = 5.0F;
+    static final float SWING_LAG = 0.35F;
 
     private SplitTuning() {}
 }

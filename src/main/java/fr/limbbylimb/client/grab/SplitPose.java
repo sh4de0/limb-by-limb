@@ -40,6 +40,9 @@ public final class SplitPose {
     private static final float FALL_PIVOT_X = 4.1F;
     /** Lying, the halves are kept this far off the ground (pixels): not in the plane of its top. */
     private static final float GROUND_GAP = 0.3F;
+    /** Half a leg's depth, and how far in from the torso's side it is drawn as it is pulled up into the hip. */
+    private static final float LEG_HALF_DEPTH = 2.0F;
+    private static final float HIP_INSET = 0.04F;
     /** Samples of the bent cut, from the hinge to the top. */
     private static final int SAMPLES = 48;
     /** The torn edge: how far it wanders off the middle, over how long, and its teeth, coarse and fine (pixels). */
@@ -244,11 +247,17 @@ public final class SplitPose {
         return turn(limb.isRight() ? -1.0F : 1.0F, limb.isArm() ? y : Math.max(y, CROTCH + shift));
     }
 
-    /** Where {@code limb}, hung from the point {@code (x, y, z)}, hangs from its half ({@link #limbTurn}), into {@code dest}. */
-    public Vector3f placeLimb(Limb limb, float x, float y, float z, Vector3f dest) {
+    /**
+     * Where {@code limb}, hung from the point {@code (x, y, z)}, hangs from its half ({@link #limbTurn}), into
+     * {@code dest}. A leg swung forwards or back ({@code pitch}, radians) is drawn up into the hip by as much
+     * as its top would gape there, and in by a hair, so that its side is not in the plane of the torso's.
+     */
+    public Vector3f placeLimb(Limb limb, float x, float y, float z, float pitch, Vector3f dest) {
         float side = limb.isRight() ? -1.0F : 1.0F;
         float above = limb.isArm() ? 0.0F : Math.max(0.0F, CROTCH + shift - y);
-        place(side, x, y + above, z, dest);
+        float gape = limb.isArm() ? 0.0F : LEG_HALF_DEPTH * Math.abs(Mth.sin(pitch));
+        place(side, x - side * Math.min(HIP_INSET, gape), y + above, z, dest);
+        above += gape;
         float turn = limbTurn(limb, y);
         return dest.add(above * Mth.sin(turn), -above * Mth.cos(turn), 0.0F);
     }
@@ -276,7 +285,7 @@ public final class SplitPose {
                 Vector3f rotation = rotations[limb.ordinal()];
                 float pivotY = limb.pivot().y() + shift;
                 Matrix3f turn = new Matrix3f().rotationZYX(rotation.z + limbTurn(limb, pivotY), rotation.y, rotation.x);
-                float pivot = placeLimb(limb, limb.pivot().x(), pivotY, 0.0F, at).y;
+                float pivot = placeLimb(limb, limb.pivot().x(), pivotY, 0.0F, rotation.x, at).y;
                 for (float x : new float[] {-2.0F, 2.0F}) {
                     for (float y : new float[] {limb.topY(), limb.endY()}) {
                         for (float z : new float[] {-2.0F, 2.0F}) {

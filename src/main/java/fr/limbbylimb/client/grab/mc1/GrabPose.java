@@ -163,7 +163,7 @@ public final class GrabPose {
             ModelPart part = parts.apply(limb);
             pose.remember(part);
             PartPose rest = part.getInitialPose();
-            split.placeLimb(limb, rest.x, rest.y, rest.z, at);
+            split.placeLimb(limb, rest.x, rest.y, rest.z, part.xRot, at);
             part.zRot += split.limbTurn(limb, rest.y);
             part.setPos(at.x, at.y, at.z);
         }

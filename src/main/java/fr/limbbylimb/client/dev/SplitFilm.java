@@ -29,8 +29,8 @@ import fr.limbbylimb.client.grab.mc1.LimbWheelScreen;
  * {@code LIMBBYLIMB_AUTOTEST_FROM=film}). Bodies: {@code zombie}, {@code maimed}, {@code armoured},
  * {@code skeleton}, {@code vindicator}, {@code piglin}, {@code enderman}, {@code mannequin} (26.x), with
  * {@code -bloodless} for gore off. Views: {@code front}, {@code back}, {@code side}, {@code first} (the
- * grabber's own). Screenshots {@code film-<body>-<view>-<tick>}, then the halves on the ground from four
- * sides, {@code film-<body>-<view>-laid-*}.
+ * grabber's own). Screenshots {@code film-<body>-<view>-<tick>}, then the halves on the ground from
+ * every side and close up, {@code film-<body>-<view>-laid-*}.
  */
 final class SplitFilm {
 
@@ -106,6 +106,10 @@ final class SplitFilm {
         look(steps, mc, name + "-laid-behind", new Vec3(X - 0.4, Y + 1.5, Z + 4.4));
         look(steps, mc, name + "-laid-east", new Vec3(X + 0.15, Y + 0.8, Z + 0.7));
         look(steps, mc, name + "-laid-west", new Vec3(X - 0.15, Y + 0.8, Z + 0.7));
+        look(steps, mc, name + "-laid-hip-east", new Vec3(X + 0.2, Y + 1.0, Z + 0.6));
+        look(steps, mc, name + "-laid-hip-west", new Vec3(X - 0.2, Y + 1.0, Z + 0.6));
+        look(steps, mc, name + "-laid-hip-back-east", new Vec3(X + 0.2, Y + 0.9, Z + 2.4));
+        look(steps, mc, name + "-laid-hip-back-west", new Vec3(X - 0.2, Y + 0.9, Z + 2.4));
         steps.add(new Step(name + "-clear", 3, () -> {
             DevGame.command(mc, "kill @e[tag=" + TAG + "]");
             DevGame.command(mc, "kill @e[type=minecraft:item]");
@@ -117,8 +121,9 @@ final class SplitFilm {
     private static void look(List<Step> steps, Minecraft mc, String name, Vec3 from) {
         steps.add(new Step(name, 3, () -> {
             mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
-            DevCamera.lookAt(from, name.endsWith("east") ? new Vec3(X + 1.0, Y + 0.1, Z + 1.5)
-                    : name.endsWith("west") ? new Vec3(X - 1.0, Y + 0.1, Z + 1.5) : new Vec3(X, Y + 0.1, Z + 1.5));
+            double reach = name.contains("hip") ? 0.8 : 1.0;
+            DevCamera.lookAt(from, name.endsWith("east") ? new Vec3(X + reach, Y + 0.1, Z + 1.5)
+                    : name.endsWith("west") ? new Vec3(X - reach, Y + 0.1, Z + 1.5) : new Vec3(X, Y + 0.1, Z + 1.5));
         }));
         steps.add(new Step(name + "-shot", 0, () -> DevAutoTest.shot(mc, name)));
     }
