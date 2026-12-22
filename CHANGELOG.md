@@ -30,7 +30,7 @@ side counts the time itself.
 ### Fixed
 - Skeletons: the neck and the spine show when the head is torn off.
 - An enderman split in half keeps its legs with its hips.
-- The grabber's arms no longer jump when they let go.
+- The grabber's arms no longer jump when they let go, nor when a split begins.
 - A thrown head's spine no longer flips over.
 - Illagers keep their arms uncrossed while held, and their torn-off limbs are drawn at the right size.
 
