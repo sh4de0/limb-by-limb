@@ -64,6 +64,8 @@ final class SplitLanSteps {
         steps.add(new Step("split-host-split", 0, () -> GrabClient.split()));
         film(steps, mc, "host");
         steps.add(new Step("split-host-dead", 0, () -> DevAutoTest.waitUntil("the guest let go", 60, () -> GrabClient.timing(mc.player) == null)));
+        // Let go a moment before its death is heard of: still alive then, but not back.
+        steps.add(new Step("split-host-died", 0, () -> DevAutoTest.waitUntil("the guest dead", 60, () -> other(mc) == null || !other(mc).isAlive())));
         steps.add(new Step("split-host-back", 0, () -> DevAutoTest.waitUntil("the guest back", TIMEOUT, () -> other(mc) != null && other(mc).isAlive())));
         steps.add(new Step("split-host-back-look", 10, () -> {
             if (other(mc) != null && SplitRemains.hides(other(mc))) DevAutoTest.fail("the respawned guest is not drawn");
