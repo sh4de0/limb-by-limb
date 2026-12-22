@@ -73,6 +73,7 @@ public final class StumpRenderer {
                     (torso != null ? torso.xRot : 0) + swing * part.xRot);
             Poses.rotate(poseStack, turn);
             scale(body, poseStack);
+            mesh = mesh.seenFrom(poseStack.last().pose());
             GoreQuads.drawClosed(target, poseStack, RenderType.entityTranslucent(body.texture()), mesh.quads(TornMesh.Layer.SKIN), body.light(), body.overlay());
             if (body.showsOuterLayer().test(limb)) {
                 GoreQuads.draw(target, poseStack, RenderType.entityTranslucent(body.texture()), mesh.quads(TornMesh.Layer.SLEEVE), body.light(), body.overlay());
@@ -105,6 +106,7 @@ public final class StumpRenderer {
     private static void neck(Body body, TornMesh mesh, PoseStack poseStack, DrawTarget target) {
         poseStack.pushPose();
         torsoTop(body, poseStack);
+        mesh = mesh.seenFrom(poseStack.last().pose());
         GoreQuads.drawClosed(target, poseStack, RenderType.entityTranslucent(body.texture()), mesh.quads(TornMesh.Layer.SKIN), body.light(), body.overlay());
         if (body.gore()) {
             GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.GORE), body.light(), body.overlay());

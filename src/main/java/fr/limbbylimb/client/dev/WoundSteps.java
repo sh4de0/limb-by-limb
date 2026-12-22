@@ -44,6 +44,9 @@ final class WoundSteps {
     /** The flight and the landing are filmed every tick at first, for this many. */
     private static final int FLIGHT_SHOTS = 24;
 
+    /** Between where a piece turns simpler and where it is whole again ({@code GoreTuning.COARSE_FROM}, blocks). */
+    private static final double SWAPPED_AT = 11.9;
+
     private static int fov;
     private static String clientSettings;
 
@@ -126,6 +129,12 @@ final class WoundSteps {
             }
         }));
         closeShots(steps, mc, "wound", true);
+        // From where the pieces are swapped for simpler ones, seen first with one, then with the other: no difference should show.
+        for (String side : new String[] {"near", "far"}) {
+            steps.add(new Step("wound-swap-" + side, 4, () -> swapView(side.equals("near") ? SWAPPED_AT - 2.0 : SWAPPED_AT + 4.0)));
+            steps.add(new Step("wound-swap-" + side + "-there", 3, () -> swapView(SWAPPED_AT)));
+            steps.add(new Step("wound-swap-" + side + "-shot", 0, () -> DevAutoTest.shot(mc, "wound-swap-" + side)));
+        }
         steps.add(new Step("wound-night", 40, () -> DevGame.command(mc, "time set midnight")));
         closeShots(steps, mc, "wound-night", false);
         steps.add(new Step("wound-day", 40, () -> DevGame.command(mc, "time set noon")));
@@ -150,6 +159,12 @@ final class WoundSteps {
             mc.options.chatVisibility().set(ChatVisiblity.FULL);
         }));
         return steps;
+    }
+
+    /** The camera {@code distance} from the first bodies of the line, facing them. */
+    private static void swapView(double distance) {
+        Vec3 at = new Vec3(mobX(0) + SPACING / 2.0, Y + 0.7, Z);
+        DevCamera.lookAt(at.add(0.0, 0.18 * distance, 0.98 * distance), at);
     }
 
     /** Every body's arm and leg wound, and the limb torn off it, end on and from the side ({@code all}: else a few bodies, end on). */

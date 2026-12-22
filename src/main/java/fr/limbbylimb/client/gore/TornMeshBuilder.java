@@ -10,6 +10,7 @@ import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.IntStream;
 
 /**
  * Builds a {@link TornMesh}. The limb is split into columns half a pixel across; each ends at its own
@@ -57,6 +58,11 @@ final class TornMeshBuilder extends TornFaces {
     /** Whether the neck is wide enough to have held a spine. */
     private final boolean spineHole;
     private final boolean outOfJoint;
+    /** For far away ({@link TornMesh#seenFrom}): the same shape in fewer, bigger pieces, without what is too fine to be seen. */
+    private final boolean coarse;
+    /** The columns as they are drawn, across x and z: where each begins, and the last ends. Coarse, two in one but at the edges. */
+    private final int[] groupsX;
+    private final int[] groupsZ;
     /** Each column's length, from the kept end; what it is made of; and its bundle's grain. */
     private final float[][] columns;
     /** The bone's corner and its side, across the limb ({@link #clearBone}). */
@@ -68,6 +74,10 @@ final class TornMeshBuilder extends TornFaces {
     /** Per side, how far each half pixel of its skin is soaked in blood, back from the tear: deeply, then lightly. */
     private final float[][] soaked = new float[Side.values().length][];
     private final float[][] stained = new float[Side.values().length][];
+    /** Per side, how far a crack runs down a bone or a stick (0: none). */
+    private final float[] cracks = new float[Side.values().length];
+    /** Per side, how high the raw (or, of a bone, the chipped) band along its edge is. */
+    private final float[][] chipped = new float[Side.values().length][];
     /** Per side, where each half pixel of the outer layer ends (null: not made). */
     private final float[][] shellEnds = new float[Side.values().length][];
     /** Per side, the half pixels where a flap of skin curls out: the cloth ends short of it. */
@@ -123,6 +133,9 @@ final class TornMeshBuilder extends TornFaces {
         columns = new float[columnsX][columnsZ];
         matters = new Matter[columnsX][columnsZ];
         grains = new int[columnsX][columnsZ];
+        coarse = key.coarse();
+        groupsX = groups(columnsX);
+        groupsZ = groups(columnsZ);
         outOfJoint = kind == BodyKind.FLESH && !head && hasInside() && outOfJoint(limb, key.seed());
         Vector3f center;
         if (head) {
@@ -130,7 +143,7 @@ final class TornMeshBuilder extends TornFaces {
         } else {
             center = new Vector3f((x0 + x1) / 2.0F, part == TornMesh.Part.STUMP ? (top + tearY) / 2.0F : (tearY + bottom) / 2.0F, (z0 + z1) / 2.0F);
         }
-        mesh = new TornMesh(center, jointY);
+        mesh = new TornMesh(key, center, jointY);
     }
 
     /** Whether {@code limb} of the body {@code seed} came out of its joint rather than broke: the same for its stump and the piece torn off. */
@@ -139,12 +152,21 @@ final class TornMeshBuilder extends TornFaces {
         return pick < (limb.isArm() ? GoreTuning.ARM_OUT_OF_JOINT : GoreTuning.LEG_OUT_OF_JOINT);
     }
 
+    private int[] groups(int count) {
+        if (!coarse) return IntStream.rangeClosed(0, count).toArray();
+        IntStream inside = IntStream.iterate(1, i -> i < count - 1, i -> i + 2);
+        return IntStream.concat(IntStream.concat(IntStream.of(0), inside), IntStream.of(Math.max(1, count - 1), count)).distinct().toArray();
+    }
+
     TornMesh build() {
         for (Side side : AROUND) {
             int count = side.isAlongZ() ? columnsZ : columnsX;
             soaked[side.ordinal()] = new float[count];
             stained[side.ordinal()] = new float[count];
             flapped[side.ordinal()] = new boolean[count];
+            chipped[side.ordinal()] = new float[count];
+            cracks[side.ordinal()] = random.nextFloat() < GoreTuning.CRACKS ? snap(between(1.0F, GoreTuning.CRACK_LENGTH)) : 0.0F;
+            for (int p = 0; p < count; p++) chipped[side.ordinal()][p] = CELL / 2 * (1 + random.nextInt(3));
         }
         switch (kind) {
             case FLESH -> tearFlesh();
@@ -154,11 +176,12 @@ final class TornMeshBuilder extends TornFaces {
         if (gore) soak();
         boolean collar = head && part == TornMesh.Part.STUMP;
         if (kind == BodyKind.FLESH && !collar) flaps();
-        for (int i = 0; i < columnsX; i++) ends(i);
+        if (coarse) level();
+        for (int i = 0; i + 1 < groupsX.length; i++) ends(groupsX[i], groupsX[i + 1]);
         for (Side side : AROUND) {
-            int along = side.isAlongZ() ? columnsZ : columnsX;
+            int[] along = side.isAlongZ() ? groupsZ : groupsX;
             int deep = side.isAlongZ() ? columnsX : columnsZ;
-            for (int p = 0; p < along; p++) outer(side, p);
+            for (int p = 0; p + 1 < along.length; p++) outer(side, along[p], along[p + 1]);
             for (int d = 0; d < deep; d++) steps(side, d);
         }
         if (head) {
@@ -173,13 +196,43 @@ final class TornMeshBuilder extends TornFaces {
         if (gore) {
             float boneEnd = head ? windpipe() : outOfJoint ? joint() : bone();
             // Sinews hang: none stand up out of the collar on the torso.
-            if (!collar && hasInside()) {
-                sinews();
-                strands(boneEnd);
-            }
+            boolean hangs = !collar && hasInside();
+            if (hangs) sinews();
             chunks(boneEnd);
+            if (hangs && !coarse) strands(boneEnd);
         }
         return mesh;
+    }
+
+    /** Coarse, the columns drawn as one made one: as high as they are on the whole, of what most of them are. */
+    private void level() {
+        for (int gi = 0; gi + 1 < groupsX.length; gi++) {
+            for (int gk = 0; gk + 1 < groupsZ.length; gk++) {
+                int[] counts = new int[Matter.values().length];
+                Matter most = matters[groupsX[gi]][groupsZ[gk]];
+                for (int i = groupsX[gi]; i < groupsX[gi + 1]; i++) {
+                    for (int k = groupsZ[gk]; k < groupsZ[gk + 1]; k++) if (++counts[matters[i][k].ordinal()] > counts[most.ordinal()]) most = matters[i][k];
+                }
+                float sum = 0.0F;
+                int same = 0;
+                int ownGrain = 0;
+                for (int i = groupsX[gi]; i < groupsX[gi + 1]; i++) {
+                    for (int k = groupsZ[gk]; k < groupsZ[gk + 1]; k++) {
+                        if (matters[i][k] != most) continue;
+                        sum += columns[i][k];
+                        same++;
+                        ownGrain = grains[i][k];
+                    }
+                }
+                for (int i = groupsX[gi]; i < groupsX[gi + 1]; i++) {
+                    for (int k = groupsZ[gk]; k < groupsZ[gk + 1]; k++) {
+                        columns[i][k] = snap(sum / same);
+                        matters[i][k] = most;
+                        grains[i][k] = ownGrain;
+                    }
+                }
+            }
+        }
     }
 
     // --- The columns' heights ---
@@ -403,10 +456,10 @@ final class TornMeshBuilder extends TornFaces {
         return 1.0F - Math.min(GoreTuning.DEPTH_SHADE_MAX, over / 8.0F * GoreTuning.DEPTH_SHADE);
     }
 
-    /** The ends of the columns of row {@code i}, those side by side that look the same in one face. */
-    private void ends(int i) {
+    /** The ends of the columns of row {@code i} (up to {@code nextRow}, alike), those side by side that look the same in one face. */
+    private void ends(int i, int nextRow) {
         float xa = x0 + i * CELL;
-        float xb = xa + CELL;
+        float xb = x0 + nextRow * CELL;
         for (int k = 0; k < columnsZ; ) {
             float end = columns[i][k];
             Matter matter = matters[i][k];
@@ -424,7 +477,7 @@ final class TornMeshBuilder extends TornFaces {
                 boolean lowerAfter = false;
                 for (int p = k; p < to; p++) {
                     lowerBefore |= columnAt(i - 1, p) < end;
-                    lowerAfter |= columnAt(i + 1, p) < end;
+                    lowerAfter |= columnAt(nextRow, p) < end;
                 }
                 boxFace(Side.END, lowerBefore ? xa - OVER : xa, lowerAfter ? xb + OVER : xb, end, end + OVER,
                         columnAt(i, k - 1) < end ? za - OVER : za, columnAt(i, to) < end ? zb + OVER : zb, Look.BREAK, broken, null, shade);
@@ -453,20 +506,22 @@ final class TornMeshBuilder extends TornFaces {
         return matter == Matter.MUSCLE ? GoreMaterial.MUSCLE : endOf(matter);
     }
 
-    /** The outside of the limb at the half pixel {@code along} of {@code side}: its skin, soaked and raw towards the tear, or cracked. */
-    private void outer(Side side, int along) {
+    /** The outside of the limb from the half pixel {@code along} of {@code side} up to {@code next}: its skin, soaked and raw towards the tear, or cracked. */
+    private void outer(Side side, int along, int next) {
         if (side == hidden) return;
         int[] cell = ringCell(side, along);
         float end = columns[cell[0]][cell[1]];
         float xa = x0 + cell[0] * CELL;
         float za = z0 + cell[1] * CELL;
+        float xb = side.isAlongZ() ? xa + CELL : x0 + next * CELL;
+        float zb = side.isAlongZ() ? z0 + next * CELL : za + CELL;
         if (kind != BodyKind.FLESH) {
-            cracked(side, xa, xa + CELL, end, za, za + CELL, along);
+            cracked(side, xa, xb, end, za, zb, along);
             return;
         }
-        float raw = gore ? Math.min(GoreTuning.WOUND_EDGE * (0.5F + random.nextInt(3) * 0.5F), end) : 0.0F;
-        outside(side, xa, xa + CELL, 0.0F, end - raw, end, za, za + CELL, Look.SKIN, along);
-        if (raw > 0) boxFace(side, xa, xa + CELL, end - raw, end, za, za + CELL, Look.GORE, GoreMaterial.WOUND_EDGE, null, 1.0F);
+        float raw = gore ? Math.min(GoreTuning.WOUND_EDGE * 2.0F * chipped[side.ordinal()][along], end) : 0.0F;
+        outside(side, xa, xb, 0.0F, end - raw, end, za, zb, Look.SKIN, along);
+        if (raw > 0) boxFace(side, xa, xb, end - raw, end, za, zb, Look.GORE, GoreMaterial.WOUND_EDGE, null, 1.0F);
     }
 
     /**
@@ -565,11 +620,12 @@ final class TornMeshBuilder extends TornFaces {
 
     /** The outside of a bone or a stick, a crack or two running down it from the break. */
     private void cracked(Side side, float xa, float xb, float end, float za, float zb, int along) {
-        boolean crack = along == CRACK_COLUMNS[side.ordinal() % CRACK_COLUMNS.length] && random.nextFloat() < GoreTuning.CRACKS;
-        float from = crack ? Math.max(0.0F, end - snap(between(1.0F, GoreTuning.CRACK_LENGTH))) : end;
+        int column = CRACK_COLUMNS[side.ordinal() % CRACK_COLUMNS.length];
+        boolean crack = !coarse && along == column && cracks[side.ordinal()] > 0.0F;
+        float from = crack ? Math.max(0.0F, end - cracks[side.ordinal()]) : end;
         outside(side, xa, xb, 0.0F, from, end, za, zb, Look.SKIN, along);
         // The broken wall chipped pale at its edge.
-        float chip = CELL / 2 * (1 + random.nextInt(2));
+        float chip = Math.min(CELL, chipped[side.ordinal()][along]);
         boxFace(side, xa - OVER, xb + OVER, end - chip, end + OVER, za - OVER, zb + OVER, Look.BREAK, fresh(), null, 0.92F);
         if (crack) boxFace(side, xa, xb, from, end, za, zb, Look.SKIN, null, null, GoreTuning.CRACK_SHADE);
     }
@@ -621,6 +677,12 @@ final class TornMeshBuilder extends TornFaces {
             }
             float from = (side.isAlongZ() ? z0 : x0) + start * CELL;
             stain = gore ? GoreTuning.STAIN_LIGHT : UNSTAINED;
+            if (coarse) {
+                // One piece, the way it goes on the whole.
+                lean += curl * (segments - 1) / 2.0F;
+                step *= segments;
+                segments = 1;
+            }
             strip(side, from, from + width * CELL, root, 0.0F, SHELL, segments, step, lean, curl, Look.SKIN, gore ? GoreMaterial.DERMIS : null);
             stain = UNSTAINED;
         }
@@ -629,8 +691,8 @@ final class TornMeshBuilder extends TornFaces {
     // --- The outer layer: a thin shell torn on its own ---
 
     private void sleeve() {
-        float[] alongX = cuts(x0, x1, 0);
-        float[] alongZ = cuts(z0, z1, SHELL);
+        float[] alongX = cuts(x0, groupsX, 0);
+        float[] alongZ = cuts(z0, groupsZ, SHELL);
         shellSide(Side.X_MIN, alongZ, x0 - SHELL, x0);
         shellSide(Side.X_MAX, alongZ, x1, x1 + SHELL);
         shellSide(Side.Z_MIN, alongX, z0 - SHELL, z0);
@@ -638,13 +700,12 @@ final class TornMeshBuilder extends TornFaces {
         face(Side.BASE, x0 - SHELL, x1 + SHELL, -SHELL, -SHELL, z0 - SHELL, z1 + SHELL, Look.SLEEVE, null, null, 1.0F);
     }
 
-    /** Cuts {@code from}-{@code to} every half pixel, the two end pieces reaching {@code overhang} further (the shell's corners). */
-    private static float[] cuts(float from, float to, float overhang) {
-        int count = Math.round((to - from) / CELL);
-        float[] cuts = new float[count + 1];
-        for (int i = 0; i <= count; i++) cuts[i] = from + i * CELL;
+    /** Where the columns of {@code groups} begin and end from {@code from}, the two end pieces reaching {@code overhang} further (the shell's corners). */
+    private static float[] cuts(float from, int[] groups, float overhang) {
+        float[] cuts = new float[groups.length];
+        for (int i = 0; i < cuts.length; i++) cuts[i] = from + groups[i] * CELL;
         cuts[0] -= overhang;
-        cuts[count] += overhang;
+        cuts[cuts.length - 1] += overhang;
         return cuts;
     }
 
@@ -656,13 +717,14 @@ final class TornMeshBuilder extends TornFaces {
         if (side == hidden) return;
         boolean alongZ = side.isAlongZ();
         int pieces = cuts.length - 1;
-        float[] noise = smoothNoise(pieces, 1);
+        int[] groups = alongZ ? groupsZ : groupsX;
+        float[] noise = smoothNoise(alongZ ? columnsZ : columnsX, 1);
         float[] skinEnds = new float[pieces];
         float[] ends = new float[pieces];
         for (int p = 0; p < pieces; p++) {
-            skinEnds[p] = skinEndAt(side, p);
-            ends[p] = Math.max(CELL, skinEnds[p] + Math.round(noise[p] * GoreTuning.SLEEVE_JAG * 4) / 4.0F);
-            if (flapped[side.ordinal()][p]) ends[p] = Math.min(ends[p], Math.max(CELL, skinEnds[p] - SHELL));
+            skinEnds[p] = skinEndAt(side, groups[p]);
+            ends[p] = Math.max(CELL, skinEnds[p] + Math.round(noise[groups[p]] * GoreTuning.SLEEVE_JAG * 4) / 4.0F);
+            if (flapped[side.ordinal()][groups[p]]) ends[p] = Math.min(ends[p], Math.max(CELL, skinEnds[p] - SHELL));
         }
         shellEnds[side.ordinal()] = ends;
         Direction outer = facing(side);
@@ -676,7 +738,7 @@ final class TornMeshBuilder extends TornFaces {
             float end = ends[p];
             float previous = p > 0 ? ends[p - 1] : cornerEnd(side, before);
             float next = p < pieces - 1 ? ends[p + 1] : cornerEnd(side, after);
-            outside(side, xa, xb, -SHELL, end, end, za, zb, Look.SLEEVE, p);
+            outside(side, xa, xb, -SHELL, end, end, za, zb, Look.SLEEVE, groups[p]);
             stain = gore ? GoreTuning.STAIN_DEEP : UNSTAINED;
             boxFace(Side.END, xa, xb, end, end, za, zb, Look.SLEEVE_EDGE, null, outer, 1.0F);
             boxFace(opposite(side), xa, xb, Math.min(skinEnds[p], end), end, za, zb, Look.SLEEVE_EDGE, null, outer, INSIDE_SHADE);
@@ -701,7 +763,12 @@ final class TornMeshBuilder extends TornFaces {
     /** A strip of cloth hanging from the shell's edge. */
     private void tatter(Side side, float[] cuts, float[] ends) {
         int width = 1 + random.nextInt(2);
-        int start = 1 + random.nextInt(Math.max(1, ends.length - 1 - width));
+        int start = 1 + random.nextInt(Math.max(1, (side.isAlongZ() ? columnsZ : columnsX) - 1 - width));
+        if (coarse) {
+            // As wide as it is, at the nearest piece.
+            start = Mth.clamp(start / 2, 1, Math.max(1, ends.length - 2));
+            width = 1;
+        }
         if (start + width > ends.length - 1) return;
         float root = Float.MAX_VALUE;
         for (int p = start; p < start + width; p++) root = Math.min(root, ends[p]);
@@ -766,25 +833,26 @@ final class TornMeshBuilder extends TornFaces {
         for (float[] row : wall) for (float top : row) foot = Math.min(foot, top);
         grain = random.nextInt(8);
         for (Side around : AROUND) boxFace(around, xa, xa + side, base, foot, za, za + side, Look.GORE, GoreMaterial.BONE, null, 0.8F);
-        for (int i = 0; i < cells; i++) {
-            for (int k = 0; k < cells; k++) {
-                boolean marrow = i > 0 && k > 0 && i < cells - 1 && k < cells - 1;
-                float bxa = xa + i * cell;
-                float bza = za + k * cell;
-                float top = wall[i][k];
-                boxFace(Side.END, bxa, bxa + cell, top, top, bza, bza + cell, Look.GORE, marrow ? GoreMaterial.MARROW_CORE : GoreMaterial.BONE_BREAK, null,
+        // Coarse, its marrow in one.
+        int[] lines = coarse ? new int[] {0, 1, cells - 1, cells} : IntStream.rangeClosed(0, cells).toArray();
+        int count = lines.length - 1;
+        for (int i = 0; i < count; i++) {
+            for (int k = 0; k < count; k++) {
+                boolean marrow = i > 0 && k > 0 && i < count - 1 && k < count - 1;
+                float bxa = xa + lines[i] * cell;
+                float bxb = xa + lines[i + 1] * cell;
+                float bza = za + lines[k] * cell;
+                float bzb = za + lines[k + 1] * cell;
+                float top = wall[lines[i]][lines[k]];
+                boxFace(Side.END, bxa, bxb, top, top, bza, bzb, Look.GORE, marrow ? GoreMaterial.MARROW_CORE : GoreMaterial.BONE_BREAK, null,
                         marrow ? 0.85F : 1.0F);
                 for (Side around : AROUND) {
                     int ni = i + (around == Side.X_MIN ? -1 : around == Side.X_MAX ? 1 : 0);
                     int nk = k + (around == Side.Z_MIN ? -1 : around == Side.Z_MAX ? 1 : 0);
-                    boolean out = ni < 0 || nk < 0 || ni >= cells || nk >= cells;
-                    float from = out ? base : wall[ni][nk];
+                    boolean out = ni < 0 || nk < 0 || ni >= count || nk >= count;
+                    float from = out ? foot : wall[lines[ni]][lines[nk]];
                     if (top <= from) continue;
-                    if (out) {
-                        if (top > foot) boxFace(around, bxa, bxa + cell, foot, top, bza, bza + cell, Look.GORE, GoreMaterial.BONE, null, 1.0F);
-                    } else {
-                        boxFace(around, bxa, bxa + cell, from, top, bza, bza + cell, Look.GORE, GoreMaterial.BONE_BREAK, null, 0.8F);
-                    }
+                    boxFace(around, bxa, bxb, from, top, bza, bzb, Look.GORE, out ? GoreMaterial.BONE : GoreMaterial.BONE_BREAK, null, out ? 1.0F : 0.8F);
                 }
             }
         }
@@ -835,12 +903,12 @@ final class TornMeshBuilder extends TornFaces {
 
     /** The joint's ball, {@code radius} across from its middle, out of small blocks like the rest: smooth cartilage, lit as the round thing it is. */
     private void ball(float cx, float from, float cz, float radius) {
-        int blocks = GoreTuning.BALL_BLOCKS;
+        int blocks = coarse ? GoreTuning.BALL_BLOCKS - 2 : GoreTuning.BALL_BLOCKS;
         float cell = 2.0F * radius / blocks;
         for (int i = 0; i < blocks; i++) {
             for (int j = 0; j < blocks; j++) {
                 for (int k = 0; k < blocks; k++) {
-                    if (!inBall(i, j, k)) continue;
+                    if (!inBall(blocks, i, j, k)) continue;
                     float xa = cx - radius + i * cell;
                     float ta = from + j * cell;
                     float za = cz - radius + k * cell;
@@ -848,12 +916,12 @@ final class TornMeshBuilder extends TornFaces {
                     smooth = new Vector3f(i - middle, downward ? j - middle : middle - j, k - middle).normalize();
                     GoreMaterial material = GoreMaterial.CARTILAGE;
                     float shade = 0.8F + 0.2F * j / (blocks - 1);
-                    if (!inBall(i, j + 1, k)) boxFace(Side.END, xa, xa + cell, ta, ta + cell, za, za + cell, Look.GORE, material, null, shade);
-                    if (!inBall(i, j - 1, k)) boxFace(Side.BASE, xa, xa + cell, ta, ta + cell, za, za + cell, Look.GORE, material, null, shade);
+                    if (!inBall(blocks, i, j + 1, k)) boxFace(Side.END, xa, xa + cell, ta, ta + cell, za, za + cell, Look.GORE, material, null, shade);
+                    if (!inBall(blocks, i, j - 1, k)) boxFace(Side.BASE, xa, xa + cell, ta, ta + cell, za, za + cell, Look.GORE, material, null, shade);
                     for (Side side : AROUND) {
                         int ni = i + (side == Side.X_MIN ? -1 : side == Side.X_MAX ? 1 : 0);
                         int nk = k + (side == Side.Z_MIN ? -1 : side == Side.Z_MAX ? 1 : 0);
-                        if (!inBall(ni, j, nk)) boxFace(side, xa, xa + cell, ta, ta + cell, za, za + cell, Look.GORE, material, null, shade);
+                        if (!inBall(blocks, ni, j, nk)) boxFace(side, xa, xa + cell, ta, ta + cell, za, za + cell, Look.GORE, material, null, shade);
                     }
                 }
             }
@@ -861,8 +929,8 @@ final class TornMeshBuilder extends TornFaces {
         smooth = null;
     }
 
-    private static boolean inBall(int i, int j, int k) {
-        float middle = (GoreTuning.BALL_BLOCKS - 1) / 2.0F;
+    private static boolean inBall(int blocks, int i, int j, int k) {
+        float middle = (blocks - 1) / 2.0F;
         float distance = (i - middle) * (i - middle) + (j - middle) * (j - middle) + (k - middle) * (k - middle);
         return distance <= (middle + 0.35F) * (middle + 0.35F);
     }
@@ -917,7 +985,8 @@ final class TornMeshBuilder extends TornFaces {
             float za = z0 + k * CELL + 0.0625F;
             float end = columns[i][k] + between(GoreTuning.SINEW_OUT_MIN, GoreTuning.SINEW_OUT_MAX);
             box(xa, xa + 0.375F, columns[i][k] - CELL, end, za, za + 0.375F, GoreMaterial.SINEW, GoreMaterial.SINEW, 0.9F);
-            box(xa + 0.0625F, xa + 0.25F, end - 0.25F, end + between(0.5F, 1.0F), za + 0.125F, za + 0.3125F, GoreMaterial.SINEW, GoreMaterial.CLOT, 0.8F);
+            float frayed = end + between(0.5F, 1.0F);
+            if (!coarse) box(xa + 0.0625F, xa + 0.25F, end - 0.25F, frayed, za + 0.125F, za + 0.3125F, GoreMaterial.SINEW, GoreMaterial.CLOT, 0.8F);
         }
     }
 
@@ -973,7 +1042,7 @@ final class TornMeshBuilder extends TornFaces {
             float small = size * 0.62F;
             float sx = cx + between(-0.3F, 0.3F) * size;
             float sz = cz + between(-0.3F, 0.3F) * size;
-            box(sx - small / 2, sx + small / 2, from + size * 0.55F, from + size * 0.55F + small, sz - small / 2, sz + small / 2, sides, end, 0.88F);
+            if (!coarse) box(sx - small / 2, sx + small / 2, from + size * 0.55F, from + size * 0.55F + small, sz - small / 2, sz + small / 2, sides, end, 0.88F);
         }
     }
 }

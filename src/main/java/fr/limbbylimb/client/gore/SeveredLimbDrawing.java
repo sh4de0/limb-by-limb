@@ -81,6 +81,7 @@ public final class SeveredLimbDrawing {
         poseStack.scale(-modelScale, -modelScale, modelScale);
         Vector3fc center = mesh.center();
         poseStack.translate(-center.x() / 16.0F, -center.y() / 16.0F, -center.z() / 16.0F);
+        mesh = mesh.seenFrom(poseStack.last().pose());
         int overlay = OverlayTexture.NO_OVERLAY;
         int tint = decayed(piece.gone());
         GoreQuads.Bend bend = new GoreQuads.Bend(mesh.jointY(), piece.bend());
