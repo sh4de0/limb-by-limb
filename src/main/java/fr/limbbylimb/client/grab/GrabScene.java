@@ -377,7 +377,8 @@ public final class GrabScene {
             handHeld[arm.ordinal()] = hand.add(side * arc, -0.5F * arc, -0.5F * arc);
         }
 
-        float armScale = armScale(1.0F);
+        // Shrinking back as they let go: at their own length once they hang free.
+        float armScale = armScale(letGo);
         HeldFrame frame = new HeldFrame(feet, yaw, heldScale, GoreTuning.JOLT_PIVOT_HEIGHT, new float[2], tiltPivot, settled);
 
         float kick = GrabAnimationTuning.SPLIT_CAMERA_GIVE * kick(tear.sinceGive())

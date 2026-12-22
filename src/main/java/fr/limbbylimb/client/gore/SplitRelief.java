@@ -53,14 +53,14 @@ final class SplitRelief {
             "#BbbbgbbbgbbbbB#",
             "#BBbgbbgbbgbbgB#",
             "#mBBbbgbbbgbbbB#",
-            "#ommBBbbbgcccbB#",
+            "#ommmBbbbgcccbB#",
             "#oommmBBbbccccB#",
             "mmooommmBBccBBm#",
-            "#BBBBBmmmmVvmmm#",
+            "#mBBBmmmmmVvmmm#",
             "mTooooomo.Vvmmm#",
             "#oottttommVvmmm#",
             "mTmttttm.oVvmmm#",
-            "#Bmttttmm.Vvmmm#",
+            "#mmttttmm.Vvmmm#",
             "##mmmmmmmoVvmm##"
     };
     /** The torso the same way: H, the heart on the left half and lung on the right; L, liver on the right half and stomach on the left. */
@@ -112,7 +112,7 @@ final class SplitRelief {
     /** Bone with blood on it, and the share of its cells that are. */
     private static final int BLOODY = 0xB04A40;
     private static final float BLOODIED = 0.4F;
-    private static final int BRAIN = 0xB46A66;
+    private static final int BRAIN = 0xC07A74;
     private static final int GROOVE = 0x6E3434;
     private static final int GUT = 0xC2635A;
     private static final int LUNG = 0x9A4A48;
@@ -266,7 +266,8 @@ final class SplitRelief {
             float v = material.v() + Math.floorMod(r + (seed >> 4), material.height());
             uv = new float[] {(u + 0.02F) / GoreMaterial.TEXTURE_SIZE, (v + 0.02F) / GoreMaterial.TEXTURE_SIZE,
                     (u + 0.98F) / GoreMaterial.TEXTURE_SIZE, (v + 0.98F) / GoreMaterial.TEXTURE_SIZE};
-            boolean bloody = stuff.bone() && SplitPose.noise(seed + 45, patch) < 2.0F * BLOODIED - 1.0F;
+            // The skull's shell and the ribs stay pale: they are what the eye reads the rest by.
+            boolean bloody = stuff.bone() && letter != 'B' && letter != 'R' && SplitPose.noise(seed + 45, patch) < 2.0F * BLOODIED - 1.0F;
             color = tinted(bloody ? BLOODY : stuff.tint(), shade);
         } else {
             uv = new float[] {ownUv[0], ownUv[1], ownUv[0], ownUv[1]};
