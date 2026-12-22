@@ -847,6 +847,12 @@ public final class GrabScene {
             if (!snapped) return tear;
             tear.snapped = true;
             tear.sinceSnap = sinceSnap;
+            if (!GrabGeometry.longArms()) {
+                // At arm's length the head is right before the grabber's eyes: held off to the hand's side.
+                float aside = smooth(sinceSnap / GrabAnimationTuning.HEAD_ASIDE_TICKS) * GrabAnimationTuning.HEAD_ASIDE
+                        + GrabAnimationTuning.HEAD_SWING_BACK * tear.headTear.swingBack;
+                tear.headPivot.add(hold.hand.isRight() ? aside : -aside, 0.0F, 0.0F);
+            }
             tear.grabberTurn = -GrabAnimationTuning.THROW_WIND_TURN * tear.headTear.swingBack;
             float throwAt = hold.snapAt + (GrabTuning.HEAD_THROW_TICK - GrabTuning.HEAD_SNAP_TICK);
             if (withThrow && now > throwAt) {
@@ -866,7 +872,7 @@ public final class GrabScene {
             tear.headTear = headTear;
             tear.grip = headTear.grip;
             tear.bodyDrag = headTear.bodyDrag;
-            tear.bodyDrop = headTear.bodyDrop * GrabGeometry.dropShare();
+            tear.bodyDrop = headTear.bodyDrop;
             tear.brace = headTear.brace;
             tear.tension = headTear.tension;
             tear.limp = headTear.limp;

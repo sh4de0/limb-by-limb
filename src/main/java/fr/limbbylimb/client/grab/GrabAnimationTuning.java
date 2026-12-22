@@ -159,6 +159,9 @@ final class GrabAnimationTuning {
     static final float SPINE_HEAVE = 2.2F;
     static final float SPINE_RECOIL = 1.6F;
     static final float SPINE_STRAIN_NOD = 0.16F;
+    /** With arms of normal length, the torn-off head goes this far aside (pixels), out of the grabber's sight, over this long. */
+    static final float HEAD_ASIDE = 9.5F;
+    static final float HEAD_ASIDE_TICKS = 5.0F;
     /** The spine out, the head sinks in the hand (pixels), over this long. */
     static final float HEAD_SAG = 1.8F;
     static final float HEAD_SAG_TICKS = 4.0F;

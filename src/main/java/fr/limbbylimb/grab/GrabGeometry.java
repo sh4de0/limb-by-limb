@@ -94,12 +94,17 @@ public final class GrabGeometry {
 
     /** How far the grabber has let the body down by then (model pixels). */
     public static float headDrop(float ticks) {
-        return dropShare() * Mth.lerp(spineOut(ticks), GrabTuning.HEAD_SNAP_DROP, GrabTuning.HEAD_HELD_DROP);
+        return Mth.lerp(spineOut(ticks), headSnapDrop(), headHeldDrop());
     }
 
-    /** How much further the body is let down than with long arms. */
-    public static float dropShare() {
-        return longArms ? 1.0F : GrabTuning.SHORT_ARMS_DROP;
+    /** How far the grabber lets the body down by the time its head comes off (model pixels), with these arms. */
+    public static float headSnapDrop() {
+        return longArms ? GrabTuning.HEAD_SNAP_DROP : GrabTuning.SHORT_HEAD_SNAP_DROP;
+    }
+
+    /** And once its spine is out. */
+    public static float headHeldDrop() {
+        return longArms ? GrabTuning.HEAD_HELD_DROP : GrabTuning.SHORT_HEAD_HELD_DROP;
     }
 
     private static float spineOut(float ticks) {
