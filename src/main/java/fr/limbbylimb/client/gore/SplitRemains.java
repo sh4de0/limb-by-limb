@@ -32,8 +32,8 @@ import java.util.Set;
 /**
  * The two halves of a body split in half, lying on the ground (client only): kept, whole, from the frame
  * they come to rest ({@link SplitRenderer}), each on its own, drawn as it was then in the world, after the
- * entities ({@code ClientEvents}), and sunk into the ground at the end. Each half lies on what is under it:
- * once nothing is (the blocks broken), it falls, as an item would, onto whatever is below. The body itself
+ * entities ({@code ClientEvents}), and sunk into the ground at the end. Each half lies on what is under it
+ * ({@link GroundFall}). The body itself
  * is not drawn any more ({@link #hides}, {@code mixin.client.HiddenBodyMixin}): it dies a moment later, and
  * its corpse would show whole. A client that did not see the split does not have them.
  */
@@ -42,7 +42,7 @@ public final class SplitRemains {
     /** What a half wears: armour, clothes. */
     private record Worn(SplitMesh mesh, RenderType type, int color) {}
 
-    /** A half lying, or falling: how far it has dropped from where it came to rest (blocks), and how fast. */
+    /** A half lying, or falling. */
     private static final class Half {
         final Entity body;
         final SplitMesh mesh;
@@ -54,10 +54,7 @@ public final class SplitRemains {
         final float lift;
         /** What it lies on, across the ground, from its lowest point up (world), before any drop. */
         final AABB footprint;
-        double drop;
-        double dropO;
-        double speed;
-        boolean resting = true;
+        final GroundFall fall;
 
         Half(Entity body, SplitMesh mesh, ResourceLocation texture, HeldFrame frame, long born) {
             this.body = body;
@@ -84,11 +81,7 @@ public final class SplitRemains {
             double bottom = frame.toWorld(new Vector3f(0.0F, lowest + lift, 0.0F)).y;
             double inset = Math.min(FOOTPRINT_INSET, Math.min(maxX - minX, maxZ - minZ) / 4.0);
             this.footprint = new AABB(minX + inset, bottom, minZ + inset, maxX - inset, bottom + FOOTPRINT_HEIGHT, maxZ - inset);
-        }
-
-        /** Whether something holds it up, {@code drop} blocks down from where it came to rest. */
-        boolean supported(ClientLevel level, double drop) {
-            return !level.noCollision(footprint.move(0.0, drop - SUPPORT_DEPTH, 0.0));
+            this.fall = new GroundFall(List.of(footprint), true, 0.0);
         }
     }
 
@@ -99,16 +92,8 @@ public final class SplitRemains {
     /** What is under a half: its extent across the ground, a little inside its edges, this thick (blocks). */
     private static final double FOOTPRINT_INSET = 0.08;
     private static final double FOOTPRINT_HEIGHT = 0.2;
-    /** It is held up by what is within this of its lowest point (blocks). */
-    private static final double SUPPORT_DEPTH = 0.06;
-    /** Falling, as an item falls (blocks per tick, and the share of its speed kept each tick), found to land within this. */
-    private static final double GRAVITY = 0.04;
-    private static final double DRAG = 0.98;
-    private static final double LANDING_STEP = 0.02;
     /** A fall this fast lands with a thud (blocks per tick). */
     private static final double THUD_SPEED = 0.2;
-    /** Fallen this far, out of the world: gone. */
-    private static final double LOST_BELOW = 128.0;
 
     private static final List<Half> HALVES = new ArrayList<>();
     /** The bodies not drawn: the entity itself, not its id (a player respawned is a new entity with the same id). */
@@ -147,11 +132,11 @@ public final class SplitRemains {
         ticks++;
         for (Iterator<Half> it = HALVES.iterator(); it.hasNext(); ) {
             Half half = it.next();
-            if (ticks - half.born > GoreTuning.SPLIT_REMAINS_TICKS || half.drop < -LOST_BELOW) {
+            if (ticks - half.born > GoreTuning.SPLIT_REMAINS_TICKS || half.fall.isLost()) {
                 it.remove();
                 continue;
             }
-            fall(level, half);
+            if (half.fall.tick(level) > THUD_SPEED) thud(level, half);
             pool(mc, level, half);
         }
         HIDDEN.removeIf(Entity::isRemoved);
@@ -160,44 +145,20 @@ public final class SplitRemains {
     /** Blood running out of the cut, spreading on the ground around it, further and further. */
     private static void pool(Minecraft mc, ClientLevel level, Half half) {
         long age = ticks - half.born;
-        if (!half.mesh.gore || half.mesh.relief.isEmpty() || !half.resting || mc.player == null || !ClientConfig.gore()) return;
+        if (!half.mesh.gore || half.mesh.relief.isEmpty() || !half.fall.isResting() || mc.player == null || !ClientConfig.gore()) return;
         if (age > GoreTuning.SPLIT_POOL_TICKS || (age + (half.footprint.minX > half.frame.feet().x ? 3 : 0)) % GoreTuning.SPLIT_POOL_EVERY != 0) return;
         float[] from = half.mesh.relief.get(RANDOM.nextInt(half.mesh.relief.size())).corners()[0];
         double reach = GoreTuning.SPLIT_POOL_REACH * Mth.sqrt((float) age / GoreTuning.SPLIT_POOL_TICKS);
         double angle = RANDOM.nextDouble() * Mth.TWO_PI;
         Vec3 at = half.frame.toWorld(new Vector3f(from[0], SOLES, from[2]))
-                .add(Math.cos(angle) * reach, half.drop + 0.2, Math.sin(angle) * reach);
+                .add(Math.cos(angle) * reach, half.fall.drop() + 0.2, Math.sin(angle) * reach);
         Blood.pool(level, mc.player, at, Mth.lerp(RANDOM.nextFloat(), GoreTuning.SPLIT_POOL_MIN, GoreTuning.SPLIT_POOL_MAX));
     }
 
-    /** Nothing under it: it falls, down to what it lands on. */
-    private static void fall(ClientLevel level, Half half) {
-        half.dropO = half.drop;
-        if (half.resting) {
-            if (half.supported(level, half.drop)) return;
-            half.resting = false;
-        }
-        half.speed = (half.speed - GRAVITY) * DRAG;
-        double next = half.drop + half.speed;
-        for (double at = half.drop - LANDING_STEP; at > next - LANDING_STEP; at -= LANDING_STEP) {
-            double step = Math.max(next, at);
-            if (half.supported(level, step)) {
-                land(level, half, step);
-                return;
-            }
-        }
-        half.drop = next;
-    }
-
-    private static void land(ClientLevel level, Half half, double at) {
-        boolean thud = half.speed < -THUD_SPEED;
-        half.drop = at;
-        half.speed = 0.0;
-        half.resting = true;
-        if (thud) {
-            Vec3 where = half.footprint.getCenter().add(0.0, at, 0.0);
-            level.playLocalSound(where.x, where.y, where.z, SoundEvents.MUD_FALL, SoundSource.PLAYERS, 0.8F, 0.6F, false);
-        }
+    /** It has landed hard after a fall. */
+    private static void thud(ClientLevel level, Half half) {
+        Vec3 where = half.footprint.getCenter().add(0.0, half.fall.drop(), 0.0);
+        level.playLocalSound(where.x, where.y, where.z, SoundEvents.MUD_FALL, SoundSource.PLAYERS, 0.8F, 0.6F, false);
     }
 
     /** Draws into {@code target}, {@code view} placing world - {@code camera} coordinates, at {@code partialTick}. */
@@ -209,7 +170,7 @@ public final class SplitRemains {
             float age = ticks - half.born + partialTick;
             float sink = Math.max(0.0F, age - (GoreTuning.SPLIT_REMAINS_TICKS - GoreTuning.SPLIT_SINK_TICKS)) / GoreTuning.SPLIT_SINK_TICKS;
             float settled = Mth.clamp(age / GoreTuning.SPLIT_SETTLE_TICKS, 0.0F, 1.0F);
-            double drop = Mth.lerp(partialTick, half.dropO, half.drop);
+            double drop = half.fall.drop(partialTick);
             Vec3 feet = frame.feet().add(0.0, drop, 0.0);
             int light = LevelRenderer.getLightColor(level, BlockPos.containing(half.footprint.getCenter().add(0.0, drop, 0.0)));
             view.pushPose();
@@ -237,7 +198,7 @@ public final class SplitRemains {
     /** For the automatic test: how far the half that fell the most has dropped from where it came to rest (blocks, down: negative). */
     public static double lowestDrop() {
         double lowest = 0.0;
-        for (Half half : HALVES) lowest = Math.min(lowest, half.drop);
+        for (Half half : HALVES) lowest = Math.min(lowest, half.fall.drop());
         return lowest;
     }
 
