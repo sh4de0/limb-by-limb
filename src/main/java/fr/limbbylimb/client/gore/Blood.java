@@ -25,18 +25,16 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import java.util.function.Function;
 
 /**
  * The blood this client sees (with gore on): drops flying from a fresh wound or a severed limb, the
- * splatters they leave where they land (on the ground or on walls, fading after a while), bits of flesh
+ * blood they leave where they land ({@link BloodStains}), bits of flesh
  * lying about, and the wounds still bleeding, spurting with each heartbeat then dripping. Simulated each
  * tick by {@link #tick}, on this client only; drawn by {@link BloodRenderer}.
  */
@@ -55,6 +53,10 @@ public final class Blood {
         double vz;
         public final float size;
         public final boolean bit;
+        /** What makes a bit unlike the others: its material, its sides, its turn. */
+        final int look = RANDOM.nextInt(1 << 20);
+        /** Whether it feeds the pool where it lands, rather than splatter. */
+        boolean pools;
         int age;
         /** When it came to rest (a bit), in {@link #now} ticks; -1 while it moves. */
         long restingSince = -1;
@@ -84,27 +86,25 @@ public final class Blood {
     }
 
     /**
-     * Blood on a block face: {@code center} on the face's plane, {@code face} looking out of it, its size
-     * (blocks), turn (radians) and which picture of the splatter texture, and the block it is on.
-     */
-    public record Splatter(Vec3 center, Direction face, float size, float angle, int variant, long born, BlockPos on) {
-
-        public float alpha(float partialTick) {
-            return fade(born, partialTick);
-        }
-    }
-
-    /**
      * A wound still bleeding, on that very entity: a player who respawns is a new entity with the same id,
      * which must not bleed from where its limb is back.
      */
-    private record Bleed(LivingEntity entity, Limb limb, long start) {}
+    private static final class Bleed {
+        final LivingEntity entity;
+        final Limb limb;
+        final long start = now;
+        long lastBeat = now - GoreTuning.HEARTBEAT_TICKS;
+
+        Bleed(LivingEntity entity, Limb limb) {
+            this.entity = entity;
+            this.limb = limb;
+        }
+    }
 
     private static final List<Drop> DROPS = new ArrayList<>();
-    private static final Deque<Splatter> SPLATTERS = new ArrayDeque<>();
     private static final List<Bleed> BLEEDS = new ArrayList<>();
-    /** Severed limbs that already left a pool where they came to rest. */
-    private static final Set<Integer> POOLED = new HashSet<>();
+    /** Where the torn end of each severed limb was on the ground, the tick before, by entity id. */
+    private static final Map<Integer, Vec3> DRAGGED = new HashMap<>();
     private static final RandomSource RANDOM = RandomSource.create();
     private static final int TICKS_PER_SECOND = 20;
     private static long now;
@@ -115,8 +115,8 @@ public final class Blood {
         return DROPS;
     }
 
-    public static Iterable<Splatter> splatters() {
-        return SPLATTERS;
+    public static Iterable<BloodStains.Splatter> splatters() {
+        return BloodStains.splatters();
     }
 
     /** This client's own clock, in ticks, for the splatters' ages. */
@@ -127,9 +127,9 @@ public final class Blood {
     /** Leaving the world: everything goes. */
     public static void clear() {
         DROPS.clear();
-        SPLATTERS.clear();
+        BloodStains.clear();
         BLEEDS.clear();
-        POOLED.clear();
+        DRAGGED.clear();
     }
 
     // --- Sources ---
@@ -140,14 +140,14 @@ public final class Blood {
             boolean bit = i >= drops;
             double speed = Mth.lerp(RANDOM.nextDouble(), GoreTuning.BURST_SPEED_MIN, GoreTuning.BURST_SPEED_MAX) * (bit ? 0.7 : 1.0);
             Vec3 velocity = cone(direction, GoreTuning.BURST_CONE).scale(speed).add(carried);
-            float size = bit ? Mth.lerp(RANDOM.nextFloat(), 0.05F, 0.08F) : Mth.lerp(RANDOM.nextFloat(), GoreTuning.DROP_MIN, GoreTuning.DROP_MAX);
+            float size = bit ? Mth.lerp(RANDOM.nextFloat(), 0.05F, 0.08F) : dropSize();
             add(new Drop(at, velocity, size, bit));
         }
     }
 
     /** {@code entity}'s wound where {@code limb} was keeps bleeding for a while. */
     public static void bleed(LivingEntity entity, Limb limb) {
-        BLEEDS.add(new Bleed(entity, limb, now));
+        BLEEDS.add(new Bleed(entity, limb));
     }
 
     /**
@@ -158,9 +158,18 @@ public final class Blood {
      */
     public static Vec3 wound(LivingEntity entity, Limb limb, float partialTick, Vector3f direction) {
         Function<Vector3fc, Vec3> toWorld = drawnBody(entity, partialTick);
-        Vector3f model = limb.isHead()
-                ? new Vector3f(0.0F, -GoreTuning.NECK_STUMP, 0.0F)
-                : new Vector3f(limb.pivot().x() + limb.axisX(false), limb.pivot().y() + limb.tearY() + 1.0F, 0.0F);
+        // A mob not built to a player's measure (an enderman) bleeds from its own shoulders; a baby's are not where its model has them.
+        BodyShape shape = entity.isBaby() ? null : BodyLooks.mobShape(entity.getUUID());
+        Vector3fc pivot = shape == null ? limb.pivot() : shape.pivot(limb);
+        Vector3f model;
+        if (limb.isHead()) {
+            model = new Vector3f(0.0F, pivot.y() - GoreTuning.NECK_STUMP, 0.0F);
+        } else if (shape == null) {
+            model = new Vector3f(pivot.x() + limb.axisX(false), pivot.y() + limb.tearY() + 1.0F, 0.0F);
+        } else {
+            BodyShape.LimbBox box = shape.limb(limb);
+            model = new Vector3f(pivot.x() + (box.x0() + box.x1()) / 2.0F, pivot.y() + box.tearY(limb) + 1.0F, pivot.z() + (box.z0() + box.z1()) / 2.0F);
+        }
         Vec3 at = toWorld.apply(model);
         if (direction != null) {
             // Model y points down; the right side of the body is towards -x.
@@ -201,10 +210,7 @@ public final class Blood {
         tickSevered(level);
         if (now % GoreTuning.SUPPORT_CHECK_TICKS == 0) fallOffGone(level);
         tickDrops(mc, level);
-        long oldest = now - (GoreTuning.SPLAT_SECONDS + GoreTuning.SPLAT_FADE_SECONDS) * (long) TICKS_PER_SECOND;
-        while (!SPLATTERS.isEmpty() && (SPLATTERS.peekFirst().born() < oldest || SPLATTERS.size() > GoreTuning.MAX_SPLATTERS)) {
-            SPLATTERS.removeFirst();
-        }
+        BloodStains.tick();
     }
 
     /**
@@ -214,15 +220,12 @@ public final class Blood {
      */
     private static void fallOffGone(ClientLevel level) {
         List<Drop> fallen = new ArrayList<>();
-        for (Iterator<Splatter> it = SPLATTERS.iterator(); it.hasNext(); ) {
-            Splatter splatter = it.next();
-            if (holds(level, splatter.on())) continue;
-            it.remove();
-            Vec3 out = new Vec3(splatter.face().getStepX(), splatter.face().getStepY(), splatter.face().getStepZ()).scale(GoreTuning.FALLEN_OFF);
+        BloodStains.fallOffGone(level, splatter -> {
+            Vec3 out = new Vec3(splatter.face().step()).scale(GoreTuning.FALLEN_OFF);
             Drop drop = new Drop(splatter.center().add(out), new Vec3(0.0, -0.02, 0.0), GoreTuning.DROP_MIN, false);
-            drop.splatSize = splatter.size();
+            drop.splatSize = splatter.width();
             fallen.add(drop);
-        }
+        });
         for (Drop drop : fallen) add(drop);
         for (Drop drop : DROPS) {
             if (drop.restingSince < 0 || holds(level, BlockPos.containing(drop.x, drop.y - drop.size / 2.0 - GoreTuning.FALLEN_OFF, drop.z))) continue;
@@ -233,13 +236,11 @@ public final class Blood {
 
     /** For the automatic test: how many splatters are on blocks that are not there. */
     public static int floatingSplatters(ClientLevel level) {
-        int floating = 0;
-        for (Splatter splatter : SPLATTERS) if (!holds(level, splatter.on())) floating++;
-        return floating;
+        return BloodStains.floating(level);
     }
 
     /** Whether there is something at {@code pos} to hold blood up. */
-    private static boolean holds(ClientLevel level, BlockPos pos) {
+    static boolean holds(ClientLevel level, BlockPos pos) {
         return !level.getBlockState(pos).getCollisionShape(level, pos).isEmpty();
     }
 
@@ -249,30 +250,35 @@ public final class Blood {
         Vector3f direction = new Vector3f();
         while (it.hasNext()) {
             Bleed bleed = it.next();
-            long age = now - bleed.start();
-            LivingEntity entity = bleed.entity();
-            if (age > GoreTuning.DRIP_TICKS || !isBleeding(level, entity, bleed.limb())) {
+            long age = now - bleed.start;
+            LivingEntity entity = bleed.entity;
+            if (age > GoreTuning.DRIP_TICKS || !isBleeding(level, entity, bleed.limb)) {
                 it.remove();
                 continue;
             }
-            Vec3 at = wound(entity, bleed.limb(), 1.0F, direction);
+            Vec3 at = wound(entity, bleed.limb, 1.0F, direction);
             Vec3 carried = entity.position().subtract(entity.xo, entity.yo, entity.zo);
-            if (age < GoreTuning.SPURT_TICKS && age % GoreTuning.HEARTBEAT_TICKS == 0) {
+            // The heart slows down as the body empties.
+            boolean beat = now - bleed.lastBeat >= GoreTuning.HEARTBEAT_TICKS * (1.0F + age / GoreTuning.HEART_SLOWS_TICKS);
+            if (beat) bleed.lastBeat = now;
+            if (beat && age < GoreTuning.SPURT_TICKS) {
                 float strength = 1.0F - (float) age / GoreTuning.SPURT_TICKS;
                 int count = Math.max(1, Math.round(GoreTuning.SPURT_DROPS * strength));
                 for (int i = 0; i < count; i++) {
                     Vec3 velocity = cone(new Vec3(direction), 0.35).scale(GoreTuning.SPURT_SPEED * (0.5 + strength) * (0.6 + 0.4 * RANDOM.nextDouble()));
-                    add(new Drop(at, velocity.add(carried), Mth.lerp(RANDOM.nextFloat(), GoreTuning.DROP_MIN, GoreTuning.DROP_MAX), false));
+                    add(new Drop(at, velocity.add(carried), dropSize(), false));
                 }
                 if (age < GoreTuning.HEARTBEAT_TICKS * 3) {
                     level.playLocalSound(at.x, at.y, at.z, SoundEvents.HONEY_BLOCK_STEP, SoundSource.PLAYERS, 0.5F * strength + 0.2F,
                             1.3F + RANDOM.nextFloat() * 0.2F, false);
                 }
             }
+            // It drips mostly on the beat, slower and slower.
             float dripping = 1.0F - (float) age / GoreTuning.DRIP_TICKS;
-            if (RANDOM.nextFloat() < GoreTuning.DRIP_CHANCE * dripping * dripping) {
+            float pulse = now - bleed.lastBeat < GoreTuning.PULSE_TICKS ? GoreTuning.PULSE_DRIPS : GoreTuning.BETWEEN_DRIPS;
+            if (RANDOM.nextFloat() < GoreTuning.DRIP_CHANCE * dripping * pulse) {
                 Vec3 drip = new Vec3((RANDOM.nextDouble() - 0.5) * 0.02, -0.02, (RANDOM.nextDouble() - 0.5) * 0.02);
-                add(new Drop(at, drip.add(carried), Mth.lerp(RANDOM.nextFloat(), GoreTuning.DROP_MIN, GoreTuning.DROP_MAX * 0.8F), false));
+                drip(at, drip.add(carried));
             }
         }
     }
@@ -286,23 +292,31 @@ public final class Blood {
                 && !LimbPresence.isPresent(entity, limb);
     }
 
-    /** A thrown limb drips from its torn end while it flies, and leaves a pool where it comes to rest. */
+    /** A thrown limb drips from its torn end while it flies, smears the ground it slides over, and bleeds into a pool where it comes to rest. */
     private static void tickSevered(ClientLevel level) {
         Quaternionf turn = new Quaternionf();
         for (Entity entity : level.entitiesForRendering()) {
             if (!(entity instanceof SeveredLimb severed) || severed.tickCount > GoreTuning.TRAIL_TICKS || !severed.bodyKind().bleeds()) continue;
             Vec3 end = tornEnd(severed, turn);
-            if (severed.isResting()) {
-                if (POOLED.add(severed.getId())) {
-                    BlockHitResult ground = level.clip(new ClipContext(end, end.add(0, -0.5, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, severed));
-                    if (ground.getType() == HitResult.Type.BLOCK) splat(ground, 0.45F + RANDOM.nextFloat() * 0.15F);
+            Vec3 before = DRAGGED.remove(severed.getId());
+            if (!severed.onGround()) {
+                if (RANDOM.nextFloat() < GoreTuning.TRAIL_CHANCE) {
+                    Vec3 velocity = severed.getDeltaMovement().scale(0.5).add((RANDOM.nextDouble() - 0.5) * 0.04, 0.0, (RANDOM.nextDouble() - 0.5) * 0.04);
+                    add(new Drop(end, velocity, dropSize(), false));
                 }
-            } else if (RANDOM.nextFloat() < GoreTuning.TRAIL_CHANCE) {
-                Vec3 velocity = severed.getDeltaMovement().scale(0.5).add((RANDOM.nextDouble() - 0.5) * 0.04, 0.0, (RANDOM.nextDouble() - 0.5) * 0.04);
-                add(new Drop(end, velocity, Mth.lerp(RANDOM.nextFloat(), GoreTuning.DROP_MIN, GoreTuning.DROP_MAX), false));
+                continue;
             }
+            boolean feeds = severed.isResting() && severed.tickCount % GoreTuning.SEVERED_POOL_TICKS == 0;
+            DRAGGED.put(severed.getId(), end);
+            boolean smears = !severed.isResting() && before != null && end.subtract(before).horizontalDistance() > GoreTuning.SMEAR_STEP;
+            if (!feeds && !smears) continue;
+            BlockHitResult ground = level.clip(new ClipContext(end.add(0.0, 0.1, 0.0), end.add(0.0, -0.5, 0.0), ClipContext.Block.COLLIDER,
+                    ClipContext.Fluid.NONE, severed));
+            if (ground.getType() != HitResult.Type.BLOCK || ground.getDirection() != Direction.UP) continue;
+            if (feeds) BloodStains.feed(level, ground, 1.0F);
+            else BloodStains.drag(ground, before, GoreTuning.SMEAR_WIDTH * severed.scale());
         }
-        POOLED.removeIf(id -> level.getEntity(id) == null);
+        DRAGGED.keySet().removeIf(id -> level.getEntity(id) == null);
     }
 
     /** The middle of a severed limb's torn end (a head's neck), in the world. */
@@ -312,7 +326,7 @@ public final class Blood {
         // From the piece's middle to its torn end, in model pixels: up along the limb (y is down in the model).
         float toEnd = (limb.endY() - limb.tearY()) / 2.0F * Limb.PIXEL * severed.scale();
         Vector3f offset = severed.orientation(1.0F, turn).transform(new Vector3f(0.0F, toEnd, 0.0F));
-        return severed.position().add(offset.x, SeveredLimb.halfThickness(limb) * severed.scale() - severed.sink(1.0F) + offset.y, offset.z);
+        return severed.position().add(offset.x, SeveredLimbDrawing.middleHeight(severed, BodyLooks.of(severed.owner()).shape(), 1.0F) - severed.sink(1.0F) + offset.y, offset.z);
     }
 
     private static void tickDrops(Minecraft mc, ClientLevel level) {
@@ -348,7 +362,8 @@ public final class Blood {
             if (!drop.bit) {
                 float size = drop.splatSize > 0.0F ? drop.splatSize
                         : Math.min(GoreTuning.SPLAT_MAX, drop.size * (GoreTuning.SPLAT_SCALE + GoreTuning.SPLAT_SPEED_SCALE * (float) drop.speed()));
-                splat(hit, size);
+                if (drop.pools && hit.getDirection() == Direction.UP) BloodStains.feed(level, hit, 1.0F);
+                else BloodStains.land(level, hit, new Vec3(drop.vx, drop.vy, drop.vz), size);
                 if (RANDOM.nextFloat() < 0.08F) {
                     level.playLocalSound(at.x, at.y, at.z, SoundEvents.POINTED_DRIPSTONE_DRIP_LAVA, SoundSource.PLAYERS, 0.35F,
                             0.8F + RANDOM.nextFloat() * 0.4F, false);
@@ -368,37 +383,27 @@ public final class Blood {
             drop.vz = (drop.vz - (1 + GoreTuning.BIT_BOUNCE) * into * normal.z) * 0.5;
             if (face == Direction.UP && drop.speed() < 0.05) {
                 drop.restingSince = now;
-                splat(hit, drop.size * 3.0F);
+                BloodStains.splat(hit, BloodPicture.SPLAT, drop.size * 3.0F, drop.size * 3.0F, RANDOM.nextFloat() * Mth.TWO_PI);
             }
         }
     }
 
-    /** A drop falling off {@code at} (the end of a spine), moving at {@code velocity}. */
+    /** A drop falling off {@code at} (a stump, the end of a spine), moving at {@code velocity}: it pools with the others. */
     static void drip(Vec3 at, Vec3 velocity) {
-        add(new Drop(at, velocity, Mth.lerp(RANDOM.nextFloat(), GoreTuning.DROP_MIN, GoreTuning.DROP_MAX * 0.8F), false));
+        Drop drop = new Drop(at, velocity, dropSize(), false);
+        drop.pools = true;
+        add(drop);
+    }
+
+    /** Mostly small, a few heavy ones. */
+    private static float dropSize() {
+        float pick = RANDOM.nextFloat();
+        return Mth.lerp(pick * pick, GoreTuning.DROP_MIN, GoreTuning.DROP_MAX);
     }
 
     private static void add(Drop drop) {
         if (DROPS.size() >= GoreTuning.MAX_DROPS) DROPS.remove(0);
         DROPS.add(drop);
-    }
-
-    /** A splatter where a drop hit, kept within the face of the block it hit. */
-    private static void splat(BlockHitResult hit, float size) {
-        Direction face = hit.getDirection();
-        Vec3 at = hit.getLocation();
-        double half = size / 2.0;
-        double x = keepInside(at.x, hit.getBlockPos().getX(), face.getAxis() == Direction.Axis.X ? 0 : half);
-        double y = keepInside(at.y, hit.getBlockPos().getY(), face.getAxis() == Direction.Axis.Y ? 0 : half);
-        double z = keepInside(at.z, hit.getBlockPos().getZ(), face.getAxis() == Direction.Axis.Z ? 0 : half);
-        int variant = face.getAxis() == Direction.Axis.Y ? RANDOM.nextInt(GoreMaterial.SPLATTER_VARIANTS) : 4 + RANDOM.nextInt(3);
-        float angle = face.getAxis() == Direction.Axis.Y ? RANDOM.nextFloat() * Mth.TWO_PI : (RANDOM.nextFloat() - 0.5F) * 0.6F;
-        SPLATTERS.addLast(new Splatter(new Vec3(x, y, z), face, size, angle, variant, now, hit.getBlockPos()));
-    }
-
-    private static double keepInside(double value, int block, double margin) {
-        if (margin == 0) return value;
-        return Mth.clamp(value, block + margin, block + 1 - margin);
     }
 
     /** A direction within {@code spread} radians of {@code axis}, at random. */
@@ -408,7 +413,7 @@ public final class Blood {
     }
 
     /** 1, then down to 0 over the last seconds of a splatter's (or a bit's) time. */
-    private static float fade(long born, float partialTick) {
+    static float fade(long born, float partialTick) {
         float age = (now - born + partialTick) / TICKS_PER_SECOND;
         return Mth.clamp((GoreTuning.SPLAT_SECONDS + GoreTuning.SPLAT_FADE_SECONDS - age) / GoreTuning.SPLAT_FADE_SECONDS, 0.0F, 1.0F);
     }

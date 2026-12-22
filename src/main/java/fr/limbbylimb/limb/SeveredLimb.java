@@ -4,6 +4,7 @@ import fr.limbbylimb.ModContent;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -15,12 +16,16 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
+import java.util.List;
 import java.util.UUID;
 
 //? if >=26.1 {
@@ -68,6 +73,14 @@ public class SeveredLimb extends Entity {
     /** Turn per tick while it flies: axis times radians. */
     private final Vector3f spin = new Vector3f();
     private boolean oriented;
+    /** Client: how far its elbow or knee gives (radians), and the speed it does; how it moves, a little late; how high it is over the ground (blocks). */
+    private float bend;
+    private float previousBend;
+    private float bendSpeed;
+    private Vec3 drift = Vec3.ZERO;
+    private Vec3 previousDrift = Vec3.ZERO;
+    private float clearance = LimbTuning.GROUND_PROBE;
+    private float previousClearance = LimbTuning.GROUND_PROBE;
     /**
      * Client: how far from its place it is drawn, at the start and the end of this tick. The server's
      * corrections (its own run of the physics is a tick or so apart, and they arrive between any two
@@ -163,8 +176,39 @@ public class SeveredLimb extends Entity {
 
     /** How far it has sunk into the ground at the end of its time (blocks). */
     public float sink(float partialTick) {
-        float ticksLeft = entityData.get(DATA_EXPIRES) - (level().getGameTime() + partialTick);
-        return LimbTuning.SINK_DEPTH * Mth.clamp(1.0F - ticksLeft / LimbTuning.SINK_TICKS, 0.0F, 1.0F);
+        return LimbTuning.SINK_DEPTH * (float) Mth.smoothstep(Mth.clamp(1.0F - ticksLeft(partialTick) / LimbTuning.SINK_TICKS, 0.0F, 1.0F));
+    }
+
+    /** How far gone it is, from 0 (fresh) to 1 at the end of its time. */
+    public float decay(float partialTick) {
+        float lived = (tickCount + partialTick) / LimbTuning.DECAY_TICKS;
+        return Mth.clamp(Math.min(lived, 1.0F - ticksLeft(partialTick) / LimbTuning.DECAY_TICKS), 0.0F, 1.0F);
+    }
+
+    private float ticksLeft(float partialTick) {
+        return entityData.get(DATA_EXPIRES) - (level().getGameTime() + partialTick);
+    }
+
+    /**
+     * How high its middle is drawn above its place (client), {@code halfSize} being half its box (blocks):
+     * near the ground, raised as it turns so that no end of it goes through.
+     */
+    public float middleHeight(float partialTick, Vector3fc halfSize) {
+        Quaternionf turn = orientation(partialTick, new Quaternionf());
+        float reach = Math.abs(turn.transform(new Vector3f(1.0F, 0.0F, 0.0F)).y) * halfSize.x()
+                + Math.abs(turn.transform(new Vector3f(0.0F, 1.0F, 0.0F)).y) * halfSize.y()
+                + Math.abs(turn.transform(new Vector3f(0.0F, 0.0F, 1.0F)).y) * halfSize.z();
+        return Math.max(reach - Mth.lerp(partialTick, previousClearance, clearance), Math.min(reach, halfThickness(limb()) * scale()));
+    }
+
+    /** How far its elbow or knee is bent, radians (client): limp, it gives in flight and as it lands. */
+    public float bend(float partialTick) {
+        return Mth.lerp(partialTick, previousBend, bend);
+    }
+
+    /** The way it goes, blocks per tick, a little late (client): what hangs from it trails behind. */
+    public Vec3 drift(float partialTick) {
+        return previousDrift.lerp(drift, partialTick);
     }
 
     /** Its turn for drawing, at {@code partialTick} (client); before its first tick, facing like the body it left. */
@@ -232,11 +276,10 @@ public class SeveredLimb extends Entity {
         ticking = false;
         if (level().isClientSide()) {
             ticked = true;
+            measureClearance();
             tumble(landed);
-            if (landed && -before.y > AUDIBLE_LANDING) {
-                level().playLocalSound(getX(), getY(), getZ(), SoundEvents.SLIME_SQUISH_SMALL, SoundSource.NEUTRAL,
-                        (float) Math.min(1.0, -before.y * 2.5), 0.7F + random.nextFloat() * 0.3F, false);
-            }
+            flop(landed ? (float) -before.y : 0.0F);
+            if (landed && -before.y > AUDIBLE_LANDING) landingSound(-before.y);
         } else if (landed && y != 0.0) {
             //? if >=26.1 {
             /*needsSync = true;
@@ -261,12 +304,58 @@ public class SeveredLimb extends Entity {
         }
         previousOrientation.set(orientation);
         if (landed) spin.mul(LimbTuning.GROUND_SPIN_KEPT);
-        if (!onGround()) {
-            float angle = spin.length();
-            if (angle > 1.0E-4F) orientation.premul(new Quaternionf().rotationAxis(angle, spin.x / angle, spin.y / angle, spin.z / angle)).normalize();
+        if (onGround()) {
+            // It falls over onto a side as something heavy does: slowly at first, then rocking a little.
+            Quaternionf left = lyingFlat().mul(new Quaternionf(orientation).conjugate()).normalize();
+            if (left.w < 0.0F) left.set(-left.x, -left.y, -left.z, -left.w);
+            float sine = (float) Math.sqrt(left.x * left.x + left.y * left.y + left.z * left.z);
+            if (sine > 1.0E-5F) {
+                float angle = 2.0F * (float) Math.atan2(sine, left.w);
+                spin.add(new Vector3f(left.x, left.y, left.z).mul(LimbTuning.SETTLE_PULL * angle / sine));
+            }
+            spin.mul(LimbTuning.SETTLE_DAMPING);
+        }
+        float angle = spin.length();
+        if (angle > 1.0E-4F) orientation.premul(new Quaternionf().rotationAxis(angle, spin.x / angle, spin.y / angle, spin.z / angle)).normalize();
+    }
+
+    /** How far the ground is below it, for {@link #middleHeight}. */
+    private void measureClearance() {
+        previousClearance = ticked && tickCount > 1 ? clearance : LimbTuning.GROUND_PROBE;
+        if (onGround()) {
+            clearance = 0.0F;
             return;
         }
-        orientation.slerp(lyingFlat(), LimbTuning.SETTLE_RATE).normalize();
+        Vec3 from = position().add(0.0, 0.01, 0.0);
+        BlockHitResult hit = level().clip(new ClipContext(from, from.add(0.0, -LimbTuning.GROUND_PROBE, 0.0), ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.NONE, this));
+        clearance = hit.getType() == HitResult.Type.MISS ? LimbTuning.GROUND_PROBE : (float) Math.max(0.0, getY() - hit.getLocation().y);
+    }
+
+    /** Its elbow or knee gives, limp, more as it lands at {@code impact} (blocks per tick); what trails follows its motion. */
+    private void flop(float impact) {
+        previousDrift = drift;
+        drift = drift.lerp(getDeltaMovement(), LimbTuning.DRIFT_FOLLOW);
+        previousBend = bend;
+        if (!isLimp()) return;
+        RandomSource own = RandomSource.create(getId() * 31L);
+        float rest = Mth.lerp(own.nextFloat(), LimbTuning.MIN_LIMP, LimbTuning.MAX_LIMP) * (bodyKind() == BodyKind.BONE ? LimbTuning.BONE_LIMP : 1.0F);
+        bendSpeed = (bendSpeed + (rest - bend) * LimbTuning.LIMP_PULL + impact * LimbTuning.LIMP_IMPACT) * LimbTuning.LIMP_DAMPING;
+        bend = Mth.clamp(bend + bendSpeed, 0.0F, LimbTuning.LIMP_LIMIT);
+    }
+
+    /** Whether it has an elbow or a knee that gives: not a head, nor a stick. */
+    private boolean isLimp() {
+        return !limb().isHead() && bodyKind() != BodyKind.WOOD;
+    }
+
+    private void landingSound(double speed) {
+        SoundEvent sound = switch (bodyKind()) {
+            case FLESH -> SoundEvents.SLIME_SQUISH_SMALL;
+            case BONE -> SoundEvents.BONE_BLOCK_HIT;
+            case WOOD -> SoundEvents.WOOD_HIT;
+        };
+        level().playLocalSound(getX(), getY(), getZ(), sound, SoundSource.NEUTRAL, (float) Math.min(1.0, speed * 2.5), 0.7F + random.nextFloat() * 0.3F, false);
     }
 
     /** The nearest way to lie: the limb's axis turned level, then rolled about it onto its nearest side. */
@@ -279,7 +368,10 @@ public class SeveredLimb extends Entity {
         Vector3f down = new Vector3f(0.0F, -1.0F, 0.0F);
         Vector3f side = null;
         float best = -2.0F;
-        for (Vector3f candidate : new Vector3f[] {new Vector3f(1, 0, 0), new Vector3f(-1, 0, 0), new Vector3f(0, 0, 1), new Vector3f(0, 0, -1)}) {
+        // Bent, only its two flanks lie flat: the bend is in the plane of the ground.
+        List<Vector3f> sides = isLimp() ? List.of(new Vector3f(1, 0, 0), new Vector3f(-1, 0, 0))
+                : List.of(new Vector3f(1, 0, 0), new Vector3f(-1, 0, 0), new Vector3f(0, 0, 1), new Vector3f(0, 0, -1));
+        for (Vector3f candidate : sides) {
             flat.transform(candidate);
             float dot = candidate.dot(down);
             if (dot > best) {

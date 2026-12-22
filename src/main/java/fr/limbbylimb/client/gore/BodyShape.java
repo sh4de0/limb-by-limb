@@ -1,9 +1,11 @@
 package fr.limbbylimb.client.gore;
 
 import fr.limbbylimb.client.gore.GoreFaces.SkinBox;
+import fr.limbbylimb.limb.BodyKind;
 import fr.limbbylimb.limb.Limb;
 import net.minecraft.core.Direction;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Vector3fc;
 
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -34,6 +36,11 @@ public final class BodyShape {
         public float tearY(Limb limb) {
             float length = bottom - top;
             return top + (limb.tearY() - limb.topY()) * Math.min(1.0F, length / PLAYER_LIMB_LENGTH);
+        }
+
+        /** Where {@code limb} bends: as far down as a player's elbow or knee, in proportion. */
+        public float jointY(Limb limb) {
+            return top + (limb.jointY() - limb.topY()) * (bottom - top) / PLAYER_LIMB_LENGTH;
         }
 
         private LimbBox scaled(float factor) {
@@ -112,17 +119,23 @@ public final class BodyShape {
     private final List<TornMesh.Quad> headModel;
     private final float torsoHalfWidth;
     private final float torsoTop;
-    /** This shape {@link #scaled}, kept: the meshes cut from a shape are cached by it. */
+    private final BodyKind kind;
+    /** Where each part hangs in the model (model pixels): a player's, unless the model says otherwise. */
+    private final Map<Limb, Vector3fc> pivots;
+    /** This shape {@link #scaled} or {@link #of} another kind, kept: the meshes cut from a shape are cached by it. */
     private final Map<Scale, BodyShape> scaled = new HashMap<>();
+    private final Map<BodyKind, BodyShape> ofKind = new EnumMap<>(BodyKind.class);
 
     public BodyShape(Map<Limb, LimbBox> limbs, SkinMap head, @Nullable SkinMap hat, @Nullable List<TornMesh.Quad> headModel,
-                     float torsoHalfWidth, float torsoTop) {
+                     float torsoHalfWidth, float torsoTop, BodyKind kind, Map<Limb, Vector3fc> pivots) {
         this.limbs = new EnumMap<>(limbs);
         this.head = head;
         this.hat = hat;
         this.headModel = headModel;
         this.torsoHalfWidth = torsoHalfWidth;
         this.torsoTop = torsoTop;
+        this.kind = kind;
+        this.pivots = pivots;
     }
 
     /** A player's body, with slim (3 pixels) or wide (4 pixels) arms. */
@@ -146,7 +159,7 @@ public final class BodyShape {
             limbs.put(limb, new LimbBox(x0, x1, -2.0F, 2.0F, top, bottom, skin, sleeve));
         }
         return new BodyShape(limbs, new SkinBox(-4.0F, -8.0F, -4.0F, 4.0F, 0.0F, 4.0F, 0, 0, 8.0F, 8.0F, 8.0F),
-                new SkinBox(-4.5F, -8.5F, -4.5F, 4.5F, 0.5F, 4.5F, 32, 0, 8.0F, 8.0F, 8.0F), null, 4.0F, 0.0F);
+                new SkinBox(-4.5F, -8.5F, -4.5F, 4.5F, 0.5F, 4.5F, 32, 0, 8.0F, 8.0F, 8.0F), null, 4.0F, 0.0F, BodyKind.FLESH, Map.of());
     }
 
     /**
@@ -161,8 +174,24 @@ public final class BodyShape {
             limbs.forEach((limb, box) -> grown.put(limb, box.scaled(body)));
             List<TornMesh.Quad> grownHead = headModel == null ? null : headModel.stream().map(quad -> quad.scaled(head)).toList();
             return new BodyShape(grown, ScaledSkin.of(this.head, head), hat == null ? null : ScaledSkin.of(hat, head), grownHead,
-                    torsoHalfWidth * body, torsoTop * body);
+                    torsoHalfWidth * body, torsoTop * body, kind, pivots);
         });
+    }
+
+    /** This shape, made of {@code kind}: what it breaks into when torn. */
+    public BodyShape of(BodyKind kind) {
+        if (kind == this.kind) return this;
+        return ofKind.computeIfAbsent(kind, other -> new BodyShape(limbs, head, hat, headModel, torsoHalfWidth, torsoTop, other, pivots));
+    }
+
+    /** Where {@code limb} hangs in the model, at rest (model pixels). */
+    public Vector3fc pivot(Limb limb) {
+        return pivots.getOrDefault(limb, limb.pivot());
+    }
+
+    /** What the body is made of. */
+    public BodyKind kind() {
+        return kind;
     }
 
     /** Where the limb's box (or its outer layer's) starts in the 64 by 64 skin. */

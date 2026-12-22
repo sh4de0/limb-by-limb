@@ -4,7 +4,7 @@ import fr.limbbylimb.LimbByLimb;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * The tiles of the mod's gore texture, {@code textures/entity/gore.png} (64 by 64 texels), made by
+ * The tiles of the mod's gore texture, {@code textures/entity/gore.png} (128 by 128 texels), made by
  * {@code tools/gore_textures.py}: keep both in step.
  */
 public enum GoreMaterial {
@@ -19,13 +19,29 @@ public enum GoreMaterial {
     WOUND_EDGE(32, 32, 16, 16),
     VERTEBRA(48, 32, 16, 16),
     DISC(0, 48, 16, 16),
-    CAVITY(16, 48, 16, 16);
+    CAVITY(16, 48, 16, 16),
+    /** The thickness of torn skin, and its underside. */
+    DERMIS(32, 48, 16, 16),
+    CARTILAGE(48, 48, 16, 16),
+    // Fibres down the tile, its bottom the torn end: for what runs along a limb, or hangs or is stretched from it.
+    MUSCLE(64, 0, 32, 32),
+    TENDON(96, 0, 16, 32),
+    /** A torn sheet of skin or tissue, with holes. */
+    MEMBRANE(112, 0, 16, 32),
+    /** Muscle torn across. */
+    MUSCLE_END(64, 32, 32, 16),
+    BONE_BREAK(96, 32, 16, 16),
+    MARROW_CORE(112, 32, 16, 16),
+    /** Arteries on its left half, veins on its right. */
+    VESSEL(64, 48, 16, 32),
+    FAT_STRAND(80, 48, 16, 32),
+    // Bodies of bone or wood, broken: nothing red, shown without gore too.
+    BONE_DRY(96, 48, 16, 16),
+    MARROW_DRY(112, 48, 16, 16),
+    WOOD_RAW(96, 64, 16, 32);
 
     public static final ResourceLocation TEXTURE = LimbByLimb.id("textures/entity/gore.png");
-    /** Splatters on blocks and blood run down the body: {@code textures/entity/blood_splatter.png}, 64 by 32. */
-    public static final ResourceLocation SPLATTER_TEXTURE = LimbByLimb.id("textures/entity/blood_splatter.png");
-    public static final int SPLATTER_VARIANTS = 7;
-    public static final float TEXTURE_SIZE = 64.0F;
+    public static final float TEXTURE_SIZE = 128.0F;
 
     private final int u;
     private final int v;
@@ -37,6 +53,14 @@ public enum GoreMaterial {
         this.v = v;
         this.width = width;
         this.height = height;
+    }
+
+    /** Whether its texels run on from face to face, along a bundle of muscle, a tendon or a bone. */
+    boolean hasGrain() {
+        return switch (this) {
+            case MUSCLE, MUSCLE_END, TENDON, BONE, BONE_BREAK, FAT, DERMIS, CARTILAGE, BONE_DRY, WOOD_RAW -> true;
+            default -> false;
+        };
     }
 
     /** Left edge of the tile, texels. */
@@ -54,15 +78,5 @@ public enum GoreMaterial {
 
     public int height() {
         return height;
-    }
-
-    /** The texels of splatter {@code variant} (0 to {@link #SPLATTER_VARIANTS} - 1): u, v, size, in the 64 by 32 sheet. */
-    public static int[] splatter(int variant) {
-        return new int[] {variant % 4 * 16, variant / 4 * 16, 16};
-    }
-
-    /** The texels of a blood run (0 or 1), 8 wide and 16 high, in the splatter sheet. */
-    public static int[] run(int variant) {
-        return new int[] {48 + 8 * (variant & 1), 16, 8, 16};
     }
 }

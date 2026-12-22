@@ -120,6 +120,12 @@ final class GoreFaces {
         }
     }
 
+    /** An opaque {@code rgb} darkened to {@code shade} (0 to 1). */
+    static int tint(int rgb, float shade) {
+        float s = Math.min(1.0F, Math.max(0.0F, shade));
+        return 0xFF000000 | Math.round((rgb >> 16 & 0xFF) * s) << 16 | Math.round((rgb >> 8 & 0xFF) * s) << 8 | Math.round((rgb & 0xFF) * s);
+    }
+
     /** An opaque grey (ARGB) of {@code shade} (0 to 1). */
     static int grey(float shade) {
         int grey = Math.round(Math.min(1.0F, Math.max(0.0F, shade)) * 255.0F);

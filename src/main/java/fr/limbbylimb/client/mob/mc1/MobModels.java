@@ -65,6 +65,7 @@ public final class MobModels {
         parts.copyOuterLayers();
         BodyShape shape = ModelShapes.of(parts.body(), parts::part);
         if (shape == null) return;
+        shape = shape.of(limbs.kind());
         shape = Stumps.babyShape(parts, shape);
         ResourceLocation texture = renderer.getTextureLocation(frame.entity());
         BodyLooks.record(limbs.owner(), texture, shape);

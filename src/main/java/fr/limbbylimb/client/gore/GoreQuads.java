@@ -6,6 +6,7 @@ import fr.limbbylimb.client.render.DrawTarget;
 import fr.limbbylimb.client.render.Vertices;
 import net.minecraft.client.renderer.RenderType;
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.util.List;
@@ -13,24 +14,72 @@ import java.util.List;
 /** Draws the quads of a {@link TornMesh}, in model pixels, as the pose stack places them. */
 final class GoreQuads {
 
+    /** No change to the quads' own colours. */
+    static final int UNTINTED = 0xFFFFFF;
+
+    private static final float ON_JOINT = 1.0E-3F;
+
+    /**
+     * An elbow or a knee: what is below {@code jointY} turned by {@code angle} (radians, about x), the two
+     * halves meeting on the plane halfway, as {@code client.pose.LimbJoint} bends a limb. The mesh has its
+     * faces cut there.
+     */
+    record Bend(float jointY, float angle) {
+
+        static final Bend NONE = new Bend(Float.NaN, 0.0F);
+
+        boolean isBent() {
+            return angle != 0.0F && !Float.isNaN(jointY);
+        }
+    }
+
     private GoreQuads() {}
 
     static void draw(DrawTarget target, PoseStack poseStack, RenderType renderType, List<TornMesh.Quad> quads, int light, int overlay) {
-        if (quads.isEmpty()) return;
-        target.draw(poseStack, renderType, (pose, buffer) -> emit(quads, pose, buffer, light, overlay));
+        draw(target, poseStack, renderType, quads, Bend.NONE, UNTINTED, light, overlay);
     }
 
-    private static void emit(List<TornMesh.Quad> quads, PoseStack.Pose pose, VertexConsumer buffer, int light, int overlay) {
+    /** The same, bent, its colours multiplied by {@code tint} (RGB). */
+    static void draw(DrawTarget target, PoseStack poseStack, RenderType renderType, List<TornMesh.Quad> quads, Bend bend, int tint, int light, int overlay) {
+        if (quads.isEmpty()) return;
+        target.draw(poseStack, renderType, (pose, buffer) -> emit(quads, bend, tint, pose, buffer, light, overlay));
+    }
+
+    private static void emit(List<TornMesh.Quad> quads, Bend bend, int tint, PoseStack.Pose pose, VertexConsumer buffer, int light, int overlay) {
         Matrix4f matrix = pose.pose();
         Vector3f position = new Vector3f();
         Vector3f normal = new Vector3f();
+        boolean bent = bend.isBent();
+        Quaternionf turn = new Quaternionf().rotationX(bend.angle());
+        float miter = (float) Math.tan(bend.angle() / 2.0F);
         for (TornMesh.Quad quad : quads) {
-            Vertices.normal(pose, quad.normal(), normal);
+            normal.set(quad.normal());
+            if (bent && isBelow(quad, bend.jointY())) turn.transform(normal);
+            Vertices.normal(pose, normal, normal);
+            int color = tint == UNTINTED ? quad.color() : multiply(quad.color(), tint);
             for (float[] corner : quad.corners()) {
-                matrix.transformPosition(corner[0] / 16.0F, corner[1] / 16.0F, corner[2] / 16.0F, position);
-                Vertices.put(buffer, position.x, position.y, position.z, quad.color(), corner[3], corner[4], overlay, light,
-                        normal.x, normal.y, normal.z);
+                position.set(corner[0], corner[1], corner[2]);
+                if (bent) {
+                    float past = corner[1] - bend.jointY();
+                    if (past > ON_JOINT) turn.transform(position.sub(0.0F, bend.jointY(), 0.0F)).add(0.0F, bend.jointY(), 0.0F);
+                    else if (past > -ON_JOINT) position.y -= corner[2] * miter;
+                }
+                matrix.transformPosition(position.div(16.0F));
+                Vertices.put(buffer, position.x, position.y, position.z, color, corner[3], corner[4], overlay, light, normal.x, normal.y, normal.z);
             }
         }
+    }
+
+    private static boolean isBelow(TornMesh.Quad quad, float jointY) {
+        for (float[] corner : quad.corners()) if (corner[1] > jointY + ON_JOINT) return true;
+        return false;
+    }
+
+    /** {@code argb} multiplied by {@code tint} (RGB), its alpha kept. */
+    static int multiply(int argb, int tint) {
+        int red = (argb >> 16 & 0xFF) * (tint >> 16 & 0xFF) / 255;
+        int green = (argb >> 8 & 0xFF) * (tint >> 8 & 0xFF) / 255;
+        int blue = (argb & 0xFF) * (tint & 0xFF) / 255;
+        return argb & 0xFF000000 | red << 16 | green << 8 | blue;
     }
 }

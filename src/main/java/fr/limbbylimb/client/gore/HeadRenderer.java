@@ -52,6 +52,7 @@ public final class HeadRenderer {
             GoreQuads.draw(target, view, RenderType.entityTranslucent(skin), mesh.quads(TornMesh.Layer.SKIN), light, overlay);
             GoreQuads.draw(target, view, RenderType.entityTranslucent(skin), mesh.quads(TornMesh.Layer.SLEEVE), light, overlay);
             if (gore) GoreQuads.draw(target, view, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.GORE), light, overlay);
+            GoreQuads.draw(target, view, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.BREAK), light, overlay);
             view.popPose();
             RenderType vertebrae = gore ? RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE) : RenderType.entityTranslucent(skin);
             Vec3[] nodes = head.nodes();

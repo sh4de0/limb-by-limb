@@ -1,12 +1,15 @@
 package fr.limbbylimb.client.gore;
 
 import fr.limbbylimb.client.render.ModelFace;
+import fr.limbbylimb.limb.BodyKind;
 import fr.limbbylimb.limb.Limb;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.joml.Vector3fc;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -51,6 +54,8 @@ public final class ModelShapes {
     @Nullable
     private static BodyShape read(ModelPart torso, Function<Limb, ModelPart> parts) {
         Map<Limb, BodyShape.LimbBox> limbs = new EnumMap<>(Limb.class);
+        Map<Limb, Vector3fc> pivots = new EnumMap<>(Limb.class);
+        for (Limb limb : Limb.values()) pivots.put(limb, pivot(parts.apply(limb)));
         for (Limb limb : Limb.LIMBS) {
             ModelPart.Cube cube = firstCube(parts.apply(limb));
             if (cube == null) return null;
@@ -62,7 +67,16 @@ public final class ModelShapes {
         if (head == null || body == null) return null;
         List<TornMesh.Quad> headModel = new ArrayList<>();
         addQuads(headPart, new Matrix4f(), headModel);
-        return new BodyShape(limbs, CubeSkin.of(head), null, headModel, Math.max(Math.abs(body.minX), Math.abs(body.maxX)), body.minY);
+        return new BodyShape(limbs, CubeSkin.of(head), null, headModel, Math.max(Math.abs(body.minX), Math.abs(body.maxX)), body.minY, BodyKind.FLESH, pivots);
+    }
+
+    private static Vector3f pivot(ModelPart part) {
+        PartPose rest = part.getInitialPose();
+        //? if >=26.1 {
+        /*return new Vector3f(rest.x(), rest.y(), rest.z());
+        *///?} else {
+        return new Vector3f(rest.x, rest.y, rest.z);
+        //?}
     }
 
     @Nullable

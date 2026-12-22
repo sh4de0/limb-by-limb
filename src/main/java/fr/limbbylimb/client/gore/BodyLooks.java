@@ -2,6 +2,8 @@ package fr.limbbylimb.client.gore;
 
 import net.minecraft.resources.ResourceLocation;
 
+import org.jetbrains.annotations.Nullable;
+
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -42,6 +44,13 @@ public final class BodyLooks {
         Look mob = MOBS.get(owner);
         if (mob != null) return mob;
         return new Look(PlayerSkins.texture(owner), BodyShape.player(PlayerSkins.slim(owner)));
+    }
+
+    /** The shape of a mob as it was last drawn; null for anyone else. */
+    @Nullable
+    static BodyShape mobShape(UUID owner) {
+        Look mob = MOBS.get(owner);
+        return mob == null ? null : mob.shape();
     }
 
     /** Leaving the world. */

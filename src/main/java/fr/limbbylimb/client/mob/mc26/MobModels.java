@@ -65,6 +65,7 @@ public final class MobModels {
         GrabPose.poseHeld(parts::part, state);
         BodyShape shape = ModelShapes.of(parts.body(), parts::part);
         if (shape == null) return;
+        shape = shape.of(limbs.kind());
         float scale = state.ageScale;
         shape = shape.scaled(parts.body().xScale / scale, parts.head().xScale / scale);
         Identifier texture = renderer.getTextureLocation(state);

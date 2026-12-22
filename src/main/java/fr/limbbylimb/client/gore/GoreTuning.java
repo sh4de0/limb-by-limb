@@ -15,32 +15,87 @@ public final class GoreTuning {
     public static final float GORE_TEXELS_PER_PIXEL = 2.0F;
     /** How far the skin's torn edge strays from the tear's height, up or down. */
     public static final float SKIN_JAG = 1.0F;
-    /** Flaps of skin hanging past the edge: how many, and how far past. */
-    public static final int SKIN_FLAPS = 2;
+    /** Flaps of skin curling out from the edge: how many, and how long. */
+    public static final int SKIN_FLAPS = 3;
     public static final float FLAP_MIN = 1.0F;
     public static final float FLAP_MAX = 2.0F;
+    /** Tatters of cloth hanging from the outer layer: the chance of one on each side, and how long. */
+    public static final float TATTERS = 0.55F;
+    public static final float TATTER_MIN = 1.25F;
+    public static final float TATTER_MAX = 2.75F;
+    /** How far back from the tear blood soaks the skin and the cloth, how often it runs further, and by how much. */
+    public static final float SOAK = 1.25F;
+    public static final float SOAK_RUNS = 0.18F;
+    public static final float SOAK_RUN = 3.0F;
+    /** What soaked skin and cloth are multiplied by (RGB): near the tear, and at the soak's front. */
+    public static final int STAIN_DEEP = 0xA83A34;
+    public static final int STAIN_LIGHT = 0xD28A80;
+    /** How much of the skin's inside has no fat (-1: none, 1: all). */
+    public static final float FAT_GAPS = 0.05F;
+    /** What lies deep in the wound is darker: per pixel its neighbours stand over it, at most this much; and the foot of what stands out. */
+    public static final float DEPTH_SHADE = 0.42F;
+    public static final float DEPTH_SHADE_MAX = 0.5F;
+    public static final float FOOT_SHADE = 0.68F;
     /** Band of raw, bloody skin along the torn edge. */
     public static final float WOUND_EDGE = 0.5F;
     /** How far the cloth's edge strays from the skin's (it tears elsewhere). */
     public static final float SLEEVE_JAG = 1.25F;
     /** Flesh bulges past the skin's edge by up to this much... */
     public static final float FLESH_BULGE = 1.0F;
-    /** ...and its bundles (a few, a pixel across) even further. */
-    public static final int MUSCLE_BUNDLES = 3;
-    public static final float BUNDLE_EXTRA = 0.75F;
+    /** ...and some of its bundles even further; how wide the grooves between them are (half pixels). */
+    public static final float BUNDLE_EXTRA = 0.25F;
+    /** How dark the flesh is, so that the bone and the skin's edge read first. */
+    public static final float MUSCLE_SHADE = 0.82F;
+    public static final float GROOVE = 0.7F;
     /** The bone: its side (an arm's is thinner), and how far it sticks out past the skin's edge. */
-    public static final float BONE_SIDE_ARM = 1.0F;
+    public static final float BONE_SIDE_ARM = 1.25F;
     public static final float BONE_SIDE_LEG = 1.5F;
-    public static final float BONE_OUT_MIN = 1.75F;
-    public static final float BONE_OUT_MAX = 2.5F;
-    /** Strands of sinew hanging out, and how far past the flesh. */
-    public static final int SINEWS = 2;
+    public static final float BONE_OUT_MIN = 2.25F;
+    public static final float BONE_OUT_MAX = 2.75F;
+    /** How slanted the break is, and how deep the marrow lies in it. */
+    public static final float BONE_SLANT = 0.45F;
+    public static final float MARROW_DEPTH = 0.3F;
+    /** Share of the arms and legs that come out of their joint rather than break; the neck of the bone before its ball, and the ball's socket. */
+    public static final float ARM_OUT_OF_JOINT = 0.0F;
+    public static final float LEG_OUT_OF_JOINT = 0.35F;
+    public static final float JOINT_NECK = 0.7F;
+    /** The ball: its radius, and how many small blocks across. */
+    public static final float JOINT_BALL = 1.0F;
+    public static final int BALL_BLOCKS = 5;
+    public static final float SOCKET_RADIUS = 1.1F;
+    public static final float SOCKET_LIP = 1.45F;
+    public static final float SOCKET_DEPTH = 1.5F;
+    /** Tendons that hang and sway, besides the vessels and the sheets of tissue. */
+    public static final int TENDONS = 1;
+    /** How they move: never quite still, trailing what they hang from (a severed limb's speed, a body's swing); off the ground they lie on (model pixels). */
+    public static final float STRAND_IDLE = 0.09F;
+    public static final float STRAND_DRAG = 3.5F;
+    public static final float STRAND_SWING = 0.7F;
+    public static final float STRAND_LIFT = 0.1F;
+    /** Strands of sinew standing out, and how far past the flesh. */
+    public static final int SINEWS = 1;
     public static final float SINEW_OUT_MIN = 0.75F;
     public static final float SINEW_OUT_MAX = 1.75F;
     /** Lumps of flesh stuck on the edge, overhanging it. */
-    public static final int CHUNKS = 3;
+    public static final int CHUNKS = 2;
     public static final float CHUNK_MIN = 0.75F;
     public static final float CHUNK_MAX = 1.25F;
+
+    // --- A broken bone or stick (TornMesh, model pixels): a skeleton's limb, an armour stand's ---
+
+    /** The bone's edge: how ragged, how slanted, its points, and how deep it is hollow. */
+    public static final float SNAP_JAG = 0.75F;
+    public static final float SNAP_SLANT = 0.75F;
+    public static final int BONE_POINTS = 2;
+    public static final float MARROW_HOLLOW = 1.5F;
+    /** The wood's: how uneven its splinters are, the share of long ones, and how long. */
+    public static final float SPLINTER_JAG = 1.0F;
+    public static final float LONG_SPLINTERS = 0.25F;
+    public static final float LONG_SPLINTER = 2.5F;
+    /** Cracks running back from the break: the chance of one on each side, how long, how dark. */
+    public static final float CRACKS = 0.7F;
+    public static final float CRACK_LENGTH = 3.5F;
+    public static final float CRACK_SHADE = 0.5F;
 
     // --- The torn neck (TornMesh, model pixels) ---
 
@@ -96,6 +151,12 @@ public final class GoreTuning {
     public static final int HEARTBEAT_TICKS = 11;
     public static final int SPURT_DROPS = 12;
     public static final double SPURT_SPEED = 0.22;
+    /** The heart beats half as fast after this long. */
+    public static final float HEART_SLOWS_TICKS = 110.0F;
+    /** Drips are likelier just after a beat, for this long, by this much; and less between beats. */
+    public static final int PULSE_TICKS = 4;
+    public static final float PULSE_DRIPS = 1.6F;
+    public static final float BETWEEN_DRIPS = 0.25F;
     /** Then dripping, slower and slower, until this long after the tear. */
     public static final int DRIP_TICKS = 200;
     /** Chance of a drop per tick when dripping starts. */
@@ -103,20 +164,47 @@ public final class GoreTuning {
     /** A torn-off limb leaves a trail while it moves, during this long after it was thrown. */
     public static final int TRAIL_TICKS = 120;
     public static final float TRAIL_CHANCE = 0.6F;
+    /** It feeds the pool under it every so often, and smears the ground when its torn end is dragged further than this in a tick (blocks). */
+    public static final int SEVERED_POOL_TICKS = 5;
+    public static final double SMEAR_STEP = 0.02;
+    public static final float SMEAR_WIDTH = 0.2F;
 
     // --- Drops and splatters (Blood) ---
 
     public static final double DROP_GRAVITY = 0.045;
     public static final double DROP_DRAG = 0.985;
     /** A drop's size (blocks, a cube). */
-    public static final float DROP_MIN = 0.018F;
-    public static final float DROP_MAX = 0.036F;
+    public static final float DROP_MIN = 0.016F;
+    public static final float DROP_MAX = 0.048F;
+    /** A drop is drawn longer by this much per block per tick, at most this many times its size; its tail only this near (blocks). */
+    public static final float DROP_STRETCH = 4.5F;
+    public static final float DROP_STRETCH_MAX = 1.5F;
+    public static final double DROP_TAIL_DISTANCE = 16.0;
     /** A drop still flying after this long is dropped. */
     public static final int DROP_LIFE = 160;
     /** The splatter a drop leaves is this many times its size, a little more the faster it lands. */
     public static final float SPLAT_SCALE = 7.0F;
     public static final float SPLAT_SPEED_SCALE = 6.0F;
     public static final float SPLAT_MAX = 0.6F;
+    /** Landing at a slant (share of its speed along the face) and this fast along it, a drop leaves a streak; faster than this, a fine spray. */
+    public static final double STREAK_SLANT = 0.6;
+    public static final double STREAK_SPEED = 0.1;
+    public static final double SPRAY_SPEED = 0.3;
+    /** Drips down a wall, from splatters at least this big: how often, how long (blocks), how wide, how slowly (ticks). */
+    public static final float RUN_FROM = 0.16F;
+    public static final float RUN_CHANCE = 0.5F;
+    public static final float RUN_MIN = 0.2F;
+    public static final float RUN_MAX = 1.1F;
+    public static final float RUN_DRIP_WIDTH = 0.12F;
+    public static final float RUN_TICKS = 45.0F;
+    /** Pools: how wide (blocks) for one drop, growing as the root of their number, at most this; how fast they spread (share per tick); how near a drop joins one. */
+    public static final float POOL_SCALE = 0.17F;
+    public static final float POOL_MAX = 1.4F;
+    public static final float POOL_SPREAD = 0.035F;
+    public static final double POOL_JOIN = 0.18;
+    /** Blood stays fresh this long, then dries over that long (seconds). */
+    public static final float WET_SECONDS = 8.0F;
+    public static final float DRY_SECONDS = 25.0F;
     /** How long splatters and bits of flesh stay, then how long they take to fade, seconds. */
     public static final int SPLAT_SECONDS = 40;
     public static final int SPLAT_FADE_SECONDS = 8;
@@ -125,6 +213,8 @@ public final class GoreTuning {
     /** At most this many drops flying and splatters lying: the oldest go first. */
     public static final int MAX_DROPS = 900;
     public static final int MAX_SPLATTERS = 500;
+    public static final int MAX_RUNS = 80;
+    public static final int MAX_POOLS = 48;
     /** Splatters are only made, and drawn, this close to the camera (blocks). */
     public static final double DRAW_DISTANCE = 64.0;
 
