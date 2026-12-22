@@ -182,6 +182,7 @@ public final class BloodRenderer {
             for (int sign = -1; sign <= 1; sign += 2) {
                 Vector3f normal = new Vector3f(axes[axis]).mul(sign);
                 Vector3f edge = new Vector3f(normal).mul(thin);
+                if (new Vector3f(tip).cross(across).dot(normal) < 0.0F) across.negate();
                 vertex(pose, buffer, back, edge.x - across.x, edge.y - across.y, edge.z - across.z, -1, u, v, light, normal);
                 vertex(pose, buffer, back, tip.x, tip.y, tip.z, -1, u, v + texel, light, normal);
                 vertex(pose, buffer, back, tip.x, tip.y, tip.z, -1, u + texel, v + texel, light, normal);
@@ -226,12 +227,14 @@ public final class BloodRenderer {
         float v = (material.v() + Math.floorMod(pick >> 5, material.height() - 2)) / GoreMaterial.TEXTURE_SIZE;
         float texel = 2.0F / GoreMaterial.TEXTURE_SIZE;
         Vector3f[] axes = {a, b, c};
+        // Each face's corners turn the same way seen from outside, whichever way round the axes are: 26.x lights by it.
+        float hand = new Vector3f(a).cross(b).dot(c) < 0.0F ? 1.0F : -1.0F;
         float[] lengths = {la, lb, lc};
         for (int axis = 0; axis < 3; axis++) {
-            Vector3f p = new Vector3f(axes[(axis + 1) % 3]).mul(lengths[(axis + 1) % 3]);
             Vector3f q = new Vector3f(axes[(axis + 2) % 3]).mul(lengths[(axis + 2) % 3]);
             for (int sign = -1; sign <= 1; sign += 2) {
                 Vector3f normal = new Vector3f(axes[axis]).mul(sign);
+                Vector3f p = new Vector3f(axes[(axis + 1) % 3]).mul(lengths[(axis + 1) % 3] * hand * sign);
                 Vec3 middle = center.add(normal.x * lengths[axis], normal.y * lengths[axis], normal.z * lengths[axis]);
                 vertex(pose, buffer, middle, -p.x - q.x, -p.y - q.y, -p.z - q.z, -1, u, v, light, normal);
                 vertex(pose, buffer, middle, -p.x + q.x, -p.y + q.y, -p.z + q.z, -1, u, v + texel, light, normal);

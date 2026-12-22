@@ -49,6 +49,9 @@ TILES = {
     "bone_dry": (96, 48, 16, 16),
     "marrow_dry": (112, 48, 16, 16),
     "wood_raw": (96, 64, 16, 32),
+    "brain": (0, 64, 16, 16),
+    "gut": (16, 64, 16, 16),
+    "lung": (32, 64, 16, 16),
 }
 
 # Pictures of blood_splatter.png: name -> (u, v, width, height), in texels.
@@ -330,6 +333,39 @@ def wood_raw_tile(rng, width, height):
     return bundles(rng, height, width, ["#c39a5e", "#d3ad70", "#e0c086", "#ecd29d"], "#a37a45", "#f3dfb3", 1, 3).transpose(1, 0, 2)
 
 
+def brain_tile(rng, size):
+    """Brain: greyish pink folds, lit on their upper side, dark winding furrows, a few vessels."""
+    yy, xx = np.mgrid[0:size, 0:size].astype(float)
+    warp = smooth_noise(rng, size, size, 4) * 7.0
+    fold = np.sin((xx + warp) * 1.55) * np.cos((yy - warp) * 1.25)
+    img = palette(["#7c4a4c", "#a8716d", "#c48f87", "#d8aaa0", "#e8c3b8"], np.clip(fold * 0.5 + 0.5, 0, 0.999))
+    sprinkle(img, rng, 0.05, "#8e2529", fold < 0.0)
+    return img
+
+
+def gut_tile(rng, size):
+    """Bowels: loops lying side by side, round and wet, thin vessels across them."""
+    img = np.zeros((size, size, 3))
+    loop = ["#8a4038", "#b9685a", "#d58c79", "#e6a892", "#c0705f"]
+    wave = smooth_noise(rng, 1, size, 4)[0]
+    for x in range(size):
+        for y in range(size):
+            img[y, x] = hexrgb(loop[int(y + round(wave[x] * 2)) % len(loop)])
+    img[:, ::5] *= 0.9
+    sprinkle(img, rng, 0.05, "#a02c2c")
+    sprinkle(img, rng, 0.03, "#f6d2c4")
+    return img
+
+
+def lung_tile(rng, size):
+    """Lung: dull pink sponge, small dark hollows, bluish patches."""
+    tone = 0.6 * smooth_noise(rng, size, size, 4) + 0.4 * smooth_noise(rng, size, size, 1)
+    img = palette(["#8d4a50", "#a9626a", "#bf7b80", "#cf9496"], np.clip(tone, 0, 0.999))
+    sprinkle(img, rng, 0.12, "#6e3139")
+    sprinkle(img, rng, 0.05, "#e2b3b0", tone > 0.5)
+    return img
+
+
 def marrow_core_tile(rng, size):
     """Marrow inside a broken bone: dark red jelly, spongy bone showing through."""
     tone = smooth_noise(rng, size, size, 2)
@@ -439,6 +475,9 @@ def write_gore():
     put("bone_dry", bone_dry_tile(rng, 16))
     put("marrow_dry", marrow_dry_tile(rng, 16))
     put("wood_raw", wood_raw_tile(rng, 16, 32))
+    put("brain", brain_tile(rng, 16))
+    put("gut", gut_tile(rng, 16))
+    put("lung", lung_tile(rng, 16))
     Image.fromarray(atlas, "RGBA").save(os.path.join(OUT, "gore.png"))
 
 

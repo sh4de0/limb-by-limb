@@ -38,7 +38,11 @@ public enum GoreMaterial {
     // Bodies of bone or wood, broken: nothing red, shown without gore too.
     BONE_DRY(96, 48, 16, 16),
     MARROW_DRY(112, 48, 16, 16),
-    WOOD_RAW(96, 64, 16, 32);
+    WOOD_RAW(96, 64, 16, 32),
+    // What a split body holds.
+    BRAIN(0, 64, 16, 16),
+    GUT(16, 64, 16, 16),
+    LUNG(32, 64, 16, 16);
 
     public static final ResourceLocation TEXTURE = LimbByLimb.id("textures/entity/gore.png");
     public static final float TEXTURE_SIZE = 128.0F;

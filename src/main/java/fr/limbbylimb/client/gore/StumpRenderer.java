@@ -132,7 +132,8 @@ public final class StumpRenderer {
         target.draw(poseStack, RenderType.entityTranslucent(BloodPicture.TEXTURE), (pose, buffer) -> {
             Matrix4f matrix = pose.pose();
             Vector3f normal = Vertices.normal(pose, side, 0, 0, new Vector3f());
-            float half = GoreTuning.RUN_WIDTH / 2.0F;
+            // Its corners turn the same way seen from outside on both sides: 26.x lights by it.
+            float half = side * GoreTuning.RUN_WIDTH / 2.0F;
             vertex(buffer, matrix, normal, x, top, -half, u0, v0, light, overlay);
             vertex(buffer, matrix, normal, x, bottom, -half, u0, v1, light, overlay);
             vertex(buffer, matrix, normal, x, bottom, half, u1, v1, light, overlay);

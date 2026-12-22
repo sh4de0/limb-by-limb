@@ -2,6 +2,8 @@ package fr.limbbylimb.client.gore;
 
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
+import org.joml.Vector3f;
+import org.joml.Vector3fc;
 
 /**
  * The faces of the boxes the gore meshes are made of ({@link TornMesh}, {@link SpineMesh}): their
@@ -118,6 +120,19 @@ final class GoreFaces {
             corner[3] = u / GoreMaterial.TEXTURE_SIZE;
             corner[4] = v / GoreMaterial.TEXTURE_SIZE;
         }
+    }
+
+    /**
+     * {@code corners} in the order a vanilla box's face looking {@code outwards} has them: since 26.x, the
+     * two sides of a face are lit apart, told by that order.
+     */
+    static float[][] wound(float[][] corners, Vector3fc outwards) {
+        float[] a = corners[0];
+        float[] b = corners[1];
+        float[] c = corners[2];
+        Vector3f normal = new Vector3f(b[0] - a[0], b[1] - a[1], b[2] - a[2]).cross(c[0] - b[0], c[1] - b[1], c[2] - b[2]);
+        if (normal.dot(outwards) >= 0.0F) return corners;
+        return new float[][] {corners[3], corners[2], corners[1], corners[0]};
     }
 
     /** An opaque {@code rgb} darkened to {@code shade} (0 to 1). */

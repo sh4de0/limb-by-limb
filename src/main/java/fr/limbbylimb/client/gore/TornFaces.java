@@ -180,11 +180,12 @@ abstract class TornFaces {
     }
 
     private void add(TornMesh.Layer layer, float[][] corners, Vector3f normal, float shade) {
+        float[][] wound = GoreFaces.wound(corners, normal);
         // Wet flesh catches the light: lit as if turned partly upwards (y is down here), so the torn end of a
         // stump, which faces the ground, is not left in the dark.
         if (layer == TornMesh.Layer.GORE || layer == TornMesh.Layer.BREAK) normal.add(0.0F, -WET_LIFT, 0.0F).normalize();
         int color = layer == TornMesh.Layer.GORE || layer == TornMesh.Layer.BREAK || stain == UNSTAINED ? GoreFaces.grey(shade) : GoreFaces.tint(stain, shade);
-        mesh.quads(layer).add(new TornMesh.Quad(corners, normal, color));
+        mesh.quads(layer).add(new TornMesh.Quad(wound, normal, color));
     }
 
     // --- Curling strips ---
