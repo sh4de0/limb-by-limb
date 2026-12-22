@@ -27,7 +27,7 @@ import java.util.Locale;
 /**
  * Tearing a limb off, filmed every other tick from the hand's reach to its return ({@code tear-<take>-<tick>}):
  * a zombie's arm and leg from several places (the grabber's own eyes too), then bodies of other kinds
- * (bone, thin, armoured, a baby, a player's model), gore off and arms of normal length. Run alone (
+ * (bone, thin, armoured, a baby, a player's model), gore off, arms of normal length, and letting go half way. Run alone (
  * {@code <MOD ID>_AUTOTEST_FROM=tear}), every tick is filmed. Checks that each limb went.
  */
 final class TearSteps {
@@ -39,6 +39,7 @@ final class TearSteps {
     private static final int ZOOMED_FOV = 40;
     /** How long a take is filmed from the start of the tear (ticks). */
     private static final int FILMED = 54;
+    private static final int NEVER = Integer.MAX_VALUE;
 
     /** Where a take is filmed from; {@link #EYES}: the grabber's own view. */
     private enum View {
@@ -58,11 +59,15 @@ final class TearSteps {
         }
     }
 
-    /** One limb torn off one body: what to summon (with which data), which limb, seen from where. */
-    private record Take(String name, String kind, String data, Limb limb, View view, boolean gore, boolean longArms) {
+    /** One limb torn off one body: what to summon (with which data), which limb, seen from where; let go of {@code letGoAt} ticks into it, if before it is off. */
+    private record Take(String name, String kind, String data, Limb limb, View view, boolean gore, boolean longArms, int letGoAt) {
 
         Take(String name, String kind, String data, Limb limb, View view) {
-            this(name, kind, data, limb, view, true, true);
+            this(name, kind, data, limb, view, true, true, NEVER);
+        }
+
+        Take(String name, Limb limb, View view, boolean gore, boolean longArms) {
+            this(name, "zombie", GROWN, limb, view, gore, longArms, NEVER);
         }
     }
 
@@ -92,15 +97,17 @@ final class TearSteps {
             new Take("stand-arm", "armor_stand", ",ShowArms:1b", Limb.RIGHT_ARM, View.SIDE),
             new Take("baby-arm", "zombie", ",IsBaby:1b", Limb.RIGHT_ARM, View.SIDE),
             new Take("armoured-arm", "zombie", ARMOUR, Limb.RIGHT_ARM, View.SIDE),
-            new Take("plain-arm", "zombie", GROWN, Limb.RIGHT_ARM, View.SIDE, false, true),
-            new Take("plain-leg", "zombie", GROWN, Limb.LEFT_LEG, View.LEG, false, true),
-            new Take("short-arm", "zombie", GROWN, Limb.RIGHT_ARM, View.SIDE, true, false),
-            new Take("short-leg", "zombie", GROWN, Limb.LEFT_LEG, View.LEG, true, false),
-            new Take("short-eyes", "zombie", GROWN, Limb.RIGHT_ARM, View.EYES, true, false));
+            new Take("plain-arm", Limb.RIGHT_ARM, View.SIDE, false, true),
+            new Take("plain-leg", Limb.LEFT_LEG, View.LEG, false, true),
+            new Take("short-arm", Limb.RIGHT_ARM, View.SIDE, true, false),
+            new Take("short-leg", Limb.LEFT_LEG, View.LEG, true, false),
+            new Take("short-eyes", Limb.RIGHT_ARM, View.EYES, true, false),
+            new Take("let-go", "zombie", GROWN, Limb.RIGHT_ARM, View.SIDE, true, true, 21));
 
     @Nullable
     private static LivingEntity body;
-    private static float startedAt;
+    private static long startedAt;
+    private static boolean letGo;
     private static int fov;
     private static String clientSettings = "";
     private static String serverSettings = "";
@@ -177,21 +184,26 @@ final class TearSteps {
             DevAutoTest.waitUntil("the tear to begin", 40, () -> {
                 GrabClient.Timing timing = GrabClient.timing(mc.player);
                 if (timing == null || timing.tearing() == null) return false;
-                startedAt = timing.sinceGrab() - timing.sinceTear();
+                startedAt = mc.level.getGameTime() - Math.round(timing.sinceTear());
+                letGo = false;
                 return true;
             });
         }));
         for (int i = 0; i < FILMED; i++) {
             steps.add(new Step(name + "-shot", 0, () -> {
-                GrabClient.Timing timing = GrabClient.timing(mc.player);
-                if (timing == null) return;
-                int tick = Math.round(timing.sinceGrab() - startedAt);
+                int tick = (int) (mc.level.getGameTime() - startedAt);
+                if (tick >= take.letGoAt() && !letGo) {
+                    letGo = true;
+                    DevAutoTest.press(KeyBindings.GRAB);
+                }
                 if (everyTick || tick % 2 == 0) DevAutoTest.shot(mc, format("%s-%02d", name, tick));
             }));
         }
         steps.add(new Step(name + "-done", 5, () -> {
-            if (body == null || LimbPresence.isPresent(body, take.limb())) DevAutoTest.fail("the " + take.kind() + " still has its " + take.limb().id());
-            DevAutoTest.press(KeyBindings.GRAB);
+            if (body == null || LimbPresence.isPresent(body, take.limb()) != letGo) {
+                DevAutoTest.fail("the " + take.kind() + (letGo ? " lost its " : " still has its ") + take.limb().id());
+            }
+            if (!letGo) DevAutoTest.press(KeyBindings.GRAB);
             DevGame.command(mc, "kill @e[tag=" + TAG + "]");
         }));
         steps.add(new Step(name + "-clear", 22, () -> DevGame.command(mc, "kill @e[type=minecraft:item]")));
