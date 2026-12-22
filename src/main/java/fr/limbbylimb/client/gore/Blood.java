@@ -159,7 +159,7 @@ public final class Blood {
     public static Vec3 wound(LivingEntity entity, Limb limb, float partialTick, Vector3f direction) {
         Function<Vector3fc, Vec3> toWorld = drawnBody(entity, partialTick);
         // A mob not built to a player's measure (an enderman) bleeds from its own shoulders; a baby's are not where its model has them.
-        BodyShape shape = entity.isBaby() ? null : BodyLooks.mobShape(entity.getUUID());
+        BodyShape shape = entity.isBaby() ? null : BodyLooks.drawnShape(entity.getUUID());
         Vector3fc pivot = shape == null ? limb.pivot() : shape.pivot(limb);
         Vector3f model;
         if (limb.isHead()) {

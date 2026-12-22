@@ -3,6 +3,7 @@ package fr.limbbylimb.client.gore.mc1;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.limbbylimb.client.ClientConfig;
+import fr.limbbylimb.client.gore.BodyLooks;
 import fr.limbbylimb.client.gore.BodyShape;
 import fr.limbbylimb.client.gore.LimbTearRenderer;
 import fr.limbbylimb.client.gore.SplitRenderer;
@@ -71,6 +72,7 @@ public final class Stumps {
             SplitRenderer.draw(body, split, GrabPose.heldFrame(frame), player, poseStack, new BufferTarget(buffers));
             return;
         }
+        BodyLooks.record(player.getUUID(), texture(player), BodyShape.player(slim(player)));
         StumpRenderer.Body body = new StumpRenderer.Body(null, model.body, limb -> part(model, limb), BodyShape.player(slim(player)), texture(player),
                 limb -> player.isModelPartShown(outerLayer(limb)), ClientConfig.gore(), pose.variantSeed(), light,
                 LivingEntityRenderer.getOverlayCoords(player, 0.0F), 1.0F);
