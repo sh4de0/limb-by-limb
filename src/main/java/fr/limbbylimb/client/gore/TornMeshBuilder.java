@@ -40,6 +40,9 @@ final class TornMeshBuilder extends TornFaces {
     private static final int CELLS_PER_BUNDLE = 9;
     /** The broken bone's own columns: a quarter of a pixel. */
     private static final float BONE_CELL = 0.25F;
+    /** Faces side by side that look the same are one, up to this many columns, their shades this close. */
+    private static final int RUN = 4;
+    private static final float SAME_SHADE = 0.07F;
     private static final int[] CRACK_COLUMNS = {1, 2};
 
     private final TornMesh.Part part;
@@ -71,6 +74,8 @@ final class TornMeshBuilder extends TornFaces {
     private final boolean[][] flapped = new boolean[Side.values().length][];
     /** A mob's whole head, if the body is a mob's (else the head is cut from {@link #skin} and {@link #sleeve}). */
     private final List<TornMesh.Quad> headModel;
+    /** The outside of the skin and the cloth, laid at the end ({@link #layPatches}). */
+    private final List<Patch> patches = new ArrayList<>();
 
     TornMeshBuilder(TornMesh.Key key) {
         super(key.limb(), (key.part() == TornMesh.Part.STUMP) != key.limb().isHead(),
@@ -149,7 +154,13 @@ final class TornMeshBuilder extends TornFaces {
         if (gore) soak();
         boolean collar = head && part == TornMesh.Part.STUMP;
         if (kind == BodyKind.FLESH && !collar) flaps();
-        for (int i = 0; i < columnsX; i++) for (int k = 0; k < columnsZ; k++) column(i, k);
+        for (int i = 0; i < columnsX; i++) ends(i);
+        for (Side side : AROUND) {
+            int along = side.isAlongZ() ? columnsZ : columnsX;
+            int deep = side.isAlongZ() ? columnsX : columnsZ;
+            for (int p = 0; p < along; p++) outer(side, p);
+            for (int d = 0; d < deep; d++) steps(side, d);
+        }
         if (head) {
             // The neck's kept end is inside the head, or on the torso's top: never seen.
             if (part == TornMesh.Part.SEVERED) headCube();
@@ -158,6 +169,7 @@ final class TornMeshBuilder extends TornFaces {
             if (part == TornMesh.Part.SEVERED || limb.isArm()) face(Side.BASE, x0, x1, 0, 0, z0, z1, Look.SKIN, null, null, 1.0F);
             if (sleeve != null) sleeve();
         }
+        layPatches();
         if (gore) {
             float boneEnd = head ? windpipe() : outOfJoint ? joint() : bone();
             // Sinews hang: none stand up out of the collar on the torso.
@@ -391,27 +403,39 @@ final class TornMeshBuilder extends TornFaces {
         return 1.0F - Math.min(GoreTuning.DEPTH_SHADE_MAX, over / 8.0F * GoreTuning.DEPTH_SHADE);
     }
 
-    private void column(int i, int k) {
+    /** The ends of the columns of row {@code i}, those side by side that look the same in one face. */
+    private void ends(int i) {
         float xa = x0 + i * CELL;
-        float za = z0 + k * CELL;
         float xb = xa + CELL;
-        float zb = za + CELL;
-        float end = columns[i][k];
-        Matter matter = matters[i][k];
-        float shade = openness(i, k);
-        grain = grains[i][k];
-        if (gore) boxFace(Side.END, xa, xb, end, end, za, zb, Look.GORE, endOf(matter), null, matter == Matter.GROOVE ? shade * 0.75F : matter == Matter.MUSCLE ? shade * GoreTuning.MUSCLE_SHADE : shade);
-        else boxFace(Side.END, xa, xb, end, end, za, zb, Look.PLAIN, null, null, shade * plainEnd(matter));
-        if (kind != BodyKind.FLESH) {
-            GoreMaterial broken = matter == Matter.HOLE ? GoreMaterial.MARROW_DRY : kind == BodyKind.BONE ? GoreMaterial.BONE_DRY : GoreMaterial.WOOD_RAW;
-            // Out to its sides' own look where they show, so that no line of the plain face is left between.
-            boxFace(Side.END, columnAt(i - 1, k) < end ? xa - OVER : xa, columnAt(i + 1, k) < end ? xb + OVER : xb, end, end + OVER,
-                    columnAt(i, k - 1) < end ? za - OVER : za, columnAt(i, k + 1) < end ? zb + OVER : zb, Look.BREAK, broken, null, shade);
+        for (int k = 0; k < columnsZ; ) {
+            float end = columns[i][k];
+            Matter matter = matters[i][k];
+            float shade = openness(i, k);
+            int to = k + 1;
+            while (to < columnsZ && to < k + RUN && columns[i][to] == end && matters[i][to] == matter && grains[i][to] == grains[i][k]
+                    && Math.abs(openness(i, to) - shade) < SAME_SHADE) to++;
+            float za = z0 + k * CELL;
+            float zb = z0 + to * CELL;
+            grain = grains[i][k];
+            if (kind != BodyKind.FLESH) {
+                GoreMaterial broken = matter == Matter.HOLE ? GoreMaterial.MARROW_DRY : fresh();
+                // Out to its sides where they show: those stand off the skin a little.
+                boolean lowerBefore = false;
+                boolean lowerAfter = false;
+                for (int p = k; p < to; p++) {
+                    lowerBefore |= columnAt(i - 1, p) < end;
+                    lowerAfter |= columnAt(i + 1, p) < end;
+                }
+                boxFace(Side.END, lowerBefore ? xa - OVER : xa, lowerAfter ? xb + OVER : xb, end, end + OVER,
+                        columnAt(i, k - 1) < end ? za - OVER : za, columnAt(i, to) < end ? zb + OVER : zb, Look.BREAK, broken, null, shade);
+            } else if (gore) {
+                float lit = matter == Matter.GROOVE ? shade * 0.75F : matter == Matter.MUSCLE ? shade * GoreTuning.MUSCLE_SHADE : shade;
+                boxFace(Side.END, xa, xb, end, end, za, zb, Look.GORE, endOf(matter), null, lit);
+            } else {
+                boxFace(Side.END, xa, xb, end, end, za, zb, Look.PLAIN, null, null, matter == Matter.GROOVE || matter == Matter.HOLE ? shade * 0.75F : shade);
+            }
+            k = to;
         }
-        side(Side.X_MIN, columnAt(i - 1, k), xa, xb, za, zb, end, matter, k);
-        side(Side.X_MAX, columnAt(i + 1, k), xa, xb, za, zb, end, matter, k);
-        side(Side.Z_MIN, columnAt(i, k - 1), xa, xb, za, zb, end, matter, i);
-        side(Side.Z_MAX, columnAt(i, k + 1), xa, xb, za, zb, end, matter, i);
     }
 
     private static GoreMaterial endOf(Matter matter) {
@@ -429,39 +453,64 @@ final class TornMeshBuilder extends TornFaces {
         return matter == Matter.MUSCLE ? GoreMaterial.MUSCLE : endOf(matter);
     }
 
-    /** Without gore, how light the end of a column is against the rest of the inside: a bone's broken wall and fresh wood are pale. */
-    private float plainEnd(Matter matter) {
-        return switch (kind) {
-            case FLESH -> matter == Matter.GROOVE || matter == Matter.HOLE ? 0.75F : 1.0F;
-            case BONE -> matter == Matter.HOLE ? 0.55F : 1.38F;
-            case WOOD -> 1.3F;
-        };
-    }
-
-    private float plainSide() {
-        return kind == BodyKind.WOOD ? 1.45F : kind == BodyKind.BONE ? 0.95F : 1.0F;
+    /** The outside of the limb at the half pixel {@code along} of {@code side}: its skin, soaked and raw towards the tear, or cracked. */
+    private void outer(Side side, int along) {
+        if (side == hidden) return;
+        int[] cell = ringCell(side, along);
+        float end = columns[cell[0]][cell[1]];
+        float xa = x0 + cell[0] * CELL;
+        float za = z0 + cell[1] * CELL;
+        if (kind != BodyKind.FLESH) {
+            cracked(side, xa, xa + CELL, end, za, za + CELL, along);
+            return;
+        }
+        float raw = gore ? Math.min(GoreTuning.WOUND_EDGE * (0.5F + random.nextInt(3) * 0.5F), end) : 0.0F;
+        outside(side, xa, xa + CELL, 0.0F, end - raw, end, za, za + CELL, Look.SKIN, along);
+        if (raw > 0) boxFace(side, xa, xa + CELL, end - raw, end, za, za + CELL, Look.GORE, GoreMaterial.WOUND_EDGE, null, 1.0F);
     }
 
     /**
-     * One side of a column: the skin if it is the limb's outside ({@code neighbour} negative), soaked and
-     * raw towards the tear; else what shows past the shorter neighbour, darker towards its foot.
+     * What shows on {@code side} of the columns of the row {@code deep} (counted across that side) past their
+     * shorter neighbours, darker towards its foot; the same steps side by side in one face.
      */
-    private void side(Side side, float neighbour, float xa, float xb, float za, float zb, float end, Matter matter, int along) {
-        if (neighbour < 0) {
-            if (side == hidden) return;
-            float raw = gore ? Math.min(GoreTuning.WOUND_EDGE * (0.5F + random.nextInt(3) * 0.5F), end) : 0.0F;
-            if (kind == BodyKind.FLESH) outside(side, xa, xb, 0.0F, end - raw, end, za, zb, Look.SKIN, along);
-            else cracked(side, xa, xb, end, za, zb, along);
-            if (raw > 0) boxFace(side, xa, xb, end - raw, end, za, zb, Look.GORE, GoreMaterial.WOUND_EDGE, null, 1.0F);
-            return;
+    private void steps(Side side, int deep) {
+        boolean alongZ = side.isAlongZ();
+        int count = alongZ ? columnsZ : columnsX;
+        int out = side == Side.X_MIN || side == Side.Z_MIN ? -1 : 1;
+        for (int p = 0; p < count; ) {
+            int i = alongZ ? deep : p;
+            int k = alongZ ? p : deep;
+            float end = columns[i][k];
+            float neighbour = alongZ ? columnAt(i + out, k) : columnAt(i, k + out);
+            Matter matter = matters[i][k];
+            int to = p + 1;
+            if (neighbour < 0 || end <= neighbour) {
+                p = to;
+                continue;
+            }
+            while (to < count && to < p + RUN) {
+                int ni = alongZ ? deep : to;
+                int nk = alongZ ? to : deep;
+                if (columns[ni][nk] != end || matters[ni][nk] != matter || grains[ni][nk] != grains[i][k]
+                        || (alongZ ? columnAt(ni + out, nk) : columnAt(ni, nk + out)) != neighbour) break;
+                to++;
+            }
+            grain = grains[i][k];
+            float xa = x0 + i * CELL;
+            float za = z0 + k * CELL;
+            step(side, neighbour, xa, alongZ ? xa + CELL : x0 + to * CELL, za, alongZ ? z0 + to * CELL : za + CELL, end, matter);
+            p = to;
         }
-        if (end <= neighbour) return;
+    }
+
+    private void step(Side side, float neighbour, float xa, float xb, float za, float zb, float end, Matter matter) {
         if (kind != BodyKind.FLESH) {
             boxFace(side, xa - OVER, xb + OVER, neighbour, end + OVER, za - OVER, zb + OVER, Look.BREAK, fresh(), null, 0.8F);
+            return;
         }
         Look look = gore ? Look.GORE : Look.PLAIN;
         GoreMaterial material = gore ? sideOf(matter) : null;
-        float shade = gore ? matter == Matter.LIP ? 0.95F : GoreTuning.MUSCLE_SHADE : INSIDE_SHADE * plainSide();
+        float shade = !gore ? INSIDE_SHADE : matter == Matter.LIP ? 0.95F : GoreTuning.MUSCLE_SHADE;
         float foot = Math.min(end, neighbour + CELL);
         if (end - neighbour > CELL * 1.5F) {
             boxFace(side, xa, xb, neighbour, foot, za, zb, look, material, null, shade * GoreTuning.FOOT_SHADE);
@@ -473,16 +522,43 @@ final class TornMeshBuilder extends TornFaces {
 
     /**
      * The skin, or the cloth, from {@code ta} to {@code tb} on the outside of the limb, whose edge is at
-     * {@code edge}: cut where the blood soaks it.
+     * {@code edge}: cut where the blood soaks it, along the texels. Laid by {@link #layPatches}.
      */
     private void outside(Side side, float xa, float xb, float ta, float tb, float edge, float za, float zb, Look look, int along) {
-        float deep = edge - soaked[side.ordinal()][along];
-        float light = edge - stained[side.ordinal()][along];
+        float deep = Math.round(edge - soaked[side.ordinal()][along]);
+        float light = Math.round(edge - stained[side.ordinal()][along]);
         float[] cuts = {ta, Math.min(tb, Math.max(ta, light)), Math.min(tb, Math.max(ta, deep)), tb};
         int[] stains = {UNSTAINED, GoreTuning.STAIN_LIGHT, GoreTuning.STAIN_DEEP};
         for (int c = 0; c < 3; c++) {
-            stain = gore ? stains[c] : UNSTAINED;
-            boxFace(side, xa, xb, cuts[c], cuts[c + 1], za, zb, look, null, null, 1.0F);
+            if (cuts[c + 1] > cuts[c]) patch(new Patch(side, xa, xb, cuts[c], cuts[c + 1], za, zb, look, gore ? stains[c] : UNSTAINED));
+        }
+    }
+
+    /** A piece of the outside of the skin or the cloth, all of one stain. */
+    private record Patch(Side side, float xa, float xb, float ta, float tb, float za, float zb, Look look, int stain) {
+
+        /** Whether {@code next} goes on from this one, just as high and stained the same. */
+        boolean goesOn(Patch next) {
+            return side == next.side && look == next.look && stain == next.stain && ta == next.ta && tb == next.tb
+                    && (side.isAlongZ() ? zb == next.za && xa == next.xa && xb == next.xb : xb == next.xa && za == next.za && zb == next.zb);
+        }
+    }
+
+    /** Adds {@code next} to the outside, in one with the patch it goes on from, if any. */
+    private void patch(Patch next) {
+        for (int p = patches.size() - 1; p >= 0; p--) {
+            Patch other = patches.get(p);
+            if (!other.goesOn(next)) continue;
+            patches.set(p, new Patch(other.side, other.xa, next.xb, other.ta, other.tb, other.za, next.zb, other.look, other.stain));
+            return;
+        }
+        patches.add(next);
+    }
+
+    private void layPatches() {
+        for (Patch patch : patches) {
+            stain = patch.stain();
+            boxFace(patch.side(), patch.xa(), patch.xb(), patch.ta(), patch.tb(), patch.za(), patch.zb(), patch.look(), null, null, 1.0F);
         }
         stain = UNSTAINED;
     }
@@ -511,8 +587,10 @@ final class TornMeshBuilder extends TornFaces {
                 float deep = snap(GoreTuning.SOAK * (0.6F + 0.5F * front[p]));
                 float light = deep + CELL * (1 + random.nextInt(3));
                 if (!head && random.nextFloat() < GoreTuning.SOAK_RUNS) light += snap(between(1.0F, GoreTuning.SOAK_RUN));
-                soaked[side.ordinal()][p] = deep;
-                stained[side.ordinal()][p] = light;
+                // Mostly texel by texel: two half pixels alike.
+                boolean alike = p % 2 == 1 && random.nextFloat() < 0.8F;
+                soaked[side.ordinal()][p] = alike ? soaked[side.ordinal()][p - 1] : deep;
+                stained[side.ordinal()][p] = alike ? stained[side.ordinal()][p - 1] : light;
             }
         }
     }
@@ -683,7 +761,11 @@ final class TornMeshBuilder extends TornFaces {
         int point = random.nextInt(4);
         wall[point % 2 * (cells - 1)][point / 2 * (cells - 1)] += between(0.35F, 0.7F);
         float base = flesh[0] - CELL;
+        // Its foot, darker, in the shadow of the flesh.
+        float foot = flesh[1] + CELL / 2;
+        for (float[] row : wall) for (float top : row) foot = Math.min(foot, top);
         grain = random.nextInt(8);
+        for (Side around : AROUND) boxFace(around, xa, xa + side, base, foot, za, za + side, Look.GORE, GoreMaterial.BONE, null, 0.8F);
         for (int i = 0; i < cells; i++) {
             for (int k = 0; k < cells; k++) {
                 boolean marrow = i > 0 && k > 0 && i < cells - 1 && k < cells - 1;
@@ -699,9 +781,7 @@ final class TornMeshBuilder extends TornFaces {
                     float from = out ? base : wall[ni][nk];
                     if (top <= from) continue;
                     if (out) {
-                        float dark = Math.min(top, flesh[1] + CELL / 2);
-                        boxFace(around, bxa, bxa + cell, from, dark, bza, bza + cell, Look.GORE, GoreMaterial.BONE, null, 0.8F);
-                        boxFace(around, bxa, bxa + cell, dark, top, bza, bza + cell, Look.GORE, GoreMaterial.BONE, null, 1.0F);
+                        if (top > foot) boxFace(around, bxa, bxa + cell, foot, top, bza, bza + cell, Look.GORE, GoreMaterial.BONE, null, 1.0F);
                     } else {
                         boxFace(around, bxa, bxa + cell, from, top, bza, bza + cell, Look.GORE, GoreMaterial.BONE_BREAK, null, 0.8F);
                     }

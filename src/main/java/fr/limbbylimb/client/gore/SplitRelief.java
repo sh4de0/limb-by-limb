@@ -105,6 +105,8 @@ final class SplitRelief {
     private record Stuff(GoreMaterial material, int tint, float shade, float depth, float jitter, boolean bone) {}
 
     private static final int WHITE = 0xFFFFFF;
+    /** Over the dry bone's chalk: living bone. */
+    private static final int IVORY = 0xF6E8C8;
     private static final int FAT = 0xB4705A;
     private static final int VERTEBRA = 0xDCC8AC;
     private static final int DISC = 0xA87068;
@@ -160,8 +162,9 @@ final class SplitRelief {
         if (!gore && "bgctlHLij".indexOf(c) >= 0) c = '.';
         return switch (c) {
             case '#' -> new Stuff(GoreMaterial.FAT, FAT, 0.62F, 0.05F, 0.0F, false);
-            case 'B', 'S', 'P' -> new Stuff(GoreMaterial.BONE, WHITE, 0.85F, 0.06F, 0.1F, true);
-            case 'R' -> new Stuff(GoreMaterial.BONE, WHITE, 0.85F, 0.85F, 0.1F, true);
+            case 'B' -> new Stuff(GoreMaterial.BONE_DRY, IVORY, 0.85F, 0.06F, 0.1F, true);
+            case 'S', 'P' -> new Stuff(GoreMaterial.BONE, WHITE, 0.85F, 0.06F, 0.1F, true);
+            case 'R' -> new Stuff(GoreMaterial.BONE_DRY, IVORY, 0.85F, 0.85F, 0.1F, true);
             case 'T' -> new Stuff(GoreMaterial.DISC, WHITE, 0.95F, 0.0F, 0.0F, false);
             case 'V' -> new Stuff(GoreMaterial.VERTEBRA, VERTEBRA, 0.8F, 0.08F, 0.12F, true);
             case 'D' -> new Stuff(GoreMaterial.DISC, DISC, 0.6F, 0.25F, 0.0F, false);

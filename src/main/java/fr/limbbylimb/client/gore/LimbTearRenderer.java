@@ -143,20 +143,20 @@ public final class LimbTearRenderer {
         RenderType wound = RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE);
         float open = GoreFaces.smooth((tear.opening() - OUT_FROM) / (OUT_TO - OUT_FROM));
         float soaked = GoreFaces.smooth((tear.opening() - SOAKS_FROM) / (SOAKS_TO - SOAKS_FROM));
-        easedOut(body, texture, mesh.quads(TornMesh.Layer.SKIN), box, open * STICKS_OUT, soaked, poseStack, target);
-        if (outer) easedOut(body, texture, mesh.quads(TornMesh.Layer.SLEEVE), box, TornFaces.SHELL + open * STICKS_OUT, soaked, poseStack, target);
-        easedOut(body, wound, mesh.quads(TornMesh.Layer.BREAK), box, STICKS_OUT, 1.0F, poseStack, target);
+        easedOut(body, texture, mesh.quads(TornMesh.Layer.SKIN), box, open * STICKS_OUT, soaked, true, poseStack, target);
+        if (outer) easedOut(body, texture, mesh.quads(TornMesh.Layer.SLEEVE), box, TornFaces.SHELL + open * STICKS_OUT, soaked, false, poseStack, target);
+        easedOut(body, wound, mesh.quads(TornMesh.Layer.BREAK), box, STICKS_OUT, 1.0F, true, poseStack, target);
         if (body.gore()) {
-            easedOut(body, wound, mesh.quads(TornMesh.Layer.GORE), box, Mth.lerp(open, -TUCKED_IN, STICKS_OUT), 1.0F, poseStack, target);
+            easedOut(body, wound, mesh.quads(TornMesh.Layer.GORE), box, Mth.lerp(open, -TUCKED_IN, STICKS_OUT), 1.0F, true, poseStack, target);
             StrandRenderer.draw(target, poseStack, mesh.strands(), StumpRenderer.sway(turn, part), GoreFaces.smooth((tear.opening() - HANGS_FROM) / (1.0F - HANGS_FROM)),
                     GoreQuads.UNTINTED, body.light(), body.overlay());
         }
         poseStack.popPose();
     }
 
-    /** {@code quads} kept within {@code box}'s sides, but for {@code out} (model pixels), the blood in their colours only {@code soaked} there yet (0 to 1). */
+    /** {@code quads} kept within {@code box}'s sides, but for {@code out} (model pixels), the blood in their colours only {@code soaked} there yet (0 to 1); {@code closed}: a closed shape, its far side left out. */
     private static void easedOut(StumpRenderer.Body body, RenderType type, List<TornMesh.Quad> quads, BodyShape.LimbBox box, float out, float soaked,
-                                 PoseStack poseStack, DrawTarget target) {
+                                 boolean closed, PoseStack poseStack, DrawTarget target) {
         if (quads.isEmpty()) return;
         int light = body.light();
         int overlay = body.overlay();
@@ -164,7 +164,10 @@ public final class LimbTearRenderer {
             Matrix4f matrix = pose.pose();
             Vector3f position = new Vector3f();
             Vector3f normal = new Vector3f();
+            // A sleeve is seen through: its far side too.
+            Vector3f eye = closed ? GoreQuads.eye(matrix) : null;
             for (TornMesh.Quad quad : quads) {
+                if (eye != null && !GoreQuads.faces(quad.corners(), eye)) continue;
                 Vertices.normal(pose, quad.normal(), normal);
                 int color = soaked >= 1.0F ? quad.color() : washed(quad.color(), soaked);
                 for (float[] corner : quad.corners()) {

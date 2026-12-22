@@ -83,6 +83,7 @@ public final class SplitRenderer {
         GoreQuads.draw(target, poseStack, RenderType.entityTranslucent(texture), mesh.skin, light, overlay);
         RenderType cut = mesh.gore ? RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE) : RenderType.entityTranslucent(texture);
         GoreQuads.draw(target, poseStack, cut, mesh.cut, light, overlay);
+        GoreQuads.drawClosed(target, poseStack, cut, mesh.relief, light, overlay);
         GoreQuads.draw(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.loose, light, overlay);
     }
 }

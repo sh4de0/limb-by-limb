@@ -73,15 +73,15 @@ public final class StumpRenderer {
                     (torso != null ? torso.xRot : 0) + swing * part.xRot);
             Poses.rotate(poseStack, turn);
             scale(body, poseStack);
-            GoreQuads.draw(target, poseStack, RenderType.entityTranslucent(body.texture()), mesh.quads(TornMesh.Layer.SKIN), body.light(), body.overlay());
+            GoreQuads.drawClosed(target, poseStack, RenderType.entityTranslucent(body.texture()), mesh.quads(TornMesh.Layer.SKIN), body.light(), body.overlay());
             if (body.showsOuterLayer().test(limb)) {
                 GoreQuads.draw(target, poseStack, RenderType.entityTranslucent(body.texture()), mesh.quads(TornMesh.Layer.SLEEVE), body.light(), body.overlay());
             }
             if (body.gore()) {
-                GoreQuads.draw(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.GORE), body.light(), body.overlay());
+                GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.GORE), body.light(), body.overlay());
                 StrandRenderer.draw(target, poseStack, mesh.strands(), sway(turn, part), GoreQuads.UNTINTED, body.light(), body.overlay());
             }
-            GoreQuads.draw(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.BREAK), body.light(), body.overlay());
+            GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.BREAK), body.light(), body.overlay());
             poseStack.popPose();
             if (body.gore() && limb.isArm()) bloodRun(body, limb, poseStack, target);
         }
@@ -105,11 +105,11 @@ public final class StumpRenderer {
     private static void neck(Body body, TornMesh mesh, PoseStack poseStack, DrawTarget target) {
         poseStack.pushPose();
         torsoTop(body, poseStack);
-        GoreQuads.draw(target, poseStack, RenderType.entityTranslucent(body.texture()), mesh.quads(TornMesh.Layer.SKIN), body.light(), body.overlay());
+        GoreQuads.drawClosed(target, poseStack, RenderType.entityTranslucent(body.texture()), mesh.quads(TornMesh.Layer.SKIN), body.light(), body.overlay());
         if (body.gore()) {
-            GoreQuads.draw(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.GORE), body.light(), body.overlay());
+            GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.GORE), body.light(), body.overlay());
         }
-        GoreQuads.draw(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.BREAK), body.light(), body.overlay());
+        GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.BREAK), body.light(), body.overlay());
         poseStack.popPose();
     }
 

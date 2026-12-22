@@ -51,6 +51,8 @@ final class SplitMesh {
     /** The halves this mesh is made of: both, or one ({@link #half}). */
     private float[] sides;
     final List<TornMesh.Quad> cut = new ArrayList<>();
+    /** The relief of the inside, in the texture of {@link #cut}: wound outwards, seen from its front only. */
+    final List<TornMesh.Quad> relief = new ArrayList<>();
     /** What hangs from the stumps of lost limbs, and the pale break of a bone or a stick: in the gore texture, whatever {@link #gore}. */
     final List<TornMesh.Quad> loose = new ArrayList<>();
     /** The width of the main box of the head or torso being cut: what is wider is clothes over it. */
@@ -67,7 +69,7 @@ final class SplitMesh {
     /** The lowest any of it goes (the largest y: model pixels, y down). */
     float lowest() {
         float lowest = -Float.MAX_VALUE;
-        for (List<TornMesh.Quad> quads : List.of(skin, cut)) {
+        for (List<TornMesh.Quad> quads : List.of(skin, cut, relief)) {
             for (TornMesh.Quad quad : quads) for (float[] c : quad.corners()) lowest = Math.max(lowest, c[1]);
         }
         return lowest;
@@ -76,7 +78,7 @@ final class SplitMesh {
     /** Its extent across the ground (model pixels): min x, max x, min z, max z. */
     float[] extent() {
         float[] extent = {Float.MAX_VALUE, -Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE};
-        for (List<TornMesh.Quad> quads : List.of(skin, cut)) {
+        for (List<TornMesh.Quad> quads : List.of(skin, cut, relief)) {
             for (TornMesh.Quad quad : quads) {
                 for (float[] c : quad.corners()) {
                     extent[0] = Math.min(extent[0], c[0]);
@@ -131,7 +133,7 @@ final class SplitMesh {
         for (float side : mesh.sides) {
             for (SplitRelief.Box box : new SplitRelief.Box[] {head, torso}) {
                 if (box == null || split.crack() <= box.minY()) continue;
-                SplitRelief.place(SplitRelief.of(box, box == head, side, split, mesh.gore, body.kind(), noGoreUv), side, split, mesh.cut);
+                SplitRelief.place(SplitRelief.of(box, box == head, side, split, mesh.gore, body.kind(), noGoreUv), side, split, mesh.relief);
             }
         }
         if (mesh.gore) SplitStrandMesh.add(split, mesh.sides, mesh.cut);
@@ -140,8 +142,10 @@ final class SplitMesh {
             // The limbs of that half: on its side of the middle, where the split put them.
             for (ModelPart part : body.limbs()) if (Math.signum(part.x) == only) mesh.rigid(part, root);
         }
-        mesh.stumps(body.stumps(), split, root);
         mesh.cut.replaceAll(SplitMesh::facing);
+        mesh.relief.replaceAll(SplitMesh::facing);
+        // Already wound so; lit as if turned up, their normals do not tell which way they face.
+        mesh.stumps(body.stumps(), split, root);
         return mesh;
     }
 

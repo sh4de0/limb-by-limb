@@ -160,9 +160,9 @@ public final class SplitRemains {
     /** Blood running out of the cut, spreading on the ground around it, further and further. */
     private static void pool(Minecraft mc, ClientLevel level, Half half) {
         long age = ticks - half.born;
-        if (!half.mesh.gore || !half.resting || mc.player == null || !ClientConfig.gore()) return;
+        if (!half.mesh.gore || half.mesh.relief.isEmpty() || !half.resting || mc.player == null || !ClientConfig.gore()) return;
         if (age > GoreTuning.SPLIT_POOL_TICKS || (age + (half.footprint.minX > half.frame.feet().x ? 3 : 0)) % GoreTuning.SPLIT_POOL_EVERY != 0) return;
-        float[] from = half.mesh.cut.get(RANDOM.nextInt(half.mesh.cut.size())).corners()[0];
+        float[] from = half.mesh.relief.get(RANDOM.nextInt(half.mesh.relief.size())).corners()[0];
         double reach = GoreTuning.SPLIT_POOL_REACH * Mth.sqrt((float) age / GoreTuning.SPLIT_POOL_TICKS);
         double angle = RANDOM.nextDouble() * Mth.TWO_PI;
         Vec3 at = half.frame.toWorld(new Vector3f(from[0], SOLES, from[2]))

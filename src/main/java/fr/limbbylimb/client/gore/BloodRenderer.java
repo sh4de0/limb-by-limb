@@ -162,20 +162,20 @@ public final class BloodRenderer {
         Vector3f other = new Vector3f(along).cross(side);
         float half = drop.size / 2.0F;
         float thin = half / (float) Math.sqrt(1.0F + stretch * 0.5F);
-        float length = half * (1.0F + stretch);
+        float length = half * (1.0F + 0.35F * stretch);
         box(pose, buffer, center, along, side, other, length, thin, thin, GoreMaterial.BLOOD, drop.look, light);
-        if (!tail || stretch < 0.5F) return;
-        tail(pose, buffer, center, along, side, other, length, thin, drop.look, light);
+        if (!tail || stretch < 0.3F) return;
+        tail(pose, buffer, center, along, side, other, length, half * (1.0F + 2.0F * stretch), thin, drop.look, light);
     }
 
-    /** From the back of a drop, narrowing to a point. */
+    /** From the back of a drop, narrowing to a point {@code reach} behind. */
     private static void tail(PoseStack.Pose pose, VertexConsumer buffer, Vec3 center, Vector3f along, Vector3f side, Vector3f other, float length,
-                             float thin, int pick, int light) {
+                             float reach, float thin, int pick, int light) {
         float u = (GoreMaterial.BLOOD.u() + Math.floorMod(pick, GoreMaterial.BLOOD.width() - 2)) / GoreMaterial.TEXTURE_SIZE;
         float v = (GoreMaterial.BLOOD.v() + Math.floorMod(pick >> 5, GoreMaterial.BLOOD.height() - 2)) / GoreMaterial.TEXTURE_SIZE;
         float texel = 1.0F / GoreMaterial.TEXTURE_SIZE;
         Vec3 back = center.subtract(along.x * length, along.y * length, along.z * length);
-        Vector3f tip = new Vector3f(along).mul(-length * 2.2F);
+        Vector3f tip = new Vector3f(along).mul(-reach);
         Vector3f[] axes = {side, other};
         for (int axis = 0; axis < 2; axis++) {
             Vector3f across = new Vector3f(axes[1 - axis]).mul(thin);

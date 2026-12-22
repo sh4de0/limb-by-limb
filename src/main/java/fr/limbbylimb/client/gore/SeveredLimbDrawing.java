@@ -85,11 +85,11 @@ public final class SeveredLimbDrawing {
         int tint = decayed(piece.gone());
         GoreQuads.Bend bend = new GoreQuads.Bend(mesh.jointY(), piece.bend());
         RenderType body = RenderType.entityTranslucent(piece.texture());
-        GoreQuads.draw(target, poseStack, body, mesh.quads(TornMesh.Layer.SKIN), bend, tint, light, overlay);
+        GoreQuads.drawClosed(target, poseStack, body, mesh.quads(TornMesh.Layer.SKIN), bend, tint, light, overlay);
         GoreQuads.draw(target, poseStack, body, mesh.quads(TornMesh.Layer.SLEEVE), bend, tint, light, overlay);
-        GoreQuads.draw(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.BREAK), bend, tint, light, overlay);
+        GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.BREAK), GoreQuads.Bend.NONE, tint, light, overlay);
         if (piece.gore()) {
-            GoreQuads.draw(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.GORE), bend, tint, light, overlay);
+            GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.GORE), GoreQuads.Bend.NONE, tint, light, overlay);
             StrandRenderer.draw(target, poseStack, mesh.strands(), sway(piece, center), tint, light, overlay);
         }
         poseStack.popPose();

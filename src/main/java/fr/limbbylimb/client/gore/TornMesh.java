@@ -39,8 +39,8 @@ public final class TornMesh {
 
     /**
      * Which texture a quad is drawn with: the body's (its limb, or its outer layer) or the gore texture;
-     * {@code BREAK}, in the gore texture too, is the pale inside of a broken bone or stick, laid over the
-     * body's texels, whatever the gore setting.
+     * {@code BREAK}, in the gore texture too, is the pale inside of a broken bone or stick, whatever the
+     * gore setting.
      */
     public enum Layer { SKIN, SLEEVE, GORE, BREAK }
 

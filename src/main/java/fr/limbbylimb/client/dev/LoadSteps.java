@@ -26,11 +26,13 @@ final class LoadSteps {
     private static final String TAG = "limbbylimb_load";
     private static final int BODIES = 10;
     /** The game counts its frames once a second: this many counts are averaged. */
-    private static final int SECONDS = 8;
+    private static final int SECONDS = 12;
     private static final int UNCAPPED = 260;
 
     private static double sum;
     private static int counted;
+    /** The best second: what else the machine does slows the others. */
+    private static double best;
 
     private LoadSteps() {}
 
@@ -87,14 +89,19 @@ final class LoadSteps {
         steps.add(new Step("load-measure", 20, () -> {
             sum = 0.0;
             counted = 0;
+            best = 0.0;
         }));
         for (int i = 0; i < SECONDS; i++) {
             steps.add(new Step("load-count", 20, () -> {
                 sum += mc.getFps();
                 counted++;
+                best = Math.max(best, mc.getFps());
             }));
         }
-        steps.add(new Step("load-measured", 0, () -> log(what, sum / counted)));
+        steps.add(new Step("load-measured", 0, () -> {
+            log(what, sum / counted);
+            log(what + ", at best", best);
+        }));
     }
 
     private static void log(String what, double fps) {

@@ -119,9 +119,9 @@ final class WoundSteps {
             for (TornMesh.Part part : TornMesh.Part.values()) {
                 for (Limb limb : Limb.values()) {
                     TornMesh mesh = TornMesh.of(limb, BodyShape.player(false), mc.player.getUUID().hashCode(), part, true);
-                    int quads = 0;
-                    for (TornMesh.Layer layer : TornMesh.Layer.values()) quads += mesh.quads(layer).size();
-                    DevAutoTest.log(format("%s of the %s: %d quads, %d strands", part, limb.id(), quads, mesh.strands().size()));
+                    StringBuilder quads = new StringBuilder();
+                    for (TornMesh.Layer layer : TornMesh.Layer.values()) quads.append(' ').append(layer).append(' ').append(mesh.quads(layer).size());
+                    DevAutoTest.log(format("%s of the %s, quads:%s; %d strands", part, limb.id(), quads, mesh.strands().size()));
                 }
             }
         }));
