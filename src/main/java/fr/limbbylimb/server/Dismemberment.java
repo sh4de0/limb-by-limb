@@ -83,7 +83,7 @@ final class Dismemberment {
         double angle = random.nextDouble() * Math.PI * 2.0;
         Vec3 motion = new Vec3(Math.cos(angle) * LimbTuning.HEAD_THROW_SIDE, LimbTuning.HEAD_THROW_UP, Math.sin(angle) * LimbTuning.HEAD_THROW_SIDE)
                 .add(body.getDeltaMovement().scale(LimbTuning.CARRIED_MOTION));
-        spawnHead(body, frame.toWorld(SeveredLimb.HEAD_CENTER), motion, frame.bodyYaw(), lifetime);
+        spawnHead(body, frame.toWorld(new Vector3f(SeveredLimb.HEAD_CENTER).add(0.0F, LimbBodies.neckY(body), 0.0F)), motion, frame.bodyYaw(), lifetime);
     }
 
     /**
@@ -92,7 +92,7 @@ final class Dismemberment {
      * {@code frame} and let down by {@code dropPixels}, carried along with the grabber's {@code carried} motion.
      */
     static void throwHead(LivingEntity body, BodyFrame frame, float pullPixels, float dropPixels, Vec3 carried) {
-        Vector3f center = new Vector3f(GrabGeometry.pullDirection(Limb.HEAD)).mul(pullPixels).add(SeveredLimb.HEAD_CENTER).add(0.0F, dropPixels, 0.0F);
+        Vector3f center = new Vector3f(GrabGeometry.pullDirection(Limb.HEAD)).mul(pullPixels).add(SeveredLimb.HEAD_CENTER).add(0.0F, dropPixels + LimbBodies.neckY(body), 0.0F);
         Vec3 motion = GrabGeometry.toWorldDirection(frame, GrabGeometry.headThrowDirection()).normalize()
                 .scale(GrabTuning.HEAD_THROW_SPEED)
                 .add(0.0, GrabTuning.HEAD_THROW_UP, 0.0)

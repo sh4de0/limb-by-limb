@@ -5,6 +5,7 @@ import com.mojang.math.Axis;
 import fr.limbbylimb.client.gore.BodyLooks;
 import fr.limbbylimb.client.gore.BodyShape;
 import fr.limbbylimb.client.gore.ModelShapes;
+import fr.limbbylimb.client.gore.NeckPlaces;
 import fr.limbbylimb.client.gore.mc1.Stumps;
 import fr.limbbylimb.client.grab.mc1.GrabPose;
 import fr.limbbylimb.client.mob.ModelChanges;
@@ -61,6 +62,7 @@ public final class MobModels {
         if (!limbs.isActive()) return;
         MobParts parts = MobParts.of(renderer.getModel());
         if (parts == null) return;
+        float neck = parts.humanoid() != null && parts.humanoid().young ? 0.0F : parts.head().y;
         GrabPose.poseHeld(parts::part, frame);
         parts.copyOuterLayers();
         BodyShape shape = ModelShapes.of(parts.body(), parts::part);
@@ -68,6 +70,7 @@ public final class MobModels {
         shape = Stumps.babyShape(parts, shape);
         ResourceLocation texture = renderer.getTextureLocation(frame.entity());
         BodyLooks.record(limbs.owner(), texture, shape);
+        NeckPlaces.record(limbs.owner(), neck, shape.head().minY());
         Stumps.submitMob(frame, limbs, renderer.getModel(), parts, shape, texture, poseStack, buffers, light);
     }
 

@@ -159,7 +159,7 @@ public final class Blood {
     public static Vec3 wound(LivingEntity entity, Limb limb, float partialTick, Vector3f direction) {
         Function<Vector3fc, Vec3> toWorld = drawnBody(entity, partialTick);
         Vector3f model = limb.isHead()
-                ? new Vector3f(0.0F, -GoreTuning.NECK_STUMP, 0.0F)
+                ? new Vector3f(0.0F, NeckPlaces.of(entity).y() - GoreTuning.NECK_STUMP, 0.0F)
                 : new Vector3f(limb.pivot().x() + limb.axisX(false), limb.pivot().y() + limb.tearY() + 1.0F, 0.0F);
         Vec3 at = toWorld.apply(model);
         if (direction != null) {

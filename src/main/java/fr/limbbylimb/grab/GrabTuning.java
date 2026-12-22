@@ -77,11 +77,11 @@ public final class GrabTuning {
      */
     public static final float HEAD_SNAP_DROP = 2.5F;
     public static final float HEAD_HELD_DROP = 9.5F;
-    /** With arms of normal length the body hangs lower already: this share of it. */
-    public static final float SHORT_ARMS_DROP = 0.6F;
+    /** With arms of normal length, this many times as far: the body sinks on its knees. */
+    public static final float SHORT_ARMS_DROP = 1.6F;
     /** How fast the thrown head flies off (blocks per tick) and up. */
-    public static final double HEAD_THROW_SPEED = 0.36;
-    public static final double HEAD_THROW_UP = 0.2;
+    public static final double HEAD_THROW_SPEED = 0.42;
+    public static final double HEAD_THROW_UP = 0.16;
 
     // --- Splitting the body in half, ticks from the request ---
 

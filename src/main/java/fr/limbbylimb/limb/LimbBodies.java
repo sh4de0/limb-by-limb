@@ -25,8 +25,10 @@ public final class LimbBodies {
 
     /** The giant's renderer draws a zombie six times as big. */
     private static final float GIANT_SCALE = 6.0F;
-    /** The player renderer's own scale (mobs are drawn at 1). */
+    /** The player renderer's own scale, and the illagers' (other mobs are drawn at 1). */
     private static final float PLAYER_MODEL_SCALE = 0.9375F;
+
+    private static final float ENDERMAN_NECK = -13.0F;
 
     private LimbBodies() {}
 
@@ -56,8 +58,8 @@ public final class LimbBodies {
     }
 
     /**
-     * The scale of {@link BodyFrame} for {@code entity}'s model: a player's own scale; a mob is drawn
-     * without the player's 0.9375, half as big as a baby (or a small armour stand), and the giant six
+     * The scale of {@link BodyFrame} for {@code entity}'s model: a player's own scale; a mob but an
+     * illager is drawn without the player's 0.9375, half as big as a baby (or a small armour stand), and the giant six
      * times as big.
      */
     public static float frameScale(LivingEntity entity) {
@@ -66,9 +68,15 @@ public final class LimbBodies {
         *///?} else {
         boolean avatar = entity instanceof Player;
         //?}
-        if (avatar) return entity.getScale();
+        if (avatar || entity instanceof AbstractIllager) return entity.getScale();
         float model = entity instanceof Giant ? GIANT_SCALE : 1.0F;
         return entity.getScale() * ageScale(entity) * model / PLAYER_MODEL_SCALE;
+    }
+
+    /** How far above a player's {@code entity}'s neck is in its model (model pixels, y down): an enderman's body is on longer legs. */
+    public static float neckY(LivingEntity entity) {
+        if (entity instanceof EnderMan) return ENDERMAN_NECK;
+        return 0.0F;
     }
 
     /** A baby's size, which {@code getScale} leaves out since 1.20.5 (and counts in before). */

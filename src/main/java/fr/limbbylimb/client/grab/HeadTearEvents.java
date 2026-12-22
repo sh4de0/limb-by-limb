@@ -2,6 +2,7 @@ package fr.limbbylimb.client.grab;
 
 import fr.limbbylimb.client.ClientConfig;
 import fr.limbbylimb.client.gore.Blood;
+import fr.limbbylimb.client.gore.NeckPlaces;
 import fr.limbbylimb.client.gore.TearEffects;
 import fr.limbbylimb.limb.BodyKind;
 import net.minecraft.sounds.SoundEvent;
@@ -46,7 +47,7 @@ final class HeadTearEvents {
         HeadTear.Event event = tear.event();
         if (event == null) return null;
         boolean blood = ClientConfig.gore() && tear.kind().bleeds();
-        Vec3 at = scene.heldFrame().toWorld(TEAR);
+        Vec3 at = tear(scene, held);
         if (event == last) {
             if (blood && event == HeadTear.Event.SKIN_SPLITS) drip(at, random);
             if (blood && event == HeadTear.Event.CORDS_HOLD) {
@@ -82,7 +83,7 @@ final class HeadTearEvents {
         int heave = tear == null ? -1 : tear.heave();
         if (heave == last || heave < 0) return heave;
         boolean blood = ClientConfig.gore() && tear.kind().bleeds();
-        Vec3 at = scene.heldFrame().toWorld(TEAR);
+        Vec3 at = tear(scene, held);
         float pitch = 0.94F + 0.12F * random;
         if (heave % 2 == 0) {
             // It catches.
@@ -165,6 +166,10 @@ final class HeadTearEvents {
             Vec3 spread = new Vec3(RANDOM.nextDouble() - 0.5, RANDOM.nextDouble() - 0.5, RANDOM.nextDouble() - 0.5).scale(2.0 * SPIT_SPREAD);
             Blood.drip(at, up.scale(SPIT_SPEED * (0.3 + RANDOM.nextDouble())).add(spread));
         }
+    }
+
+    private static Vec3 tear(GrabScene scene, LivingEntity held) {
+        return scene.heldFrame().toWorld(new Vector3f(TEAR).add(0.0F, NeckPlaces.of(held).y(), 0.0F));
     }
 
     private static Vec3 up(GrabScene scene) {

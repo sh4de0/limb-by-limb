@@ -184,7 +184,7 @@ public final class Decapitations {
             inHand = scene != null && scene.heldHead() != null;
             if (inHand) {
                 head.lastHeld = scene.heldHead();
-                channel = channel(scene.heldFrame());
+                channel = channel(scene.heldFrame(), owner);
                 GrabScene earlier = GrabClient.asHeld(owner, 0.0F);
                 before = earlier != null ? earlier.heldHead() : null;
             }
@@ -253,8 +253,9 @@ public final class Decapitations {
     }
 
     /** The spine's way through a held body: from the hole at the top of its neck down the back of the torso. */
-    private static Spine.Channel channel(HeldFrame frame) {
-        return depth -> frame.toWorld(new Vector3f(0.0F, -GoreTuning.NECK_HOLE_FLOOR + depth, LimbTuning.SPINE_DEPTH));
+    private static Spine.Channel channel(HeldFrame frame, LivingEntity owner) {
+        float neck = NeckPlaces.of(owner).y();
+        return depth -> frame.toWorld(new Vector3f(0.0F, neck - GoreTuning.NECK_HOLE_FLOOR + depth, LimbTuning.SPINE_DEPTH));
     }
 
     /** Where a spine thrown out at once lies at first: still along the body it came out of (null: hanging down). */
@@ -295,7 +296,7 @@ public final class Decapitations {
                 GrabScene scene = owner == null ? null : GrabClient.asHeld(owner, partialTick);
                 if (scene != null && scene.heldHead() != null) {
                     placement = scene.heldHead();
-                    channel = channel(scene.heldFrame());
+                    channel = channel(scene.heldFrame(), owner);
                     hole = channel.at(0.0F);
                     tear = scene.headTear();
                     grip = scene.headGrip();

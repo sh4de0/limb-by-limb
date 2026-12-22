@@ -53,7 +53,7 @@ final class TearSteps {
         HEAD_SIDE(new Vec3(3.9, 2.7, 1.9), new Vec3(0.0, 2.15, 0.9)),
         HEAD_FACE(new Vec3(-1.5, 3.0, -1.5), new Vec3(0.1, 2.3, 1.4)),
         HEAD_BACK(new Vec3(-1.3, 3.0, 4.6), new Vec3(0.0, 2.2, 1.2)),
-        NECK(new Vec3(1.5, 2.7, 2.5), new Vec3(0.0, 2.35, 1.4)),
+        NECK(new Vec3(1.9, 2.0, 0.9), new Vec3(0.0, 2.05, 1.45)),
         EYES(Vec3.ZERO, Vec3.ZERO);
 
         private final Vec3 from;

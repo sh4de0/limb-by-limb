@@ -125,9 +125,14 @@ final class GrabAnimationTuning {
 
     // --- Tearing the head off ---
 
-    /** Where the tearing hand's end grips the head (the head's own pixels, the neck at 0): on top of it. */
-    static final float HEAD_GRIP_Y = -8.8F;
+    /** Where the tearing hand's end grips the head (the head's own pixels, the neck at 0): this far over its top. */
+    static final float HEAD_GRIP_OVER = 0.8F;
     static final float HEAD_GRIP_Z = 0.0F;
+    /** Or by the jaw, when the top is out of reach: with arms of normal length, or a neck higher than this (model pixels). */
+    static final float JAW_GRIP_Y = -1.6F;
+    static final float JAW_GRIP_Z = -4.7F;
+    static final float HIGH_NECK = -6.0F;
+    static final float LEG_LENGTH = 12.0F;
     /** The head nods forwards as it is pushed down, is pulled back as the neck strains (radians). */
     static final float HEAD_WINDUP_NOD = 0.15F;
     static final float HEAD_TILT_BACK = 0.4F;

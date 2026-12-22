@@ -23,7 +23,7 @@ public final class GrabGeometry {
     /** The head goes up out of the neck, hardly towards the grabber (it would come into their face). */
     private static final Vector3fc HEAD_PULL = new Vector3f(0.0F, -1.0F, -0.12F).normalize();
     /** The thrown head goes off to the grabber's right (the held player's left), up and a little towards the grabber. */
-    private static final Vector3fc HEAD_THROW = new Vector3f(0.75F, -0.55F, -0.35F).normalize();
+    private static final Vector3fc HEAD_THROW = new Vector3f(0.85F, -0.38F, -0.3F).normalize();
 
     private static volatile boolean longArms = true;
 
@@ -97,7 +97,7 @@ public final class GrabGeometry {
         return dropShare() * Mth.lerp(spineOut(ticks), GrabTuning.HEAD_SNAP_DROP, GrabTuning.HEAD_HELD_DROP);
     }
 
-    /** How much of its fall the body is let down by, as low as it is held. */
+    /** How much further the body is let down than with long arms. */
     public static float dropShare() {
         return longArms ? 1.0F : GrabTuning.SHORT_ARMS_DROP;
     }

@@ -5,6 +5,7 @@ import com.mojang.math.Axis;
 import fr.limbbylimb.client.gore.BodyLooks;
 import fr.limbbylimb.client.gore.BodyShape;
 import fr.limbbylimb.client.gore.ModelShapes;
+import fr.limbbylimb.client.gore.NeckPlaces;
 import fr.limbbylimb.client.gore.mc26.Stumps;
 import fr.limbbylimb.client.grab.mc26.GrabPose;
 import fr.limbbylimb.client.mob.ModelChanges;
@@ -28,6 +29,9 @@ import org.jetbrains.annotations.Nullable;
  * hidden for one is shown again right after it is drawn.
  */
 public final class MobModels {
+
+    /** The model's origin above its feet (model pixels). */
+    private static final float MODEL_ORIGIN = 1.501F * 16.0F;
 
     private MobModels() {}
 
@@ -62,6 +66,7 @@ public final class MobModels {
         Model<?> model = renderer.getModel();
         MobParts parts = MobParts.of(model);
         if (parts == null) return;
+        float neck = parts.head().y;
         GrabPose.poseHeld(parts::part, state);
         BodyShape shape = ModelShapes.of(parts.body(), parts::part);
         if (shape == null) return;
@@ -69,6 +74,8 @@ public final class MobModels {
         shape = shape.scaled(parts.body().xScale / scale, parts.head().xScale / scale);
         Identifier texture = renderer.getTextureLocation(state);
         BodyLooks.record(limbs.owner(), texture, shape);
+        // A baby's pixels are as big as a grown body's: its neck's height, in a body's as small as it.
+        NeckPlaces.record(limbs.owner(), MODEL_ORIGIN - (MODEL_ORIGIN - neck) / scale, shape.head().minY());
         Stumps.submitMob(state, limbs, model, parts, shape, texture, scale, poseStack, collector);
     }
 
