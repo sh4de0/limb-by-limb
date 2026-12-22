@@ -35,9 +35,9 @@ public abstract class ItemInHandRendererMixin {
         if (!LimbPresence.isPresent(player, limb) || BodyView.isDrawn() && posed(player, limb, partialTick)) ci.cancel();
     }
 
-    /** Whether the grab {@code player} holds someone with poses {@code arm} this frame (as {@code grab.mc1.GrabPose} gives it). */
+    /** Whether the grab {@code player} holds someone with poses {@code arm} this frame (as {@code grab.mc1.GrabPose} gives it), or someone is tearing it off them. */
     private static boolean posed(AbstractClientPlayer player, Limb arm, float partialTick) {
         GrabScene grabbing = GrabClient.asGrabber(player, partialTick);
-        return grabbing != null && grabbing.handWeight(arm) > 0;
+        return grabbing != null && grabbing.handWeight(arm) > 0 || GrabClient.isTearing(player, arm, partialTick);
     }
 }

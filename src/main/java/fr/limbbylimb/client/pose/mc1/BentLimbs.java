@@ -163,7 +163,7 @@ public final class BentLimbs {
         };
     }
 
-    private static ModelPart part(HumanoidModel<?> model, Limb limb) {
+    public static ModelPart part(HumanoidModel<?> model, Limb limb) {
         return switch (limb) {
             case RIGHT_ARM -> model.rightArm;
             case LEFT_ARM -> model.leftArm;

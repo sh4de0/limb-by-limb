@@ -39,6 +39,8 @@ public abstract class ModelFeatureRendererMixin {
         }
         // Split in half, the head and torso are drawn cut apart by the mod.
         ModelChanges split = GrabPose.hideSplit(state, player.head, player.body);
+        // Half torn off, a limb too.
+        split = GrabPose.hideTorn(state, player, limb -> BentLimbs.part(player, limb), split);
         LimbPose pose = LimbPoses.of(state);
         if (!pose.changesModel()) {
             try {

@@ -43,7 +43,7 @@ import fr.limbbylimb.client.grab.mc1.LimbWheelScreen;
  * end of the scene and respawning). Each side films the same moments from the same camera ({@link DevCamera},
  * from the side and over the grabber's shoulder), timed by its own grab clock (so both show the same phase),
  * and checks what it sees: the guest riding the host where it should be held, the snap
- * {@link GrabTuning#TEAR_SNAP_TICK} ticks into the tear, the limb gone then and thrown the pull's way,
+ * {@link GrabTuning#snapTick} ticks into the tear, the limb gone then and thrown the pull's way,
  * the guest let down. Every frame of every player model is checked ({@link PoseFrameCheck}: no jump,
  * segments of constant length, the grabber's hands on their targets). Screenshots {@code grab-host-*}
  * and {@code grab-guest-*}.
@@ -367,8 +367,8 @@ final class GrabSteps {
             DevAutoTest.fail("the grab ended before its snap");
             return;
         }
-        DevAutoTest.log(format("snap of the %s %.0f ticks into the tear (the server's: %d)", limb.id(), timing.snapAfter(), GrabTuning.TEAR_SNAP_TICK));
-        if (Math.abs(timing.snapAfter() - GrabTuning.TEAR_SNAP_TICK) > 2) DevAutoTest.fail("the limb did not go at the snap");
+        DevAutoTest.log(format("snap of the %s %.0f ticks into the tear (the server's: %d)", limb.id(), timing.snapAfter(), GrabTuning.snapTick(limb)));
+        if (Math.abs(timing.snapAfter() - GrabTuning.snapTick(limb)) > 2) DevAutoTest.fail("the limb did not go at the snap");
         if (LimbPresence.isPresent(held, limb)) DevAutoTest.fail("the " + limb.id() + " is still there after the snap");
         Vec3 pull = GrabGeometry.toWorldDirection(new BodyFrame(held.position(), GrabGeometry.heldYaw(grabber.getYRot()), 1.0F),
                 GrabGeometry.pullDirection(limb)).normalize();

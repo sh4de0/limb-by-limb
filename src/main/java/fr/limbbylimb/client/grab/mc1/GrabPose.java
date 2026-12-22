@@ -5,6 +5,7 @@ import com.mojang.math.Axis;
 import fr.limbbylimb.client.grab.GrabClient;
 import fr.limbbylimb.client.grab.GrabScene;
 import fr.limbbylimb.client.grab.HeldFrame;
+import fr.limbbylimb.client.grab.LimbTear;
 import fr.limbbylimb.client.grab.SplitPose;
 import fr.limbbylimb.client.mob.ModelChanges;
 import fr.limbbylimb.client.render.Poses;
@@ -43,6 +44,9 @@ public final class GrabPose {
     /** The body's own model, whose head and torso are drawn cut apart from the gore's side: every other is something it wears. */
     @Nullable
     private EntityModel<?> cutModel;
+    /** The model whose limb the mod draws half torn off this frame, in its place. */
+    @Nullable
+    private Object tornModel;
     /** The parts the held pose moved, as vanilla had them: put back once the entity is drawn ({@link #restore}). */
     private final List<Moved> moved = new ArrayList<>();
 
@@ -57,6 +61,7 @@ public final class GrabPose {
         GrabPose pose = of(frame);
         pose.asGrabber = null;
         pose.asHeld = null;
+        pose.tornModel = null;
         // Only a grab mounts a body on a player: never drawn sitting.
         if (entity.getVehicle() instanceof Player) frame.notSitting = true;
         float partialTick = frame.partialTick();
@@ -70,6 +75,7 @@ public final class GrabPose {
             // The body turns to face what the hands hold (and back, as they let go).
             float hands = Math.max(grabbing.handWeight(Limb.RIGHT_ARM), grabbing.handWeight(Limb.LEFT_ARM));
             frame.bodyRot = Mth.rotLerp(hands, frame.bodyRot, GrabScene.viewYaw((Player) entity, partialTick));
+            frame.y -= grabbing.braceDrop() * Limb.PIXEL * entity.getScale();
         }
 
         if (held != null) {
@@ -125,6 +131,21 @@ public final class GrabPose {
      */
     public static void poseHeld(PlayerModel<?> model, EntityFrame frame) {
         poseHeld(limb -> part(model, limb), frame);
+        brace(model, frame);
+    }
+
+    /** A grabber pulling a limb off stands with their feet apart. */
+    private static void brace(PlayerModel<?> model, EntityFrame frame) {
+        GrabScene grabbing = of(frame).asGrabber;
+        if (grabbing == null || grabbing.brace() <= 0) return;
+        for (Limb leg : new Limb[] {Limb.RIGHT_LEG, Limb.LEFT_LEG}) {
+            ModelPart part = part(model, leg);
+            of(frame).remember(part);
+            Vector3fc braced = grabbing.bracedLeg(leg);
+            part.xRot = Mth.lerp(grabbing.brace(), part.xRot, braced.x());
+            part.yRot = Mth.lerp(grabbing.brace(), part.yRot, braced.y());
+            part.zRot = Mth.lerp(grabbing.brace(), part.zRot, braced.z());
+        }
     }
 
     /** The same for a body whose parts are {@code parts} (a mob's, once vanilla posed it). */
@@ -142,6 +163,13 @@ public final class GrabPose {
             part.yRot = Mth.lerp(weight, part.yRot, rotation.y());
             part.zRot = Mth.lerp(weight, part.zRot, rotation.z());
             part.yScale = Mth.lerp(weight, part.yScale, held.stretch(limb));
+        }
+        // Out of its joint, the limb is drawn as far from it as the pull has it; the torn joint, by the mod.
+        LimbTear tear = held.limbTear();
+        if (tear != null && tear.isOpen() && !tear.isSnapped()) {
+            ModelPart part = parts.apply(tear.limb());
+            PartPose rest = pose.remember(part);
+            part.setPos(rest.x + tear.offset().x() * weight, rest.y + tear.offset().y() * weight, rest.z + tear.offset().z() * weight);
         }
         Vector3fc pulled = held.headOffset();
         if (pulled != null) {
@@ -169,10 +197,12 @@ public final class GrabPose {
         }
     }
 
-    /** Keeps {@code part} as vanilla posed it this frame, the first time the held pose changes it. */
-    private void remember(ModelPart part) {
-        for (Moved m : moved) if (m.part() == part) return;
-        moved.add(new Moved(part, part.storePose(), part.xScale, part.yScale, part.zScale));
+    /** Keeps {@code part} as vanilla posed it this frame, the first time the held pose changes it; returns that pose. */
+    private PartPose remember(ModelPart part) {
+        for (Moved m : moved) if (m.part() == part) return m.pose();
+        Moved kept = new Moved(part, part.storePose(), part.xScale, part.yScale, part.zScale);
+        moved.add(kept);
+        return kept.pose();
     }
 
     /**
@@ -228,6 +258,39 @@ public final class GrabPose {
         if (split(frame) == null) return null;
         ModelChanges changes = new ModelChanges();
         for (ModelPart part : parts) if (part != null) changes.hide(part);
+        return changes;
+    }
+
+    /** The limb being torn off the held body this frame, or just gone; null when there is none. */
+    @Nullable
+    public static LimbTear limbTear(EntityFrame frame) {
+        GrabScene held = of(frame).asHeld;
+        return held == null ? null : held.limbTear();
+    }
+
+    /** How much the held body's limbs follow the grab (1 while held, down to 0 once let go). */
+    public static float heldWeight(EntityFrame frame) {
+        GrabScene held = of(frame).asHeld;
+        return held == null ? 0.0F : held.heldWeight();
+    }
+
+    /** {@code model}'s limb is drawn half torn off by the mod this frame ({@code client.gore.LimbTearRenderer}): it is left out of its draw ({@link #hideTorn}). */
+    public static void drawnTorn(EntityFrame frame, Object model) {
+        of(frame).tornModel = model;
+    }
+
+    /**
+     * {@code model} about to be drawn, its parts {@code parts} (and their outer layers beside them): the limb the mod
+     * draws half torn off is left out. Only of that model: its armour's goes with the limb. Returns
+     * {@code changes} (or new ones, if null) with it.
+     */
+    @Nullable
+    public static ModelChanges hideTorn(EntityFrame frame, Object model, Function<Limb, ModelPart> parts, Function<Limb, ModelPart> outerLayers, @Nullable ModelChanges changes) {
+        LimbTear tear = limbTear(frame);
+        if (tear == null || of(frame).tornModel != model) return changes;
+        if (changes == null) changes = new ModelChanges();
+        changes.hide(parts.apply(tear.limb()));
+        changes.hide(outerLayers.apply(tear.limb()));
         return changes;
     }
 

@@ -155,10 +155,10 @@ public final class FirstPersonBody {
 
         boolean mainArmTaken = vanillaDrawsMainHand(hands);
         boolean offArmTaken = vanillaDrawsOffHand(hands);
-        // An arm the mod poses is shown there instead of its vanilla hand (mc26.pose.FirstPersonHandsMixin).
+        // An arm the mod poses, or a grabber has hold of, is shown there instead of its vanilla hand (mc26.pose.FirstPersonHandsMixin).
         LimbPose limbs = LimbPoses.of(state);
-        hideRightArm = (state.mainArm == HumanoidArm.RIGHT ? mainArmTaken : offArmTaken) && limbs.weight(Limb.RIGHT_ARM) <= 0;
-        hideLeftArm = (state.mainArm == HumanoidArm.LEFT ? mainArmTaken : offArmTaken) && limbs.weight(Limb.LEFT_ARM) <= 0;
+        hideRightArm = (state.mainArm == HumanoidArm.RIGHT ? mainArmTaken : offArmTaken) && !shownThere(player, limbs, Limb.RIGHT_ARM);
+        hideLeftArm = (state.mainArm == HumanoidArm.LEFT ? mainArmTaken : offArmTaken) && !shownThere(player, limbs, Limb.LEFT_ARM);
         if (hideRightArm) state.rightHandItemState.clear();
         if (hideLeftArm) state.leftHandItemState.clear();
 
@@ -190,6 +190,10 @@ public final class FirstPersonBody {
         LimbPoses.refit(state);
         // The shadow, extracted for the entity's own place, follows the model.
         ((EntityRendererInvoker) Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(player)).limbbylimb$finalizeRenderState(player, state);
+    }
+
+    private static boolean shownThere(LocalPlayer player, LimbPose limbs, Limb arm) {
+        return limbs.weight(arm) > 0 || GrabClient.isTearing(player, arm, partialTick());
     }
 
     /**

@@ -373,8 +373,8 @@ public final class Blood {
         }
     }
 
-    /** A drop falling off {@code at} (the end of a spine), moving at {@code velocity}. */
-    static void drip(Vec3 at, Vec3 velocity) {
+    /** A drop falling off {@code at} (the end of a spine, a joint coming apart), moving at {@code velocity}. */
+    public static void drip(Vec3 at, Vec3 velocity) {
         add(new Drop(at, velocity, Mth.lerp(RANDOM.nextFloat(), GoreTuning.DROP_MIN, GoreTuning.DROP_MAX * 0.8F), false));
     }
 
