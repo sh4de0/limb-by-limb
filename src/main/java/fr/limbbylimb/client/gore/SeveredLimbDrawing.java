@@ -1,6 +1,7 @@
 package fr.limbbylimb.client.gore;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import fr.limbbylimb.client.ClientConfig;
 import fr.limbbylimb.client.render.DrawTarget;
 import fr.limbbylimb.client.render.Poses;
 import fr.limbbylimb.limb.Limb;
@@ -61,6 +62,17 @@ public final class SeveredLimbDrawing {
     /** How far the severed limb with entity id {@code entityId} is drawn above where it lies (blocks), its own among the limbs lying with it. */
     public static float lift(int entityId) {
         return LIFT + Math.floorMod(entityId, LIFT_STEPS) * LIFT_STEP;
+    }
+
+    /** The middle of the piece {@code severed} is (its limb's own space, model pixels): what is drawn at its place. */
+    public static Vector3fc center(SeveredLimb severed) {
+        return TornMesh.of(severed.limb(), BodyLooks.of(severed.owner()).shape(), severed.owner().hashCode(), TornMesh.Part.SEVERED,
+                ClientConfig.gore() && severed.bodyKind().bleeds()).center();
+    }
+
+    /** How high above {@code severed}'s place its middle is drawn (blocks). */
+    public static double centerHeight(SeveredLimb severed) {
+        return halfThickness(severed.limb(), BodyLooks.of(severed.owner()).shape()) * severed.scale() + lift(severed.getId()) - severed.sink(1.0F);
     }
 
     /**

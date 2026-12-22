@@ -1,5 +1,7 @@
 package fr.limbbylimb.grab;
 
+import fr.limbbylimb.limb.Limb;
+
 /**
  * The settings of grabbing a player and tearing a limb off, shared by the server (which decides) and
  * the clients (which animate it from the same numbers). Distances in blocks at scale 1, times in ticks.
@@ -30,16 +32,18 @@ public final class GrabTuning {
     /** The tearing hand lets go of the body and grips the limb. */
     public static final int TEAR_REACH_TICKS = 5;
     /** Anticipation: the hand pushes the limb in a little before pulling. */
-    public static final int TEAR_WINDUP_TICKS = 4;
-    /** Tension: the hand pulls, the limb stretches and the body is dragged and twisted, shaking. */
-    public static final int TEAR_TENSION_TICKS = 8;
-    /** The limb gives way: the server takes it off then. */
-    public static final int TEAR_SNAP_TICK = TEAR_REACH_TICKS + TEAR_WINDUP_TICKS + TEAR_TENSION_TICKS;
+    public static final int TEAR_WINDUP_TICKS = 3;
+    /**
+     * Tension: the hand pulls, the limb holds, then gives little by little ({@code client.grab.LimbTear});
+     * a hip holds longer than a shoulder.
+     */
+    public static final int ARM_TENSION_TICKS = 18;
+    public static final int LEG_TENSION_TICKS = 23;
     /** After the snap, the hand carries on with the pull, then comes back to the body. */
     public static final int TEAR_FOLLOW_TICKS = 4;
-    public static final int TEAR_RETURN_TICKS = 6;
-    /** From the request to the hand back on the body. */
-    public static final int TEAR_TOTAL_TICKS = TEAR_SNAP_TICK + TEAR_FOLLOW_TICKS + TEAR_RETURN_TICKS;
+    public static final int TEAR_RETURN_TICKS = 8;
+    /** How far out of its joint the limb is when the last of it gives way (model pixels along the pull): thrown from there. */
+    public static final float TEAR_SNAP_PULL = 6.0F;
 
     // --- Tearing the head off, ticks from the request: the spine comes out with it ---
 
@@ -101,4 +105,19 @@ public final class GrabTuning {
     public static final double TEAR_THROW_UP = 0.12;
 
     private GrabTuning() {}
+
+    /** How long {@code limb} is pulled before it gives way. */
+    public static int tensionTicks(Limb limb) {
+        return limb.isHead() ? HEAD_TENSION_TICKS : limb.isArm() ? ARM_TENSION_TICKS : LEG_TENSION_TICKS;
+    }
+
+    /** When {@code limb} (or the head) gives way, in ticks from the request: the server takes it off then. */
+    public static int snapTick(Limb limb) {
+        return limb.isHead() ? HEAD_SNAP_TICK : TEAR_REACH_TICKS + TEAR_WINDUP_TICKS + tensionTicks(limb);
+    }
+
+    /** From the request to tear {@code limb} (or the head) off to the hand back on the body. */
+    public static int totalTicks(Limb limb) {
+        return limb.isHead() ? HEAD_TOTAL_TICKS : snapTick(limb) + TEAR_FOLLOW_TICKS + TEAR_RETURN_TICKS;
+    }
 }

@@ -122,10 +122,10 @@ public final class FirstPersonBody {
         HandRenderSelection hands = handSelection(player);
         boolean mainArmTaken = hands != null && hands.renderMainHand;
         boolean offArmTaken = hands != null && vanillaDrawsOffHand(hands);
-        // An arm the mod poses is shown there instead of its vanilla hand.
+        // An arm the mod poses, or a grabber has hold of, is shown there instead of its vanilla hand.
         LimbPose limbs = LimbPoses.of(frame);
-        frame.hideRightArm = (player.getMainArm() == HumanoidArm.RIGHT ? mainArmTaken : offArmTaken) && limbs.weight(Limb.RIGHT_ARM) <= 0;
-        frame.hideLeftArm = (player.getMainArm() == HumanoidArm.LEFT ? mainArmTaken : offArmTaken) && limbs.weight(Limb.LEFT_ARM) <= 0;
+        frame.hideRightArm = (player.getMainArm() == HumanoidArm.RIGHT ? mainArmTaken : offArmTaken) && !shownThere(player, limbs, Limb.RIGHT_ARM);
+        frame.hideLeftArm = (player.getMainArm() == HumanoidArm.LEFT ? mainArmTaken : offArmTaken) && !shownThere(player, limbs, Limb.LEFT_ARM);
         if (frame.hideRightArm) frame.hideItem(HumanoidArm.RIGHT);
         if (frame.hideLeftArm) frame.hideItem(HumanoidArm.LEFT);
         frame.headGearHidden = true;
@@ -143,6 +143,10 @@ public final class FirstPersonBody {
         frame.z = eye.z + shift.z;
         BodyView.setDrawn(true, shift);
         LimbPoses.refit(frame);
+    }
+
+    private static boolean shownThere(LocalPlayer player, LimbPose limbs, Limb arm) {
+        return limbs.weight(arm) > 0 || GrabClient.isTearing(player, arm, ClientTime.partialTick());
     }
 
     /**

@@ -42,11 +42,11 @@ final class TearSteps {
 
     /** Where a take is filmed from; {@link #EYES}: the grabber's own view. */
     private enum View {
-        SIDE(new Vec3(2.7, 2.3, -0.1), new Vec3(0.35, 1.75, 1.2)),
-        SHOULDER(new Vec3(-1.3, 2.7, -1.1), new Vec3(0.2, 1.75, 1.4)),
-        BACK(new Vec3(1.6, 2.6, 3.6), new Vec3(0.2, 1.75, 1.2)),
-        LEG(new Vec3(-2.5, 1.5, -0.3), new Vec3(-0.2, 1.15, 1.2)),
-        LEG_FRONT(new Vec3(1.7, 1.9, -0.9), new Vec3(0.0, 1.15, 1.4)),
+        SIDE(new Vec3(2.9, 2.7, 2.9), new Vec3(0.5, 1.95, 1.4)),
+        SHOULDER(new Vec3(-1.0, 3.3, -0.8), new Vec3(0.45, 1.9, 1.4)),
+        BACK(new Vec3(0.9, 2.3, 4.3), new Vec3(0.35, 1.9, 1.4)),
+        LEG(new Vec3(-2.9, 1.9, 2.8), new Vec3(-0.4, 1.3, 1.3)),
+        LEG_FRONT(new Vec3(2.9, 1.1, 1.0), new Vec3(0.2, 1.3, 1.3)),
         EYES(Vec3.ZERO, Vec3.ZERO);
 
         private final Vec3 from;
@@ -150,7 +150,8 @@ final class TearSteps {
             setting(DismemberSteps.clientSettingsFile(), take.gore() ? clientSettings : clientSettings.replace("gore=true", "gore=false"));
             setting(DismemberSteps.serverSettingsFile(), take.longArms() ? serverSettings
                     : serverSettings.replace("grab_long_arms=true", "grab_long_arms=false"));
-            DevGame.command(mc, format("tp @s %.2f %.2f %.2f 0 5", X, Y, Z));
+            // Looking down at a baby, to have it within reach.
+            DevGame.command(mc, format("tp @s %.2f %.2f %.2f 0 %d", X, Y, Z, take.data().contains("IsBaby:1b") ? 40 : 5));
             summon(mc, take);
         }));
         steps.add(new Step(name + "-grab", 0, () -> {

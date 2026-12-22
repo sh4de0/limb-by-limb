@@ -56,6 +56,8 @@ public abstract class AgeableListModelMixin {
         // A player split in half: the head and torso are drawn cut apart by the mod.
         ModelChanges split = pose != null ? GrabPose.hideSplit(frame, model.head, model.hat, model.body,
                 model instanceof PlayerModel<?> player ? player.jacket : null) : null;
+        // Half torn off, a limb too.
+        if (pose != null) split = GrabPose.hideTorn(frame, model, limb -> BentLimbs.part(model, limb), limb -> BentLimbs.outerLayer(model, limb), split);
         boolean[] bentParts = BentLimbs.newHiddenParts();
         boolean bent = pose != null && BentLimbs.hideBent(model, pose, bentParts);
         boolean firstPerson = FirstPersonBody.hideParts(model, frame);

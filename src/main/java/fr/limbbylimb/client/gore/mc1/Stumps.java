@@ -3,8 +3,10 @@ package fr.limbbylimb.client.gore.mc1;
 import com.mojang.blaze3d.vertex.PoseStack;
 import fr.limbbylimb.client.ClientConfig;
 import fr.limbbylimb.client.gore.BodyShape;
+import fr.limbbylimb.client.gore.LimbTearRenderer;
 import fr.limbbylimb.client.gore.SplitRenderer;
 import fr.limbbylimb.client.gore.StumpRenderer;
+import fr.limbbylimb.client.grab.LimbTear;
 import fr.limbbylimb.client.grab.SplitPose;
 import fr.limbbylimb.client.grab.mc1.GrabPose;
 import fr.limbbylimb.client.mob.mc1.MobLimbs;
@@ -12,11 +14,13 @@ import fr.limbbylimb.client.mob.mc1.MobParts;
 import fr.limbbylimb.client.pose.LimbPose;
 import fr.limbbylimb.client.pose.mc1.BentLimbs;
 import fr.limbbylimb.client.pose.mc1.LimbPoses;
+import fr.limbbylimb.client.render.DrawTarget;
 import fr.limbbylimb.client.render.mc1.BufferTarget;
 import fr.limbbylimb.client.render.mc1.EntityFrame;
 import fr.limbbylimb.limb.BodyKind;
 import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.mixin.client.mc1.gore.AgeableListModelAccessor;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
@@ -28,6 +32,7 @@ import net.minecraft.world.entity.player.PlayerModelPart;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 
 //? if >=1.20.2 {
 import net.minecraft.client.resources.PlayerSkin;
@@ -66,10 +71,22 @@ public final class Stumps {
                 limb -> player.isModelPartShown(outerLayer(limb)), ClientConfig.gore(), pose.variantSeed(), light,
                 LivingEntityRenderer.getOverlayCoords(player, 0.0F), 1.0F);
         StumpRenderer.draw(body, pose.changesModel(), pose::isPresent, GrabPose.headPull(frame), poseStack, new BufferTarget(buffers));
+        tornLimb(frame, body, pose::isPresent, model, poseStack, new BufferTarget(buffers));
     }
 
-    /** A mob's stumps, its model's parts {@code parts}, its look {@code shape} and {@code texture}. */
-    public static void submitMob(EntityFrame frame, MobLimbs limbs, MobParts parts, BodyShape shape, ResourceLocation texture,
+    /**
+     * A limb being torn off the held body, drawn in two pieces once its joint opens, in place of
+     * {@code model}'s own, which is left out then ({@link GrabPose#hideTorn}).
+     */
+    private static void tornLimb(EntityFrame frame, StumpRenderer.Body body, Predicate<Limb> present, Object model, PoseStack poseStack, DrawTarget target) {
+        LimbTear tear = GrabPose.limbTear(frame);
+        if (tear == null || !tear.isOpen()) return;
+        LimbTearRenderer.draw(body, tear, present.test(tear.limb()), GrabPose.heldWeight(frame), poseStack, target);
+        GrabPose.drawnTorn(frame, model);
+    }
+
+    /** A mob's stumps, {@code model}'s parts {@code parts}, its look {@code shape} and {@code texture}. */
+    public static void submitMob(EntityFrame frame, MobLimbs limbs, EntityModel<?> model, MobParts parts, BodyShape shape, ResourceLocation texture,
                                  PoseStack poseStack, MultiBufferSource buffers, int light) {
         if (frame.entity().isInvisible()) return;
         SplitPose split = GrabPose.split(frame);
@@ -96,6 +113,7 @@ public final class Stumps {
         poseStack.pushPose();
         if (parts.humanoid() != null && parts.humanoid().young) babyBody(parts.humanoid(), poseStack);
         StumpRenderer.draw(body, limbs.changesModel(), limbs::isPresent, GrabPose.headPull(frame), poseStack, new BufferTarget(buffers));
+        tornLimb(frame, body, limbs::isPresent, model, poseStack, new BufferTarget(buffers));
         poseStack.popPose();
     }
 

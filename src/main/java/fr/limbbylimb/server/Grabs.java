@@ -38,7 +38,7 @@ import java.util.UUID;
  * held becomes the grabber's passenger (a mob's AI stands still meanwhile, {@code mixin.MobMixin}), placed facing
  * them at their hands' height ({@link GrabGeometry}, applied by {@code mixin.EntityMixin} on every side),
  * and the grabber is slowed. The grabber can then tear a limb off: the tear runs for
- * {@link GrabTuning#TEAR_SNAP_TICK} ticks, the limb goes at the snap ({@link EntityLimbs#pullOff}). Or the
+ * {@link GrabTuning#snapTick} ticks, the limb goes at the snap ({@link EntityLimbs#pullOff}). Or the
  * head: it goes at {@link GrabTuning#HEAD_SNAP_TICK}, stays in the hand while the spine comes out, and is
  * thrown at {@link GrabTuning#HEAD_THROW_TICK} (or when the grab ends before); a victim the loss kills
  * ({@link DecapitationDeaths}) is let go when the scene is over, and dies then. Or split them in half,
@@ -213,12 +213,12 @@ public final class Grabs {
             if (hold.tearing == null) continue;
             hold.tearTicks++;
             boolean head = hold.tearing.isHead();
-            if (hold.tearTicks == (head ? GrabTuning.HEAD_SNAP_TICK : GrabTuning.TEAR_SNAP_TICK)) {
+            if (hold.tearTicks == GrabTuning.snapTick(hold.tearing)) {
                 boolean torn = EntityLimbs.pullOff(hold.held, hold.tearing, heldFrame(hold), carried(hold), hold.grabber);
                 hold.headInHand = head && torn;
             }
             if (head && hold.tearTicks == GrabTuning.HEAD_THROW_TICK) throwHead(hold);
-            if (hold.tearTicks >= (head ? GrabTuning.HEAD_TOTAL_TICKS : GrabTuning.TEAR_TOTAL_TICKS)) {
+            if (hold.tearTicks >= GrabTuning.totalTicks(hold.tearing)) {
                 hold.tearing = null;
                 // The scene is over: a victim the head's loss kills is let down, and dies then.
                 if (head && DecapitationDeaths.isPending(hold.held)) release(hold);

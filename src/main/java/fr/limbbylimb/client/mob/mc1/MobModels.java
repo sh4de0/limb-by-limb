@@ -68,7 +68,7 @@ public final class MobModels {
         shape = Stumps.babyShape(parts, shape);
         ResourceLocation texture = renderer.getTextureLocation(frame.entity());
         BodyLooks.record(limbs.owner(), texture, shape);
-        Stumps.submitMob(frame, limbs, parts, shape, texture, poseStack, buffers, light);
+        Stumps.submitMob(frame, limbs, renderer.getModel(), parts, shape, texture, poseStack, buffers, light);
     }
 
     /** A layer's own {@code model} has just been posed anew by vanilla for {@code frame} (a drowned's or a stray's outer layer): held, its limbs dangle. */
@@ -92,6 +92,9 @@ public final class MobModels {
         if (parts == null) return null;
         // Split in half, the head and torso are drawn cut apart by the mod.
         ModelChanges changes = GrabPose.hideSplit(frame, parts.head(), parts.outerLayer(Limb.HEAD), parts.body(), parts.crossedArms());
+        // Held, an illager's arms thrash like anyone's: not crossed.
+        if (GrabPose.heldFrame(frame) != null && GrabPose.split(frame) == null) changes = uncross(limbs, parts, changes);
+        changes = GrabPose.hideTorn(frame, model, parts::part, parts::outerLayer, changes);
         if (!limbs.changesModel()) return changes;
         if (changes == null) changes = new ModelChanges();
         for (Limb limb : Limb.values()) {
@@ -99,12 +102,18 @@ public final class MobModels {
             changes.hide(parts.part(limb));
             changes.hide(parts.outerLayer(limb));
         }
-        ModelPart crossed = parts.crossedArms();
         boolean armMissing = !limbs.isPresent(Limb.RIGHT_ARM) || !limbs.isPresent(Limb.LEFT_ARM);
-        if (crossed != null && crossed.visible && armMissing) {
-            changes.hide(crossed);
-            for (Limb arm : new Limb[] {Limb.RIGHT_ARM, Limb.LEFT_ARM}) if (limbs.isPresent(arm)) changes.show(parts.part(arm));
-        }
+        return armMissing ? uncross(limbs, parts, changes) : changes;
+    }
+
+    /** Shows an illager's own two arms in place of its crossed ones, if they are, adding to {@code changes}. */
+    @Nullable
+    private static ModelChanges uncross(MobLimbs limbs, MobParts parts, @Nullable ModelChanges changes) {
+        ModelPart crossed = parts.crossedArms();
+        if (crossed == null || !crossed.visible) return changes;
+        if (changes == null) changes = new ModelChanges();
+        changes.hide(crossed);
+        for (Limb arm : new Limb[] {Limb.RIGHT_ARM, Limb.LEFT_ARM}) if (limbs.isPresent(arm)) changes.show(parts.part(arm));
         return changes;
     }
 }
