@@ -93,10 +93,10 @@ public final class Decapitations {
      * One head as a frame draws it ({@code id}: which head torn off on this client, the latest the highest):
      * its placement, its spine's nodes and each vertebra's turn (world), and for the automatic test, where
      * the grabber's hand grips it and is aimed (null once thrown); and while it is in the hand, its tear and
-     * the hole its spine comes out of (world); and what the head wears.
+     * the hole its spine comes out of (world), and whether some of it is still {@code inBody}; and what the head wears.
      */
     public record DrawnHead(UUID owner, int id, BodyKind kind, float time, HeadPlacement placement, Vec3[] nodes, Quaternionf[] turns,
-                            @Nullable Vec3 grip, @Nullable Vec3 handTarget, @Nullable HeadTear tear, @Nullable Vec3 hole,
+                            @Nullable Vec3 grip, @Nullable Vec3 handTarget, @Nullable HeadTear tear, @Nullable Vec3 hole, boolean inBody,
                             List<HeadGear.Layer> gear) {}
 
     private static final Map<UUID, Severed> HEADS = new HashMap<>();
@@ -315,7 +315,7 @@ public final class Decapitations {
             Vec3[] nodes = head.spine.drawn(partialTick, placement.toWorld(SPINE_ROOT), channel);
             // A thrown head sinking away at the end of its time takes its spine down with it.
             if (sink > 0) for (int i = 0; i < nodes.length; i++) nodes[i] = nodes[i].subtract(0.0, sink, 0.0);
-            DrawnHead frame = new DrawnHead(head.owner, head.id, head.kind, time, placement, nodes, Spine.turns(nodes, placement.direction(BACK)), grip, handTarget, tear, hole, head.gear);
+            DrawnHead frame = new DrawnHead(head.owner, head.id, head.kind, time, placement, nodes, Spine.turns(nodes, placement.direction(BACK)), grip, handTarget, tear, hole, channel != null && !head.spine.isOut(), head.gear);
             drawn.add(frame);
             if (recording) RECORDED.add(frame);
         }

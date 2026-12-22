@@ -98,6 +98,11 @@ final class Spine {
         return skull.lerp(channel.at(0.0F), along / Math.max(outPixels, 1.0E-3F));
     }
 
+    /** Whether all of it is out of the body. */
+    boolean isOut() {
+        return free;
+    }
+
     /** How many vertebrae are out of the body. */
     int vertebraeOut() {
         return free ? LimbTuning.SPINE_VERTEBRAE : (int) (out / LimbTuning.SPINE_PITCH);

@@ -60,6 +60,8 @@ public final class HeadRenderer {
             if (head.tear() != null && head.hole() != null) threads(target, view, camera, head, look.shape(), seed, gore, inside, scale, light);
             Vec3[] nodes = head.nodes();
             for (int i = 0; i < nodes.length - 1; i++) {
+                // Still in the body, past the hole the head pulls it out of: its spines would show through the back.
+                if (head.inBody() && nodes[i].subtract(head.hole()).dot(nodes[0].subtract(head.hole())) < 0.0) continue;
                 Vec3 middle = nodes[i].add(nodes[i + 1]).scale(0.5);
                 view.pushPose();
                 Vec3 v = middle.subtract(camera);
