@@ -13,6 +13,8 @@ The server and every player must have the same version.
   over an edge any more, and it falls on when the block under it goes.
 - Players move them by walking into them: a head, an arm or a leg is kicked away, further at a run, a whole body
   or half of one is shoved along. They never block nor slow anyone.
+- **Striking them** (left click) sends them further than walking into them: away from the blow, off to one side if struck on the
+  other, harder at a run, weaker if struck again too soon.
 - **Villagers, wandering traders and witches** can be grabbed and torn apart like anyone: their arms uncross when they are
   held. Without arms they no longer trade, nor drink or throw potions. Villagers remember who did it.
 - **Iron golems**: the grab key has you climb on their back. They stagger, buck and throw you off after a few seconds, and are

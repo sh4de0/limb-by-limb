@@ -22,7 +22,8 @@ official page. This repository holds the source code, the issues and the
   down; the halves fall to either side and lie there, the cut showing.
 - **Blood** that spurts, runs down walls and pools on the ground (can be turned off).
 - **Ragdolls**: torn-off limbs and heads, beheaded bodies and split halves fall, fold over edges and tumble down steps. Walk
-  into a head to kick it, into a body to shove it along. They lie there for a minute.
+  into a head to kick it, into a body to shove it along, or strike them (left click): they fly off away from the blow, further
+  at a run, and to the side they were not struck on. They lie there for a minute.
 - **Missing limbs matter**: hop on one leg, crawl without legs, no move at all without limbs; a mob
   without arms cannot hit, and drops its bow.
 - **Mobs** built like a player: zombies, skeletons (bone, no blood), piglins, illagers, endermen, villagers, wandering
