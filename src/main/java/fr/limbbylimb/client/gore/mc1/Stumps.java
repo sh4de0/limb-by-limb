@@ -61,17 +61,17 @@ public final class Stumps {
         SplitPose split = GrabPose.split(frame);
         if (split != null) {
             GrabPose.cut(frame, model);
-            List<ModelPart> limbs = new ArrayList<>();
+            List<SplitRenderer.LimbPart> limbs = new ArrayList<>();
             for (Limb limb : Limb.LIMBS) {
                 if (!pose.isPresent(limb)) continue;
-                limbs.add(part(model, limb));
-                limbs.add(BentLimbs.outerLayer(model, limb));
+                limbs.add(new SplitRenderer.LimbPart(limb, part(model, limb)));
+                limbs.add(new SplitRenderer.LimbPart(limb, BentLimbs.outerLayer(model, limb)));
             }
             SplitRenderer.Body body = new SplitRenderer.Body(null, List.of(model.head, model.hat), List.of(model.body, model.jacket), limbs,
                     new SplitRenderer.Stumps(limb -> part(model, limb), pose::isPresent, BodyShape.player(slim(player)),
                             limb -> player.isModelPartShown(outerLayer(limb)), pose.variantSeed()),
                     texture(player), BodyKind.FLESH, ClientConfig.gore(), light, LivingEntityRenderer.getOverlayCoords(player, 0.0F));
-            SplitRenderer.draw(body, split, GrabPose.heldFrame(frame), player, poseStack, new BufferTarget(buffers));
+            SplitRenderer.draw(body, split, player, poseStack, new BufferTarget(buffers));
             return;
         }
         BodyLooks.record(player.getUUID(), texture(player), BodyShape.player(slim(player)));
@@ -93,12 +93,12 @@ public final class Stumps {
         SplitPose split = GrabPose.splitWorn(frame, model);
         if (split == null) return;
         LimbPose pose = LimbPoses.of(frame);
-        List<ModelPart> limbs = new ArrayList<>();
+        List<SplitRenderer.LimbPart> limbs = new ArrayList<>();
         for (Limb limb : Limb.LIMBS) {
             if (pose != null ? !pose.isPresent(limb) : !frame.mob().isPresent(limb)) continue;
-            limbs.add(part(model, limb));
+            limbs.add(new SplitRenderer.LimbPart(limb, part(model, limb)));
         }
-        SplitRenderer.drawLayer(new SplitRenderer.Layer(null, List.of(model.head, model.hat, model.body), limbs), split, frame.entity(),
+        SplitRenderer.drawLayer(new SplitRenderer.Layer(null, List.of(model.head, model.hat), List.of(model.body), limbs), split, frame.entity(),
                 frame.layerType, poseStack, buffer, light, overlay, color);
     }
 
@@ -131,17 +131,17 @@ public final class Stumps {
             if (parts.outerLayer(Limb.HEAD) != parts.head()) head.add(parts.outerLayer(Limb.HEAD));
             // An illager's own arms, each with its half, not its crossed ones.
             ModelChanges uncrossed = MobModels.uncross(limbs, parts, null);
-            List<ModelPart> limbParts = new ArrayList<>();
+            List<SplitRenderer.LimbPart> limbParts = new ArrayList<>();
             for (Limb limb : Limb.LIMBS) {
                 if (!limbs.isPresent(limb)) continue;
-                limbParts.add(parts.part(limb));
-                if (parts.outerLayer(limb) != parts.part(limb)) limbParts.add(parts.outerLayer(limb));
+                limbParts.add(new SplitRenderer.LimbPart(limb, parts.part(limb)));
+                if (parts.outerLayer(limb) != parts.part(limb)) limbParts.add(new SplitRenderer.LimbPart(limb, parts.outerLayer(limb)));
             }
             SplitRenderer.Body body = new SplitRenderer.Body(parts.root(), head, List.of(parts.body()), limbParts,
                     new SplitRenderer.Stumps(parts::part, limbs::isPresent, shape, limb -> false, limbs.variantSeed()), texture, limbs.kind(),
                     ClientConfig.gore(), light,
                     LivingEntityRenderer.getOverlayCoords(frame.entity(), 0.0F));
-            SplitRenderer.draw(body, split, GrabPose.heldFrame(frame), frame.entity(), poseStack, new BufferTarget(buffers));
+            SplitRenderer.draw(body, split, frame.entity(), poseStack, new BufferTarget(buffers));
             if (uncrossed != null) uncrossed.undo();
             return;
         }

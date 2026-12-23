@@ -47,7 +47,7 @@ public final class SplitStrands {
     /** How often the motion is sampled to find when each strand snaps (ticks). */
     private static final float SAMPLE = 0.25F;
     /** Whatever is left snaps this long after the halves came apart. */
-    private static final float LAST_SNAP = GrabTuning.SPLIT_APART_TICK + 6.0F;
+    public static final float LAST_SNAP = GrabTuning.SPLIT_APART_TICK + 6.0F;
     private static final int MAX_CACHED = 16;
 
     /**

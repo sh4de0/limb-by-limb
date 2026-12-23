@@ -60,14 +60,14 @@ public final class Stumps {
         SplitPose split = GrabPose.split(state);
         if (split != null) {
             GrabPose.cut(state, model);
-            List<ModelPart> limbs = new ArrayList<>();
-            for (Limb limb : Limb.LIMBS) if (pose.isPresent(limb)) limbs.add(part(model, limb));
+            List<SplitRenderer.LimbPart> limbs = new ArrayList<>();
+            for (Limb limb : Limb.LIMBS) if (pose.isPresent(limb)) limbs.add(new SplitRenderer.LimbPart(limb, part(model, limb)));
             SplitRenderer.Body body = new SplitRenderer.Body(model.root(), List.of(model.head), List.of(model.body), limbs,
                     new SplitRenderer.Stumps(limb -> part(model, limb), pose::isPresent, BodyShape.player(state.skin.model() == PlayerModelType.SLIM),
                             limb -> showsOuterLayer(state, limb), pose.variantSeed()),
                     state.skin.body().texturePath(),
                     BodyKind.FLESH, ClientConfig.gore(), state.lightCoords, LivingEntityRenderer.getOverlayCoords(state, 0.0F));
-            SplitRenderer.draw(body, split, GrabPose.heldFrame(state), entity(state.id), poseStack, new SubmitTarget(collector));
+            SplitRenderer.draw(body, split, entity(state.id), poseStack, new SubmitTarget(collector));
             return;
         }
         BodyShape shape = BodyShape.player(state.skin.model() == PlayerModelType.SLIM);
@@ -87,9 +87,9 @@ public final class Stumps {
         SplitPose split = GrabPose.splitWorn(state, model);
         if (split == null) return;
         LimbPose pose = LimbPoses.of(state);
-        List<ModelPart> limbs = new ArrayList<>();
-        for (Limb limb : Limb.LIMBS) if (pose.isPresent(limb)) limbs.add(part(model, limb));
-        SplitRenderer.drawLayer(new SplitRenderer.Layer(model.root(), List.of(model.head, model.body), limbs), split, entity(state.id), type,
+        List<SplitRenderer.LimbPart> limbs = new ArrayList<>();
+        for (Limb limb : Limb.LIMBS) if (pose.isPresent(limb)) limbs.add(new SplitRenderer.LimbPart(limb, part(model, limb)));
+        SplitRenderer.drawLayer(new SplitRenderer.Layer(model.root(), List.of(model.head), List.of(model.body), limbs), split, entity(state.id), type,
                 poseStack, buffer, light, overlay, color);
     }
 
@@ -123,12 +123,12 @@ public final class Stumps {
         if (split != null) {
             // An illager's own arms, each with its half, not its crossed ones.
             ModelChanges uncrossed = MobModels.uncross(limbs, parts, null);
-            List<ModelPart> limbParts = new ArrayList<>();
-            for (Limb limb : Limb.LIMBS) if (limbs.isPresent(limb)) limbParts.add(parts.part(limb));
+            List<SplitRenderer.LimbPart> limbParts = new ArrayList<>();
+            for (Limb limb : Limb.LIMBS) if (limbs.isPresent(limb)) limbParts.add(new SplitRenderer.LimbPart(limb, parts.part(limb)));
             SplitRenderer.Body body = new SplitRenderer.Body(parts.root(), List.of(parts.head()), List.of(parts.body()), limbParts,
                     new SplitRenderer.Stumps(parts::part, limbs::isPresent, shape, limb -> false, limbs.variantSeed()), texture, limbs.kind(),
                     ClientConfig.gore(), state.lightCoords, LivingEntityRenderer.getOverlayCoords(state, 0.0F));
-            SplitRenderer.draw(body, split, GrabPose.heldFrame(state), entity(limbs.entityId()), poseStack, new SubmitTarget(collector));
+            SplitRenderer.draw(body, split, entity(limbs.entityId()), poseStack, new SubmitTarget(collector));
             if (uncrossed != null) uncrossed.undo();
             return;
         }

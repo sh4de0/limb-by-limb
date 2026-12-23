@@ -136,9 +136,9 @@ public final class MobModels {
         SplitPose split = limbs.isActive() ? GrabPose.splitWorn(state, model) : null;
         MobParts parts = split == null ? null : MobParts.of(model);
         if (parts == null) return;
-        List<ModelPart> limbParts = new ArrayList<>();
-        for (Limb limb : Limb.LIMBS) if (limbs.isPresent(limb)) limbParts.add(parts.part(limb));
-        SplitRenderer.drawLayer(new SplitRenderer.Layer(parts.root(), List.of(parts.head(), parts.body()), limbParts), split,
+        List<SplitRenderer.LimbPart> limbParts = new ArrayList<>();
+        for (Limb limb : Limb.LIMBS) if (limbs.isPresent(limb)) limbParts.add(new SplitRenderer.LimbPart(limb, parts.part(limb)));
+        SplitRenderer.drawLayer(new SplitRenderer.Layer(parts.root(), List.of(parts.head()), List.of(parts.body()), limbParts), split,
                 Stumps.entity(limbs.entityId()), type, poseStack, buffer, light, overlay, color);
     }
 }

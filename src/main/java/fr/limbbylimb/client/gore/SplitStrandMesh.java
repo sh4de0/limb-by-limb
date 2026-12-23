@@ -23,20 +23,48 @@ final class SplitStrandMesh {
     private static final int MEMBRANE_TINT = 0xFFB46C66;
     private static final int SINEW_TINT = 0xFFC07C74;
 
+    /** Where the halves are: as the split bends them, or as they have fallen. */
+    interface Halves {
+        /** Where the point {@code x, y, z} of the half {@code side} of the straight body is, into {@code dest}. */
+        Vector3f place(float side, float x, float y, float z, Vector3f dest);
+
+        /** How the direction {@code x, y, z} of that half is turned at height {@code at}, into {@code dest}. */
+        Vector3f turned(float side, float at, float x, float y, float z, Vector3f dest);
+    }
+
     private final SplitPose pose;
+    private final Halves halves;
+    private final float time;
     private final List<TornMesh.Quad> into;
 
-    private SplitStrandMesh(SplitPose pose, List<TornMesh.Quad> into) {
+    private SplitStrandMesh(SplitPose pose, Halves halves, float time, List<TornMesh.Quad> into) {
         this.pose = pose;
+        this.halves = halves;
+        this.time = time;
         this.into = into;
     }
 
     /** The strands of the body bent as {@code pose} says, those (or the ends) on {@code sides}, added to {@code into}; a strand still whole needs both. */
     static void add(SplitPose pose, float[] sides, List<TornMesh.Quad> into) {
-        SplitStrandMesh mesh = new SplitStrandMesh(pose, into);
+        add(pose, new Halves() {
+            @Override
+            public Vector3f place(float side, float x, float y, float z, Vector3f dest) {
+                return pose.place(side, x, y, z, dest);
+            }
+
+            @Override
+            public Vector3f turned(float side, float at, float x, float y, float z, Vector3f dest) {
+                return SplitPose.turned(pose.turn(side, at), x, y, z, dest);
+            }
+        }, pose.time(), sides, into);
+    }
+
+    /** The same at {@code time} (ticks since the split began), the {@code halves} being anywhere: {@code pose} says only how the body was torn. */
+    static void add(SplitPose pose, Halves halves, float time, float[] sides, List<TornMesh.Quad> into) {
+        SplitStrandMesh mesh = new SplitStrandMesh(pose, halves, time, into);
         for (Strand strand : pose.strands()) {
-            if (pose.time() <= strand.reached()) continue;
-            if (pose.time() < strand.snapped()) {
+            if (time <= strand.reached()) continue;
+            if (time < strand.snapped()) {
                 if (sides.length == 2) mesh.whole(strand);
             } else {
                 for (float side : sides) mesh.end(strand, side);
@@ -46,7 +74,7 @@ final class SplitStrandMesh {
 
     private Vector3f root(Strand strand, float side) {
         float x = pose.wander(strand.y()) * pose.torn(strand.y()) + side * 0.2F;
-        return pose.place(side, x, strand.y(), strand.z(), new Vector3f());
+        return halves.place(side, x, strand.y(), strand.z(), new Vector3f());
     }
 
     /** Joining the halves: straight when taut, sagging by what it is longer than the gap. */
@@ -55,7 +83,7 @@ final class SplitStrandMesh {
         Vector3f right = root(strand, -1.0F);
         float gap = left.distance(right);
         if (gap < 0.15F) return;
-        float rest = strand.rest(pose.time()) * (strand.kind() == Kind.GUT ? SplitTuning.GUT_SLACK : 1.0F);
+        float rest = strand.rest(time) * (strand.kind() == Kind.GUT ? SplitTuning.GUT_SLACK : 1.0F);
         float sag = 0.55F * Mth.sqrt(Math.max(0.0F, rest * rest - gap * gap));
         float stretch = Math.min(1.0F, gap / strand.snapGap());
         int segments = strand.kind() == Kind.SHEET ? 4 : SplitTuning.STRAND_SEGMENTS;
@@ -77,16 +105,15 @@ final class SplitStrandMesh {
 
     /** Snapped: the end left on the half {@code side}. */
     private void end(Strand strand, float side) {
-        float since = pose.time() - strand.snapped();
+        float since = time - strand.snapped();
         boolean gut = strand.kind() == Kind.GUT;
         float length = strand.snapGap() * (side > 0.0F ? strand.breakAt() : 1.0F - strand.breakAt()) * (gut ? SplitTuning.GUT_SLACK : 1.0F);
         length *= Mth.lerp((float) Math.exp(-since / SplitTuning.RECOIL_TICKS), SplitTuning.RECOIL_SHARE, 1.0F);
         length = Math.min(length, gut ? SplitTuning.GUT_LONGEST : SplitTuning.END_LONGEST);
         if (length < 0.15F) return;
-        float turn = pose.turn(side, strand.y());
-        Vector3f open = SplitPose.turned(turn, -side, 0.0F, 0.0F, new Vector3f());
-        Vector3f along = SplitPose.turned(turn, 0.0F, 1.0F, 0.0F, new Vector3f());
-        float still = 1.0F - Mth.clamp((pose.time() - GrabTuning.SPLIT_LAID_TICK + 4.0F) / 4.0F, 0.0F, 1.0F);
+        Vector3f open = halves.turned(side, strand.y(), -side, 0.0F, 0.0F, new Vector3f());
+        Vector3f along = halves.turned(side, strand.y(), 0.0F, 1.0F, 0.0F, new Vector3f());
+        float still = 1.0F - Mth.clamp((time - GrabTuning.SPLIT_LAID_TICK + 4.0F) / 4.0F, 0.0F, 1.0F);
         int segments = strand.kind() == Kind.SHEET ? 3 : SplitTuning.END_SEGMENTS;
         Vector3f[] points = new Vector3f[segments + 1];
         float[] widths = new float[segments + 1];
@@ -120,8 +147,8 @@ final class SplitStrandMesh {
         float u = material.u() + Math.floorMod(strand.pick() * 5, material.width() - 4);
         float v = material.v() + Math.floorMod(strand.pick() * 3, material.height() - points.length);
         // Across a strip: along the cut's height, so that strips one above the other make one sheet.
-        Vector3f strip = SplitPose.turned(pose.turn(side, strand.y()), 0.0F, 1.0F, 0.0F, new Vector3f());
-        if (pose.time() < strand.snapped()) strip.set(DOWN);
+        Vector3f strip = halves.turned(side, strand.y(), 0.0F, 1.0F, 0.0F, new Vector3f());
+        if (time < strand.snapped()) strip.set(DOWN);
         for (int i = 0; i + 1 < points.length; i++) {
             Vector3f a = points[i];
             Vector3f b = points[i + 1];

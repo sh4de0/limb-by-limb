@@ -28,9 +28,12 @@ import fr.limbbylimb.client.grab.mc1.LimbWheelScreen;
  * {@code LIMBBYLIMB_AUTOTEST_SPLIT_FILM}, a list of {@code body/view} (and
  * {@code LIMBBYLIMB_AUTOTEST_FROM=film}). Bodies: {@code zombie}, {@code maimed}, {@code armoured},
  * {@code skeleton}, {@code vindicator}, {@code piglin}, {@code enderman}, {@code mannequin} (26.x), with
- * {@code -bloodless} for gore off. Views: {@code front}, {@code back}, {@code side}, {@code first} (the
+ * {@code -bloodless} for gore off, or the ground they fall on: {@code -ledge} (nothing half a block to either side),
+ * {@code -steps} (down half a block at a time), {@code -wall} (close on one side), {@code -walked} (flat; then the player walks
+ * through a half). Views: {@code front}, {@code back}, {@code side}, {@code first} (the
  * grabber's own). Screenshots {@code film-<body>-<view>-<tick>}, then the halves on the ground from
- * every side and close up, {@code film-<body>-<view>-laid-*}.
+ * every side and close up, {@code film-<body>-<view>-laid-*}. Checks: two halves, that come to rest, near where they
+ * fell, on the ground there.
  */
 final class SplitFilm {
 
@@ -43,7 +46,15 @@ final class SplitFilm {
     private static final String TAG = "limbbylimb_split_film";
     private static final String BLOODLESS = "-bloodless";
 
+    private static final List<String> GROUNDS = List.of("-ledge", "-steps", "-wall", "-walked");
+    /** Filmed from here on where the ground is what matters, and for this long after the body is let go. */
+    private static final int FALL_FROM = GrabTuning.SPLIT_APART_TICK - 3;
+    private static final int FILM_ON = 16;
+    private static final int WALK_TICKS = 26;
+
     private static int filmed;
+    private static int over;
+    private static List<Vec3> before = List.of();
 
     private SplitFilm() {}
 
@@ -76,11 +87,12 @@ final class SplitFilm {
         steps.add(new Step(name + "-summon", 25, () -> {
             SplitRemains.clear();
             Blood.clear();
-            ClientConfig.setGore(!body.endsWith(BLOODLESS));
+            ClientConfig.setGore(!body.contains(BLOODLESS));
+            ground(mc, ground(body));
             DevCamera.lookAt(null, Vec3.ZERO);
             mc.options.setCameraType(CameraType.FIRST_PERSON);
             DevGame.command(mc, format("tp @s %.2f %.2f %.2f 0 15", X, Y, Z));
-            summon(mc, body.replace(BLOODLESS, ""));
+            summon(mc, body.replace(BLOODLESS, "").replace(ground(body), ""));
         }));
         steps.add(new Step(name + "-hold", 0, () -> {
             DevAutoTest.press(KeyBindings.GRAB);
@@ -91,17 +103,31 @@ final class SplitFilm {
             mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
             DevCamera.lookAt(switch (view) {
                 case "front" -> new Vec3(X - 0.75, Y + 2.45, Z + 0.2);
+                case "above" -> new Vec3(X, Y + 5.2, Z + 0.9);
+                case "far" -> new Vec3(X + 0.6, Y + 2.6, Z + 6.0);
                 case "side" -> new Vec3(X + 2.9, Y + 1.6, Z + 1.5);
                 default -> new Vec3(X + 0.9, Y + 2.0, Z + 4.4);
-            }, MIDDLE);
+            }, view.equals("far") ? new Vec3(X, Y - 0.1, Z + 1.5) : MIDDLE);
         }));
         steps.add(new Step(name + "-split", 0, () -> {
-            filmed = -1;
+            filmed = ground(body).isEmpty() ? -1 : FALL_FROM;
+            over = 0;
             GrabClient.split();
             DevAutoTest.watch(() -> frame(mc, name));
-            DevAutoTest.waitUntil("the " + body + " split and let go", 160, () -> filmed >= 0 && GrabClient.timing(mc.player) == null);
+            DevAutoTest.waitUntil("the " + body + " split and let go", 200, () -> over > FILM_ON);
         }));
-        steps.add(new Step(name + "-over", 0, () -> DevAutoTest.watch(() -> {})));
+        steps.add(new Step(name + "-over", 0, () -> {
+            DevAutoTest.watch(() -> {});
+            DevAutoTest.waitUntil("the halves of the " + body + " still", 200, SplitRemains::areStill);
+        }));
+        steps.add(new Step(name + "-still", 2, () -> {
+            if (SplitRemains.count() != 2) DevAutoTest.fail(SplitRemains.count() + " halves of the " + body);
+            DevAutoTest.log("halves of " + name + " at " + SplitRemains.places());
+            for (Vec3 place : SplitRemains.places()) {
+                if (place.distanceTo(MIDDLE) > 6.0) DevAutoTest.fail("a half of the " + body + " went off to " + place);
+            }
+        }));
+        if (ground(body).equals("-walked")) walk(steps, mc, name);
         look(steps, mc, name + "-laid-above", new Vec3(X, Y + 3.6, Z + 0.6));
         look(steps, mc, name + "-laid-behind", new Vec3(X - 0.4, Y + 1.5, Z + 4.4));
         look(steps, mc, name + "-laid-east", new Vec3(X + 0.15, Y + 0.8, Z + 0.7));
@@ -118,6 +144,57 @@ final class SplitFilm {
         }));
     }
 
+    /** The player walks into the half on their left, and through it. */
+    private static void walk(List<Step> steps, Minecraft mc, String name) {
+        steps.add(new Step(name + "-walk", 5, () -> {
+            before = SplitRemains.places();
+            Vec3 half = before.get(0);
+            DevGame.command(mc, format("tp @s %.2f %.2f %.2f 0 15", half.x, Y, half.z - 2.2));
+            DevCamera.lookAt(new Vec3(X - 3.0, Y + 2.2, Z + 2.0), new Vec3(half.x, Y + 0.3, half.z + 0.8));
+        }));
+        for (int i = 0; i < WALK_TICKS; i += 2) {
+            int tick = i;
+            steps.add(new Step(format("%s-walk-%02d", name, i), 1, () -> {
+                mc.options.keyUp.setDown(tick < WALK_TICKS - 6);
+                DevAutoTest.shot(mc, format("%s-walk-%02d", name, tick));
+            }));
+        }
+        steps.add(new Step(name + "-walked", 0, () -> {
+            mc.options.keyUp.setDown(false);
+            DevAutoTest.waitUntil("the shoved half still", 200, SplitRemains::areStill);
+        }));
+        steps.add(new Step(name + "-walked-check", 0, () -> {
+            double way = SplitRemains.places().get(0).distanceTo(before.get(0));
+            DevAutoTest.log("a half walked through went " + format("%.2f", way));
+            if (way < 0.05) DevAutoTest.fail("a half walked through did not move");
+        }));
+    }
+
+    private static String ground(String body) {
+        for (String ground : GROUNDS) if (body.endsWith(ground)) return ground;
+        return "";
+    }
+
+    /** Lays the ground to either side of where the body is split. */
+    private static void ground(Minecraft mc, String ground) {
+        DevGame.command(mc, format("fill %d -60 %d %d -57 %d minecraft:air", (int) X - 6, (int) Z - 4, (int) X + 6, (int) Z + 6));
+        DevGame.command(mc, format("fill %d -63 %d %d -62 %d minecraft:dirt", (int) X - 6, (int) Z - 4, (int) X + 6, (int) Z + 6));
+        DevGame.command(mc, format("fill %d -61 %d %d -61 %d minecraft:grass_block", (int) X - 6, (int) Z - 4, (int) X + 6, (int) Z + 6));
+        if (ground.equals("-wall")) strip(mc, 2, 2, -60, -58, "minecraft:smooth_stone");
+        for (int side = -1; side <= 1; side += 2) {
+            if (ground.equals("-ledge")) strip(mc, side, 5 * side, -61, -61, "minecraft:air");
+            if (!ground.equals("-steps")) continue;
+            strip(mc, side, side, -61, -61, "minecraft:smooth_stone_slab");
+            strip(mc, 2 * side, 5 * side, -61, -61, "minecraft:air");
+            strip(mc, 3 * side, 3 * side, -62, -62, "minecraft:smooth_stone_slab");
+            strip(mc, 4 * side, 5 * side, -62, -62, "minecraft:air");
+        }
+    }
+
+    private static void strip(Minecraft mc, int from, int to, int bottom, int top, String block) {
+        DevGame.command(mc, format("fill %d %d %d %d %d %d %s", (int) X + Math.min(from, to), bottom, (int) Z - 4, (int) X + Math.max(from, to), top, (int) Z + 6, block));
+    }
+
     private static void look(List<Step> steps, Minecraft mc, String name, Vec3 from) {
         steps.add(new Step(name, 3, () -> {
             mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
@@ -131,9 +208,11 @@ final class SplitFilm {
     /** One tick of the film: what was drawn during the last one. */
     private static void frame(Minecraft mc, String name) {
         GrabClient.Timing timing = GrabClient.timing(mc.player);
-        if (timing == null || Float.isNaN(timing.sinceSplit())) return;
-        int tick = Math.round(timing.sinceSplit());
-        if (tick <= filmed || tick % EVERY_TICKS != 0 || tick > GrabTuning.SPLIT_KILL_TICK) return;
+        if (timing == null && SplitRemains.count() > 0) over++;
+        if (over == 0 && (timing == null || Float.isNaN(timing.sinceSplit()))) return;
+        int tick = over > 0 ? GrabTuning.SPLIT_KILL_TICK + over : Math.round(timing.sinceSplit());
+        // Every tick of the fall.
+        if (tick <= filmed || tick % EVERY_TICKS != 0 && (tick < FALL_FROM || tick > GrabTuning.SPLIT_LAID_TICK)) return;
         filmed = tick;
         DevAutoTest.shot(mc, format("%s-%03d", name, tick));
     }
