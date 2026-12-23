@@ -5,6 +5,19 @@ Every release of Limb by Limb, newest first. Changes waiting for the next releas
 
 ## Unreleased
 
+## 0.4.1
+
+Works together with 0.4.0: the server and the players can be on either.
+
+### Fixed
+- Minecraft 1.20.1, Forge and NeoForge: 0.4.0 crashed the game as it started, with or without other mods.
+- The game crashed as soon as a spider was in sight with a resource pack that replaces its model through Entity Model Features
+  (Fresh Animations, for one).
+- Other mods' spiders, creepers and iron golems with a body built in another way no longer risk crashing the game.
+
+### Changed
+- The grab key says to get closer when nobody is within arm's reach, and tells when the mob aimed at cannot be grabbed.
+
 ## 0.4.0
 
 The server and every player must have the same version. NeoForge and Forge refuse to connect 0.4.0 with an older
