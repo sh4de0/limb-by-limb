@@ -211,13 +211,19 @@ final class VillagerSteps {
 
     private static void split(List<Step> steps, Minecraft mc, Body held) {
         String name = "villager-split-" + held.name();
+        steps.add(new Step(name + "-ready", 20, () -> {
+            DevGame.hideHud(mc, true);
+            DevGame.command(mc, "difficulty easy");
+        }));
         grab(steps, mc, held, name);
         steps.add(new Step(name + "-go", 0, () -> {
-            film(mc, new Vec3(X + 1.3, Y + 2.3, Z + 4.0), new Vec3(X, Y + 1.0, Z + 1.2));
+            // On the head first: it opens only once the hands pull, from its very top.
+            film(mc, new Vec3(X + 1.1, Y + 3.3, Z + 4.4), new Vec3(X, Y + 1.8, Z + 1.3));
             GrabClient.split();
             startedAt = mc.level.getGameTime();
         }));
         for (int tick : new int[] {1, 8, 14, 17, 20, 24, 28, 35, 50, 65, 100}) {
+            if (tick == 35) steps.add(new Step(name + "-whole", 0, () -> film(mc, new Vec3(X + 1.3, Y + 2.3, Z + 4.0), new Vec3(X, Y + 1.0, Z + 1.2))));
             steps.add(new Step(name + "-wait", 0, () -> DevAutoTest.waitUntil("tick " + tick, 200, () -> mc.level.getGameTime() - startedAt >= tick)));
             steps.add(new Step(name + "-shot", 0, () -> DevAutoTest.shot(mc, format("%s-%03d", name, tick))));
         }
