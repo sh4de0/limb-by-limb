@@ -3,6 +3,7 @@ package fr.limbbylimb.client.grab;
 import fr.limbbylimb.LimbByLimb;
 import fr.limbbylimb.client.limb.LimbPresence;
 import fr.limbbylimb.limb.Limb;
+import fr.limbbylimb.limb.LimbBodies;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -77,7 +78,7 @@ public final class LimbWheel {
     }
 
     public boolean isAvailable(Limb limb) {
-        return LimbPresence.isPresent(held, limb);
+        return LimbBodies.plan(held).canTear(limb) && LimbPresence.isPresent(held, limb);
     }
 
     /** The limb under a cursor {@code dx}, {@code dy} from the centre (y down), if it can be taken. */

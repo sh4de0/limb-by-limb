@@ -48,6 +48,11 @@ public final class LimbBodies {
         return null;
     }
 
+    /** How {@code entity}, which can lose its limbs, is built. */
+    public static BodyPlan plan(Entity entity) {
+        return BodyPlan.HUMANOID;
+    }
+
     /** How thick and long the limbs of {@code entity} are. */
     public static LimbBuild build(Entity entity) {
         if (entity instanceof AbstractSkeleton) return LimbBuild.SKELETON;

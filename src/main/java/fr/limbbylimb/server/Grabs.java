@@ -170,7 +170,7 @@ public final class Grabs {
     }
 
     private static void tear(Hold hold, Limb limb) {
-        if (hold.tearing != null || hold.splitting || EntityLimbs.missing(hold.held).contains(limb)) return;
+        if (hold.tearing != null || hold.splitting || !LimbBodies.plan(hold.held).canTear(limb) || EntityLimbs.missing(hold.held).contains(limb)) return;
         Set<Limb> grabberMissing = EntityLimbs.missing(hold.grabber);
         Limb hand = GrabGeometry.nearestHand(grabberFrame(hold), heldFrame(hold), limb);
         if (grabberMissing.contains(hand)) hand = hand == Limb.RIGHT_ARM ? Limb.LEFT_ARM : Limb.RIGHT_ARM;
@@ -186,7 +186,7 @@ public final class Grabs {
      * otherwise), held by a grabber with both arms, and nothing else under way.
      */
     private static void split(Hold hold) {
-        if (hold.tearing != null || hold.splitting || hold.held.isBaby()) return;
+        if (hold.tearing != null || hold.splitting || hold.held.isBaby() || !LimbBodies.plan(hold.held).splits()) return;
         if (EntityLimbs.missing(hold.held).contains(Limb.HEAD)) return;
         Set<Limb> grabberMissing = EntityLimbs.missing(hold.grabber);
         if (grabberMissing.contains(Limb.RIGHT_ARM) || grabberMissing.contains(Limb.LEFT_ARM)) return;

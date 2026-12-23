@@ -60,7 +60,7 @@ public final class EntityLimbs {
         if (!LimbBodies.canLoseLimbs(entity)) return false;
         Set<Limb> missing = missing(entity);
         EnumSet<Limb> torn = EnumSet.noneOf(Limb.class);
-        for (Limb limb : limbs) if (missing.add(limb)) torn.add(limb);
+        for (Limb limb : limbs) if (LimbBodies.plan(entity).canTear(limb) && missing.add(limb)) torn.add(limb);
         if (torn.isEmpty()) return false;
         set(entity, missing, true);
         Dismemberment.tear(entity, torn);

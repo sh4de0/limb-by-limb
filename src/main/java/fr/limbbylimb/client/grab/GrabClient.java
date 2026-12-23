@@ -286,7 +286,7 @@ public final class GrabClient {
         if (!(held instanceof LivingEntity victim)) return;
         if (hold.tearing != null) return;
         boolean anyPart = false;
-        for (Limb limb : Limb.values()) anyPart |= LimbPresence.isPresent(victim, limb);
+        for (Limb limb : LimbBodies.plan(victim).tearable()) anyPart |= LimbPresence.isPresent(victim, limb);
         if (!anyPart) {
             Hud.actionBar(player, Component.translatable("message.limbbylimb.grab.no_limbs"));
             return;
@@ -311,6 +311,7 @@ public final class GrabClient {
     public static boolean canSplit(Player grabber, LivingEntity held) {
         Hold hold = holding(grabber);
         return hold != null && hold.heldId == held.getId() && hold.tearing == null && !hold.splitting && !held.isBaby()
+                && LimbBodies.plan(held).splits()
                 && LimbPresence.isPresent(held, Limb.HEAD) && LimbPresence.isPresent(grabber, Limb.RIGHT_ARM)
                 && LimbPresence.isPresent(grabber, Limb.LEFT_ARM);
     }
