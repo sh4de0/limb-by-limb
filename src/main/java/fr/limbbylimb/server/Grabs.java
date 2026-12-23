@@ -152,6 +152,7 @@ public final class Grabs {
     }
 
     private static void grab(ServerPlayer grabber, LivingEntity victim) {
+        VillagerRules.onGrabbed(victim);
         boolean mounted;
         mounting = true;
         try {
@@ -222,6 +223,7 @@ public final class Grabs {
             if (hold.tearTicks == GrabTuning.snapTick(hold.tearing)) {
                 boolean torn = EntityLimbs.pullOff(hold.held, hold.tearing, heldFrame(hold), carried(hold), hold.grabber);
                 hold.headInHand = head && torn;
+                if (torn && !head) VillagerRules.maimed(hold.held, hold.grabber);
             }
             if (head && hold.tearTicks == GrabTuning.HEAD_THROW_TICK) throwHead(hold);
             if (hold.tearTicks >= GrabTuning.totalTicks(hold.tearing)) {

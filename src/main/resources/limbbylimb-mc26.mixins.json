@@ -24,6 +24,7 @@
     "client.mc26.gore.ModelFeatureRendererMixin",
     "client.mc26.mob.CreeperRendererMixin",
     "client.mc26.mob.CreeperRenderStateMixin",
+    "client.mc26.mob.CrossedArmsItemLayerMixin",
     "client.mc26.mob.EntityRendererMixin",
     "client.mc26.mob.LivingEntityRenderStateMixin",
     "client.mc26.mob.ModelFeatureRendererMixin"

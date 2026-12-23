@@ -1,10 +1,12 @@
 package fr.limbbylimb.client.mob.mc1;
 
+import fr.limbbylimb.client.mob.SeparateArms;
 import fr.limbbylimb.client.pose.mc1.BentLimbs;
 import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.mixin.client.IllagerModelAccessor;
 import net.minecraft.client.model.CreeperModel;
 import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.model.HierarchicalModel;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.IllagerModel;
 import net.minecraft.client.model.PlayerModel;
@@ -14,7 +16,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * The parts of a mob's model that can be lost (1.x): head, body, arms and legs, as every humanoid model
  * names them (zombies, skeletons, piglins, endermen, armour stands, and their armour and outer layers),
- * and the illager's, whose arms are crossed in one part most of the time. A humanoid model's parts hang
+ * and the illager's, whose arms are crossed in one part most of the time, and the
+ * villagers' and the witch's, whose separate arms are the mod's ({@link SeparateArms}). A humanoid model's parts hang
  * from nothing ({@code root} null) and their outer layers (hat, a piglin's sleeves) are parts of their
  * own beside them ({@link #outerLayer}). The player model is a humanoid model (and a piglin's is one):
  * which entity it draws tells a player apart ({@code client.pose.mc1}). Twin of {@code mc26.MobParts}.
@@ -39,6 +42,12 @@ public record MobParts(@Nullable ModelPart root, ModelPart head, ModelPart body,
             ModelPart root = creeper.root();
             return new MobParts(root, root.getChild("head"), root.getChild("body"), root.getChild("right_front_leg"), root.getChild("left_front_leg"),
                     root.getChild("right_hind_leg"), root.getChild("left_hind_leg"), null, null);
+        }
+        if (model instanceof HierarchicalModel<?> hierarchical && model instanceof SeparateArms.Holder holder && hierarchical.root().hasChild("arms") && hierarchical.root().hasChild("body")) {
+            SeparateArms arms = holder.limbbylimb$separateArms();
+            ModelPart root = hierarchical.root();
+            return new MobParts(root, root.getChild("head"), root.getChild("body"), arms.right(), arms.left(), root.getChild("right_leg"),
+                    root.getChild("left_leg"), root.getChild("arms"), null);
         }
         return null;
     }

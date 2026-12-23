@@ -8,8 +8,10 @@ import net.minecraft.world.entity.monster.AbstractSkeleton;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.monster.Giant;
+import net.minecraft.world.entity.monster.Witch;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.monster.piglin.AbstractPiglin;
+import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.Nullable;
 
@@ -18,9 +20,9 @@ import org.jetbrains.annotations.Nullable;
  * body, two arms and two legs, each its own part of the model). Players (and mannequins); the zombies
  * (zombie, husk, drowned, zombie villager, zombified piglin) and the giant; the skeletons (skeleton,
  * stray, wither skeleton, bogged, parched); piglins and piglin brutes; the illagers (vindicator,
- * pillager, evoker, illusioner), whose crossed arms come apart when one is lost; endermen; armour
- * stands; and creepers, which only have a head to lose ({@link BodyPlan}). Not villagers, wandering traders and witches: their arms are one crossed block, no shoulder to
- * tear from. Common: the server keeps their limbs, the clients draw them.
+ * pillager, evoker, illusioner), villagers, wandering traders and witches, whose crossed arms come apart when
+ * they are held or one is lost; endermen; armour stands; and creepers, which only have a head to lose
+ * ({@link BodyPlan}). Common: the server keeps their limbs, the clients draw them.
  */
 public final class LimbBodies {
 
@@ -44,11 +46,16 @@ public final class LimbBodies {
         if (entity instanceof AbstractSkeleton) return BodyKind.BONE;
         if (entity instanceof ArmorStand) return BodyKind.WOOD;
         if (entity instanceof Zombie || entity instanceof Giant || entity instanceof AbstractPiglin || entity instanceof AbstractIllager
-                || entity instanceof EnderMan) {
+                || isVillagerLike(entity) || entity instanceof EnderMan) {
             return BodyKind.FLESH;
         }
         if (entity instanceof Creeper) return BodyKind.POWDER;
         return null;
+    }
+
+    /** Whether {@code entity} is modelled as a villager: robed, its arms crossed. */
+    public static boolean isVillagerLike(Entity entity) {
+        return entity instanceof AbstractVillager || entity instanceof Witch;
     }
 
     /** How {@code entity}, which can lose its limbs, is built. */
@@ -81,7 +88,7 @@ public final class LimbBodies {
 
     /**
      * The scale of {@link BodyFrame} for {@code entity}'s model: a player's own scale; a mob but an
-     * illager is drawn without the player's 0.9375, half as big as a baby (or a small armour stand), and the giant six
+     * illager, a villager or a witch is drawn without the player's 0.9375, half as big as a baby (or a small armour stand), and the giant six
      * times as big.
      */
     public static float frameScale(LivingEntity entity) {
@@ -91,6 +98,12 @@ public final class LimbBodies {
         boolean avatar = entity instanceof Player;
         //?}
         if (avatar || entity instanceof AbstractIllager) return entity.getScale();
+        //? if >=26.1 {
+        /*// A baby villager has a model of its own, drawn at 1.
+        if (isVillagerLike(entity) && !entity.isBaby()) return entity.getScale();
+        *///?} else {
+        if (isVillagerLike(entity)) return entity.getScale() * ageScale(entity);
+        //?}
         float model = entity instanceof Giant ? GIANT_SCALE : 1.0F;
         return entity.getScale() * ageScale(entity) * model / PLAYER_MODEL_SCALE;
     }

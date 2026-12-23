@@ -11,6 +11,7 @@ import fr.limbbylimb.client.grab.HeldFrame;
 import fr.limbbylimb.client.grab.LimbTear;
 import fr.limbbylimb.client.grab.SplitPose;
 import fr.limbbylimb.client.mob.ModelChanges;
+import fr.limbbylimb.client.mob.SeparateArms;
 import fr.limbbylimb.limb.Limb;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.Model;
@@ -226,10 +227,15 @@ public final class GrabPose {
         of(state).cutModel = model;
     }
 
+    /** Whether {@code model} draws the body {@code own} does: itself, or a villager's without its hat, for its clothes. */
+    private static boolean isOwn(Object model, @Nullable Object own) {
+        return model == own || model instanceof SeparateArms.Holder && own instanceof SeparateArms.Holder;
+    }
+
     /** How to cut {@code model} apart as something worn by a body being split in half; null if it is not one. */
     @Nullable
     public static SplitPose splitWorn(LivingEntityRenderState state, Model<?> model) {
-        return model == of(state).cutModel ? null : split(state);
+        return isOwn(model, of(state).cutModel) ? null : split(state);
     }
 
     /** Where the held body's model is placed this frame (only while it is held). */
@@ -301,7 +307,7 @@ public final class GrabPose {
     @Nullable
     public static ModelChanges hideTorn(LivingEntityRenderState state, Object model, Function<Limb, ModelPart> parts, @Nullable ModelChanges changes) {
         LimbTear tear = limbTear(state);
-        if (tear == null || of(state).tornModel != model) return changes;
+        if (tear == null || !isOwn(model, of(state).tornModel)) return changes;
         if (changes == null) changes = new ModelChanges();
         changes.hide(parts.apply(tear.limb()));
         return changes;

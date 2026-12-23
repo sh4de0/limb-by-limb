@@ -43,6 +43,9 @@ stonecutter parameters {
         string(mc26) { replace("import net.minecraft.world.entity.animal.Chicken;", "import net.minecraft.world.entity.animal.chicken.Chicken;") }
         string(mc26) { replace("import net.minecraft.world.entity.animal.horse.AbstractHorse;", "import net.minecraft.world.entity.animal.equine.AbstractHorse;") }
         string(mc26) { replace("import net.minecraft.world.entity.npc.AbstractVillager;", "import net.minecraft.world.entity.npc.villager.AbstractVillager;") }
+        string(mc26) { replace("import net.minecraft.world.entity.npc.VillagerData;", "import net.minecraft.world.entity.npc.villager.VillagerData;") }
+        string(mc26) { replace("import net.minecraft.world.entity.npc.Villager;", "import net.minecraft.world.entity.npc.villager.Villager;") }
+        string(mc26) { replace("import net.minecraft.world.entity.npc.WanderingTrader;", "import net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;") }
         string(mc26) { replace("import net.minecraft.world.entity.monster.EnderMan;", "import net.minecraft.world.entity.monster.Enderman;") }
         string(mc26) { replace("instanceof EnderMan)", "instanceof Enderman)") }
         string(mc26) { replace("import net.minecraft.world.entity.monster.Zombie;", "import net.minecraft.world.entity.monster.zombie.Zombie;") }
@@ -74,5 +77,7 @@ stonecutter parameters {
         string(mc26) { replace("camera.getYRot()", "camera.yRot()") }
         string(mc26) { replace("import net.minecraft.client.model.PlayerModel;", "import net.minecraft.client.model.player.PlayerModel;") }
         string(mc26) { replace("import net.minecraft.client.model.IllagerModel;", "import net.minecraft.client.model.monster.illager.IllagerModel;") }
+        string(mc26) { replace("import net.minecraft.client.model.VillagerModel;", "import net.minecraft.client.model.npc.VillagerModel;") }
+        string(mc26) { replace("import net.minecraft.client.model.WitchModel;", "import net.minecraft.client.model.monster.witch.WitchModel;") }
     }
 }

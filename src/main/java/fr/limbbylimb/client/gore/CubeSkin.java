@@ -1,5 +1,6 @@
 package fr.limbbylimb.client.gore;
 
+import fr.limbbylimb.client.render.ComposedCube;
 import fr.limbbylimb.client.render.ModelFace;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.core.Direction;
@@ -13,7 +14,8 @@ import fr.limbbylimb.client.render.mc1.ModelGeometry;
 /**
  * Where a model's box is in its texture, read from the box itself: each face's corners carry
  * their texture coordinates, which a point anywhere on the face is interpolated from. So it holds for any
- * texture size, mirrored boxes and boxes grown past their texels (an outer layer). The texture's size,
+ * texture size, mirrored boxes, boxes grown past their texels (an outer layer)
+ * and boxes whose sides are made of two faces, one under the other ({@link ComposedCube}). The texture's size,
  * which a box does not keep, is the power of two its faces' texel density gives. Built by
  * {@link ModelShapes}.
  */
@@ -33,6 +35,9 @@ final class CubeSkin implements SkinMap {
     private final float textureHeight;
     /** Per face ({@link Direction#ordinal}): u then v, each as texels at the origin and per pixel along x, y and z; null if the box has no such face. */
     private final float[][] faces = new float[6][];
+    /** The same of what lies under the {@link #seam}, for the sides made of two faces. */
+    private final float[][] lowerFaces = new float[6][];
+    private float seam = Float.NaN;
 
     private CubeSkin(ModelPart.Cube cube) {
         minX = cube.minX;
@@ -45,8 +50,22 @@ final class CubeSkin implements SkinMap {
         textureHeight = textureSize(cube, 1);
         for (ModelFace face : ModelGeometry.faces(cube)) {
             Direction direction = facing(face.corners());
-            if (direction != null) faces[direction.ordinal()] = gradients(face.corners());
+            if (direction == null) continue;
+            float[] texels = gradients(face.corners());
+            float top = top(face.corners());
+            if (direction.getAxis() != Direction.Axis.Y && top > minY + 0.5F) {
+                lowerFaces[direction.ordinal()] = texels;
+                seam = top;
+            } else {
+                faces[direction.ordinal()] = texels;
+            }
         }
+    }
+
+    private static float top(float[][] corners) {
+        float top = Float.MAX_VALUE;
+        for (float[] corner : corners) top = Math.min(top, corner[1]);
+        return top;
     }
 
     static CubeSkin of(ModelPart.Cube cube) {
@@ -119,7 +138,18 @@ final class CubeSkin implements SkinMap {
 
     @Override
     public float[] uv(Direction direction, float x, float y, float z) {
-        float[] face = faces[direction.ordinal()];
+        return uv(direction, x, y, z, y);
+    }
+
+    @Override
+    public float seam() {
+        return seam;
+    }
+
+    @Override
+    public float[] uv(Direction direction, float x, float y, float z, float within) {
+        float[] face = within > seam ? lowerFaces[direction.ordinal()] : null;
+        if (face == null) face = faces[direction.ordinal()];
         if (face == null) face = firstFace();
         return new float[] {face[0] + face[1] * x + face[2] * y + face[3] * z, face[4] + face[5] * x + face[6] * y + face[7] * z};
     }
