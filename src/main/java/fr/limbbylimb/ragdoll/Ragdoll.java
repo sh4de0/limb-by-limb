@@ -35,6 +35,12 @@ public final class Ragdoll {
 
     private boolean asleep;
     private int calm;
+    /** How long it has got nowhere, though it may stir. */
+    private int trembling;
+    /** How long it has been awake, neither pushed nor in the air. */
+    private int restless;
+    /** Whether one of its boxes is slender: it takes more steps. */
+    private boolean slender;
     /** Heavy and shoved along just now: for how many ticks more it is braked. */
     private int hauled;
     private int sleptFor;
@@ -57,6 +63,7 @@ public final class Ragdoll {
     public RigidBox box(double halfX, double halfY, double halfZ, double gap, double mass) {
         RigidBox box = new RigidBox(halfX, halfY, halfZ, gap, mass * weight);
         boxes.add(box);
+        slender |= box.slender;
         return box;
     }
 
@@ -101,7 +108,7 @@ public final class Ragdoll {
             box.limitSpeed();
             fastest = Math.max(fastest, box.fastest() / box.thinnest);
         }
-        int steps = (int) Math.ceil(Math.max(RagdollTuning.SUBSTEPS, Math.min(RagdollTuning.MAX_SUBSTEPS, fastest / RagdollTuning.STEP_SHARE)) * ticks);
+        int steps = (int) Math.ceil(Math.max(slender ? RagdollTuning.SLENDER_SUBSTEPS : RagdollTuning.SUBSTEPS, Math.min(RagdollTuning.MAX_SUBSTEPS, fastest / RagdollTuning.STEP_SHARE)) * ticks);
         steps = Math.max(1, steps);
         double dt = ticks / steps;
         // The same stiffness however many steps there are.
@@ -114,6 +121,8 @@ public final class Ragdoll {
     public void wake() {
         asleep = false;
         calm = 0;
+        trembling = 0;
+        restless = 0;
     }
 
     public boolean isAsleep() {
@@ -212,6 +221,8 @@ public final class Ragdoll {
             if (isInTheWay(pusher, box, wayX, wayZ)) touched += 1.0 / box.inverseMass;
         }
         if (touched == 0.0) return;
+        trembling = 0;
+        restless = 0;
         double lightness = 1.0 / (1.0 + whole / RagdollTuning.PUSH_WEIGHT);
         double wanted = Math.min(RagdollTuning.PUSH_MOST, RagdollTuning.PUSH_KICK * speed * speed * speed) * lightness;
         double most = RagdollTuning.PUSH_STRENGTH / touched;
@@ -376,15 +387,22 @@ public final class Ragdoll {
         box.z = box.stepZ + z * kept;
     }
 
-    /** Hardly moving for a while, it settles: what still stirs dies out, then it sleeps. */
+    /** Hardly moving for a while, or trembling where it lies, it settles: what still stirs dies out, then it sleeps. */
     private void rest() {
         double most = 0.0;
+        double furthest = 0.0;
         boolean borne = false;
         for (RigidBox box : boxes) {
+            furthest = Math.max(furthest, box.strayed());
             most = Math.max(most, box.moved());
             borne |= box.held || box.floats;
         }
-        calm = borne && most < RagdollTuning.CALM_SPEED * size ? calm + 1 : 0;
+        restless = borne ? restless + 1 : 0;
+        double reach = Math.min(RagdollTuning.TREMBLE_MOST, RagdollTuning.TREMBLE_REACH + RagdollTuning.TREMBLE_GROWTH * restless);
+        trembling = borne && furthest < reach * size ? trembling + 1 : 0;
+        if (trembling == 0) for (RigidBox box : boxes) box.mark();
+        boolean still = most < RagdollTuning.CALM_SPEED * size || trembling >= RagdollTuning.TREMBLE_TICKS;
+        calm = borne && still ? calm + 1 : 0;
         if (calm < RagdollTuning.CALM_TICKS + RagdollTuning.SETTLE_TICKS) return;
         asleep = true;
         sleptFor = 0;

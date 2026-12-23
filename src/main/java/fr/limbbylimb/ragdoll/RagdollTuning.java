@@ -22,6 +22,13 @@ public final class RagdollTuning {
     /** Steps in a tick, and at most, when it goes fast: none moves further than this share of its half thickness in a step. */
     static final int SUBSTEPS = 10;
     static final int MAX_SUBSTEPS = 36;
+    /**
+     * A box that rolls about its length this many times more easily than it swings (a player's limb: 1.6, a skeleton's: 5, an
+     * enderman's: 28) is slender: it rolls no more easily than that, and takes more steps, or its joints and the ground
+     * never agree and it trembles.
+     */
+    static final double SLENDER = 6.0;
+    static final int SLENDER_SUBSTEPS = 20;
     static final double STEP_SHARE = 0.7;
     /** What is found inside a wall comes out this fast (blocks per tick). */
     static final double RECOVERY = 0.12;
@@ -41,6 +48,15 @@ public final class RagdollTuning {
     static final double CALM_SPEED = 0.014;
     static final int CALM_TICKS = 10;
     static final int SETTLE_TICKS = 12;
+    /**
+     * Held up, and no point of it further than this from where it was so many ticks ago, it only trembles: calm too, however
+     * fast. A little further every tick it has been awake, neither pushed nor in the air, up to the most; going steadily, it would
+     * still be slower than {@code CALM_SPEED}.
+     */
+    static final double TREMBLE_REACH = 0.1;
+    static final double TREMBLE_GROWTH = 0.001;
+    static final double TREMBLE_MOST = 0.3;
+    static final int TREMBLE_TICKS = 30;
     /** Asleep, it looks this often whether the blocks around it are still the same. */
     static final int WATCH_TICKS = 2;
 

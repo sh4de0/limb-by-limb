@@ -94,28 +94,40 @@ public final class RagdollChecks {
         return new Quaterniond().rotationY(yaw).rotateX(Math.PI / 2.0);
     }
 
-    /** A headless body, its soles' middle at {@code x, y, z}; {@code half}: 1 its right half only, -1 its left, 0 whole. */
+    /** How a body is built (model pixels): its limbs' thickness and length, how high its torso starts, how far aside its limbs are and hang from. */
+    record Build(double thick, double arm, double leg, double torso, double armAside, double shoulder, double legAside) {}
+
+    static final Build PLAYER = new Build(4.0, 12.0, 12.0, 12.0, 6.0, 5.0, 1.9);
+    static final Build ENDERMAN = new Build(2.0, 30.0, 30.0, 27.0, 5.0, 5.0, 2.0);
+
     static Thing body(double x, double y, double z, Quaterniond turn, double size, int half) {
+        return body(PLAYER, x, y, z, turn, size, half);
+    }
+
+    /** A headless body, its soles' middle at {@code x, y, z}; {@code half}: 1 its right half only, -1 its left, 0 whole. */
+    static Thing body(Build build, double x, double y, double z, Quaterniond turn, double size, int half) {
         Thing t = new Thing(x, y, z, turn, size);
         double share = half == 0 ? 1.0 : 0.5;
         double width = 8.0 * share;
         double middle = 2.0 * half;
-        RigidBox pelvis = t.box("pelvis", middle, 15.0, 0.0, width, 6.0, 4.0, RagdollTuning.PELVIS_MASS * share);
-        RigidBox chest = t.box("chest", middle, 21.0, 0.0, width, 6.0, 4.0, RagdollTuning.CHEST_MASS * share);
-        Vector3d waist = t.world(middle, 18.0, 0.0);
+        RigidBox pelvis = t.box("pelvis", middle, build.torso + 3.0, 0.0, width, 6.0, 4.0, RagdollTuning.PELVIS_MASS * share);
+        RigidBox chest = t.box("chest", middle, build.torso + 9.0, 0.0, width, 6.0, 4.0, RagdollTuning.CHEST_MASS * share);
+        Vector3d waist = t.world(middle, build.torso + 6.0, 0.0);
         BodyJoints.waist(t.ragdoll, pelvis, chest, waist.x, waist.y, waist.z);
         RigidBox[] thighs = new RigidBox[2];
         RigidBox[] shins = new RigidBox[2];
         for (int side = 1; side >= -1; side -= 2) {
             if (half == -side) continue;
-            RigidBox upper = t.box("upper arm", 6.0 * side, 21.0, 0.0, 4.0, 6.0, 4.0, RagdollTuning.UPPER_ARM_MASS);
-            RigidBox fore = t.box("forearm", 6.0 * side, 15.0, 0.0, 4.0, 6.0, 4.0, RagdollTuning.FOREARM_MASS);
-            RigidBox thigh = t.box("thigh", 1.9 * side, 9.0, 0.0, 4.0, 6.0, 4.0, RagdollTuning.THIGH_MASS);
-            RigidBox shin = t.box("shin", 1.9 * side, 3.0, 0.0, 4.0, 6.0, 4.0, RagdollTuning.SHIN_MASS);
-            Vector3d shoulder = t.world(5.0 * side, 22.0, 0.0);
-            Vector3d elbow = t.world(6.0 * side, 18.0, 0.0);
-            Vector3d hip = t.world(1.9 * side, 12.0, 0.0);
-            Vector3d knee = t.world(1.9 * side, 6.0, 0.0);
+            double top = build.torso + 12.0;
+            double thick = build.thick;
+            RigidBox upper = t.box("upper arm", build.armAside * side, top - build.arm * 0.25, 0.0, thick, build.arm / 2.0, thick, RagdollTuning.UPPER_ARM_MASS);
+            RigidBox fore = t.box("forearm", build.armAside * side, top - build.arm * 0.75, 0.0, thick, build.arm / 2.0, thick, RagdollTuning.FOREARM_MASS);
+            RigidBox thigh = t.box("thigh", build.legAside * side, build.leg * 0.75, 0.0, thick, build.leg / 2.0, thick, RagdollTuning.THIGH_MASS);
+            RigidBox shin = t.box("shin", build.legAside * side, build.leg * 0.25, 0.0, thick, build.leg / 2.0, thick, RagdollTuning.SHIN_MASS);
+            Vector3d shoulder = t.world(build.shoulder * side, top - 2.0, 0.0);
+            Vector3d elbow = t.world(build.armAside * side, top - build.arm / 2.0, 0.0);
+            Vector3d hip = t.world(build.legAside * side, build.leg, 0.0);
+            Vector3d knee = t.world(build.legAside * side, build.leg / 2.0, 0.0);
             BodyJoints.shoulder(t.ragdoll, chest, upper, side > 0, shoulder.x, shoulder.y, shoulder.z);
             BodyJoints.elbow(t.ragdoll, upper, fore, elbow.x, elbow.y, elbow.z);
             BodyJoints.hip(t.ragdoll, pelvis, thigh, side > 0, hip.x, hip.y, hip.z);
@@ -470,6 +482,7 @@ public final class RagdollChecks {
             if (failures == failed) report(worst, 0.15, balanced + " in balance");
             else System.out.printf(Locale.ROOT, "%-34s inside %5.3f (end %5.3f)  joints %5.3f (end %5.4f)  asleep at %4d%n", current, worst.deepest, worst.lastDepth, worst.widest, worst.lastGap, worst.sleptAt);
         }
+        if (wants("endermen")) endermen();
         if (wants("same twice")) {
             Vector3d[] ends = new Vector3d[2];
             for (int i = 0; i < 2; i++) {
@@ -500,6 +513,41 @@ public final class RagdollChecks {
         }
         System.out.println(failures == 0 ? "RAGDOLLS OK, " + scenes + " scenes" : failures + " FAILURES in " + scenes + " scenes");
         if (failures > 0 && watcher == null) System.exit(1);
+    }
+
+    /** Long thin limbs, which tremble easily: many let go standing, on the flat, across a ledge and down stairs. All must sleep, held up. */
+    private static void endermen() {
+        Blocks flat = new Blocks().add(-14, -1, -14, 14, 0, 14);
+        Blocks ledge = new Blocks().add(-14, -3, -14, 14, -2, 14).add(-14, -2, -14, 14, 0, 0);
+        Blocks stairs = new Blocks();
+        for (int step = -8; step < 6; step++) stairs.add(-14, -12, step, 14, -0.5 * step, step + 1);
+        stairs.add(-14, -12, 6, 14, -3, 20);
+        String[] places = {"flat", "ledge", "stairs"};
+        Blocks[] worlds = {flat, ledge, stairs};
+        int[] many = {300, 60, 60};
+        java.util.Random random = new java.util.Random(11L);
+        for (int place = 0; place < places.length; place++) {
+            int[] slept = new int[many[place]];
+            int floated = 0;
+            for (int i = 0; i < many[place]; i++) {
+                Thing t = body(ENDERMAN, 0.0, place == 2 ? 0.52 : 0.02, place == 0 ? 0.0 : -0.4, standing(random.nextDouble() * 6.3), 1.0 / 0.9375, 0);
+                giveWay(t, i);
+                for (RigidBox box : t.ragdoll.boxes()) box.spin(random.nextGaussian() * 0.03, random.nextGaussian() * 0.03, random.nextGaussian() * 0.03);
+                while (slept[i] < 600 && !t.ragdoll.isAsleep()) {
+                    t.ragdoll.tick(worlds[place], List.of());
+                    slept[i]++;
+                }
+                if (drift(t, worlds[place]) > 0.2) floated++;
+            }
+            java.util.Arrays.sort(slept);
+            current = "endermen, " + places[place];
+            scenes++;
+            int last = slept[slept.length - 1];
+            System.out.printf(Locale.ROOT, "%-34s %d asleep at %d (half of them), %d (95 %%), %d (all)  %d not held up%n", current, slept.length,
+                    slept[slept.length / 2], slept[slept.length * 95 / 100], last, floated);
+            expect(last <= (place == 0 ? 170 : 300), "one still trembles");
+            expect(floated <= slept.length / 50, floated + " were not held up");
+        }
     }
 
     /** As a body whose legs give way: its knees forward, its trunk one way. */

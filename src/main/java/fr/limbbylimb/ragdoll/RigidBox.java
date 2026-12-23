@@ -17,6 +17,8 @@ public final class RigidBox {
     /** What it touches the world with, and its other boxes. */
     final Hull hull;
     final double thinnest;
+    /** Much longer than thick ({@link RagdollTuning#SLENDER}). */
+    final boolean slender;
 
     double x;
     double y;
@@ -48,6 +50,8 @@ public final class RigidBox {
     private double fromQy;
     private double fromQz;
     private double fromQw = 1.0;
+    /** Its middle, then its axes, when it was last seen getting anywhere. */
+    private final double[] mark = new double[12];
 
     /** Its inverse inertia, turned as it is (symmetric). */
     private double ixx;
@@ -71,9 +75,14 @@ public final class RigidBox {
     /** Half its size (blocks), how far from what it touches it stays, and its mass (1: a player's whole body). */
     RigidBox(double halfX, double halfY, double halfZ, double gap, double mass) {
         this.inverseMass = 1.0 / mass;
-        this.inverseInertiaX = 3.0 / (mass * (halfY * halfY + halfZ * halfZ));
-        this.inverseInertiaY = 3.0 / (mass * (halfX * halfX + halfZ * halfZ));
-        this.inverseInertiaZ = 3.0 / (mass * (halfX * halfX + halfY * halfY));
+        double aboutX = halfY * halfY + halfZ * halfZ;
+        double aboutY = halfX * halfX + halfZ * halfZ;
+        double aboutZ = halfX * halfX + halfY * halfY;
+        double least = Math.max(aboutX, Math.max(aboutY, aboutZ)) / RagdollTuning.SLENDER;
+        this.slender = Math.min(aboutX, Math.min(aboutY, aboutZ)) < least;
+        this.inverseInertiaX = 3.0 / (mass * Math.max(least, aboutX));
+        this.inverseInertiaY = 3.0 / (mass * Math.max(least, aboutY));
+        this.inverseInertiaZ = 3.0 / (mass * Math.max(least, aboutZ));
         this.hull = new Hull(halfX + gap, halfY + gap, halfZ + gap);
         this.thinnest = Math.min(halfX, Math.min(halfY, halfZ)) + gap;
     }
@@ -161,6 +170,26 @@ public final class RigidBox {
         double dz = z - fromZ;
         double cosine = Math.min(1.0, Math.abs(qx * fromQx + qy * fromQy + qz * fromQz + qw * fromQw));
         return Math.sqrt(dx * dx + dy * dy + dz * dz) + 2.0 * Math.sqrt(1.0 - cosine * cosine) * hull.radius;
+    }
+
+    /** Remembers where it is, for {@link #strayed}. */
+    void mark() {
+        System.arraycopy(hull.middle, 0, mark, 0, 3);
+        System.arraycopy(hull.axes, 0, mark, 3, 9);
+    }
+
+    /** How far its furthest point is from where it was at the last {@link #mark}, or a little more. */
+    double strayed() {
+        double most = distance(hull.middle, 0, 0);
+        for (int axis = 0; axis < 3; axis++) most += hull.half[axis] * distance(hull.axes, 3 * axis, 3 + 3 * axis);
+        return most;
+    }
+
+    private double distance(double[] now, int at, int marked) {
+        double dx = now[at] - mark[marked];
+        double dy = now[at + 1] - mark[marked + 1];
+        double dz = now[at + 2] - mark[marked + 2];
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
     }
 
     /** Back towards where the step started: only {@code share} of what it moved remains. */
