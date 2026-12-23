@@ -1,0 +1,91 @@
+package fr.limbbylimb.ragdoll;
+
+/** Settings of the ragdolls, the same on both sides. Lengths in blocks, times in ticks, angles in radians, masses in player's bodies. */
+public final class RagdollTuning {
+
+    private RagdollTuning() {}
+
+    // --- Motion ---
+
+    public static final double GRAVITY = 0.045;
+    /** Speed lost to the air, per tick. */
+    public static final double AIR_DRAG = 0.015;
+    static final double SPIN_DRAG = 0.04;
+    public static final double MAX_SPEED = 3.0;
+    static final double MAX_SPIN = 2.0;
+    /** Share of the speed it hits something at that it bounces off with, and the slowest speed it bounces at. */
+    static final double BOUNCE = 0.12;
+    static final double MIN_BOUNCE_SPEED = 0.12;
+
+    // --- Solving ---
+
+    /** Steps in a tick, and at most, when it goes fast: none moves further than this share of its half thickness in a step. */
+    static final int SUBSTEPS = 10;
+    static final int MAX_SUBSTEPS = 36;
+    static final double STEP_SHARE = 0.7;
+    /** What is found inside a wall comes out this fast (blocks per tick). */
+    static final double RECOVERY = 0.12;
+    /** How much of what is beyond a joint's limit is taken back, each step. */
+    static final double LIMIT_SHARE = 0.35;
+    /** At most this much of it (radians per tick): a joint forced by a heavy body on the ground gives, it does not wedge it there. */
+    static final double LIMIT_FORCE = 0.1;
+    /** The same for an elbow or a knee bent sideways. */
+    static final double HINGE_FORCE = 0.3;
+    /** Two parts of a body are kept apart as if they were this much thinner: they may touch and rub at the joints. */
+    static final double SELF_SHARE = 0.72;
+    static final double SELF_FIRMNESS = 0.25;
+
+    // --- Rest ---
+
+    /** Moving less than this in a tick (its fastest point), it is calm; calm for so long, it settles over as many ticks, and sleeps. */
+    static final double CALM_SPEED = 0.02;
+    static final int CALM_TICKS = 10;
+    static final int SETTLE_TICKS = 12;
+    /** Asleep, it looks this often whether the blocks around it are still the same. */
+    static final int WATCH_TICKS = 4;
+
+    // --- Players ---
+
+    static final double PUSH_MIN_SPEED = 0.03;
+    /** What is walked into goes at this many times the walker's speed, weighing nothing; half of that at this weight (body masses). */
+    static final double PUSH_SPEED = 1.6;
+    static final double PUSH_WEIGHT = 0.3;
+    /** Some of it upwards, for something light; and how much to the side the thing already is on. */
+    static final double PUSH_UP = 0.35;
+    static final double PUSH_ASIDE = 0.6;
+    /** The most a walker gives in a tick (body masses times blocks per tick): a heavy body starts slowly. */
+    static final double PUSH_STRENGTH = 0.08;
+
+    // --- Fluids ---
+
+    /** Weight carried by the fluid, whole under water: a little more than its own, it floats. */
+    static final double BUOYANCY = 1.06;
+    static final double FLUID_DRAG = 0.14;
+
+    // --- Shares of a body's mass ---
+
+    public static final double PELVIS_MASS = 0.22;
+    public static final double CHEST_MASS = 0.28;
+    public static final double HEAD_MASS = 0.08;
+    public static final double UPPER_ARM_MASS = 0.028;
+    public static final double FOREARM_MASS = 0.022;
+    public static final double THIGH_MASS = 0.105;
+    public static final double SHIN_MASS = 0.065;
+
+    // --- Joints: how far they go, how much the flesh around them slows them (share of the turning lost per tick) ---
+
+    static final double ELBOW_MAX = 2.2;
+    static final double KNEE_MAX = 2.2;
+    static final double SHOULDER_CONE = 1.75;
+    static final double SHOULDER_TWIST = 1.2;
+    static final double HIP_CONE = 1.12;
+    static final double HIP_TWIST = 0.6;
+    static final double WAIST_CONE = 0.95;
+    static final double WAIST_TWIST = 0.6;
+    static final double NECK_CONE = 0.8;
+    static final double NECK_TWIST = 1.0;
+    static final double LIMB_DAMPING = 0.35;
+    static final double TRUNK_DAMPING = 0.5;
+    /** The same at a limit, but in one step: it stops there, without springing back. */
+    static final double TAUT_DAMPING = 0.5;
+}
