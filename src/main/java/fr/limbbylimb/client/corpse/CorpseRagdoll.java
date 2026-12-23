@@ -29,7 +29,13 @@ final class CorpseRagdoll {
      * How a body stands: where its model is ({@code feet}, between its soles, and {@code turn}, up being +y, its right +x and its
      * back +z), and how each part is turned and placed in it, as a model says it (the limbs, then the torso last).
      */
-    record Stance(Vector3d feet, Quaterniond turn, float[][] turns, float[][] pivots) {}
+    record Stance(Vector3d feet, Quaterniond turn, float[][] turns, float[][] pivots) {
+
+        /** The same, {@code blocks} higher. */
+        Stance raised(double blocks) {
+            return new Stance(new Vector3d(feet).add(0.0, blocks, 0.0), turn, turns, pivots);
+        }
+    }
 
     final Ragdoll ragdoll;
     final RigidBox pelvis;
@@ -87,6 +93,12 @@ final class CorpseRagdoll {
             upper[i] = box(box, box[1], joint, gaps[1 + i], density * (limb.isArm() ? RagdollTuning.UPPER_ARM_MASS : RagdollTuning.THIGH_MASS));
             lower[i] = box(box, joint, box[4], gaps[1 + i], density * (limb.isArm() ? RagdollTuning.FOREARM_MASS : RagdollTuning.SHIN_MASS));
         }
+        if (stiff) {
+            place(now);
+            double lift = liftOff(now, gaps);
+            now = now.raised(lift);
+            if (before != null) before = before.raised(lift);
+        }
         start(ragdoll, now, before, ago, this::place);
         join(now);
 
@@ -102,6 +114,27 @@ final class CorpseRagdoll {
         slump = (forwards ? -1.0 : 0.35) * CorpseTuning.SLUMP;
         swing = (random.nextDouble() * 2.0 - 1.0) * CorpseTuning.TURN_ASIDE;
         for (int side = 0; side < 2; side++) buckle[side] = CorpseTuning.BUCKLE * (0.2 + 1.2 * random.nextDouble());
+    }
+
+    /**
+     * How far to raise a body of iron for its soles, leaning, to clear the ground it stands on by the gap it keeps: found in it, its
+     * weight in one piece would hop as it comes out. No more than is not seen.
+     */
+    private double liftOff(Stance now, double[] gaps) {
+        double lift = 0.0;
+        for (Limb leg : new Limb[] {Limb.RIGHT_LEG, Limb.LEFT_LEG}) {
+            int i = leg.ordinal();
+            if (upper[i] == null) continue;
+            float[] box = measures.limbs()[i];
+            Quaternionf turn = upper[i].turn(1.0, new Quaternionf());
+            double reach = 0.0;
+            for (int axis = 0; axis < 3; axis++) {
+                Vector3d half = new Vector3d().setComponent(axis, (box[axis + 3] - box[axis]) / 2.0 * pixel);
+                reach += Math.abs(turn.transform(half).y);
+            }
+            lift = Math.max(lift, now.feet.y + gaps[1 + i] * pixel - (upper[i].position(1.0, new Vector3d()).y - reach));
+        }
+        return Math.min(lift, CorpseTuning.MOST_LIFT);
     }
 
     /** The lowest a leg's box begins: a trunk of iron, waist and all, comes down to there. */

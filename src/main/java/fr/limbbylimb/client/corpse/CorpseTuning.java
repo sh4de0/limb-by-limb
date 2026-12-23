@@ -12,9 +12,11 @@ final class CorpseTuning {
     static final double SLUMP = 0.016;
     static final double TURN_ASIDE = 0.014;
     static final double LEAN_ASIDE = 1.2;
-    /** A body of iron does not fold: it topples over, forwards, pushed so for this long, this much faster every tick. */
-    static final int TOPPLE_TICKS = 20;
-    static final double TOPPLE = 0.017;
+    /** A body of iron does not fold: it topples over, forwards, pushed so for this long, this much faster every tick: faster, it would hop. */
+    static final int TOPPLE_TICKS = 9;
+    static final double TOPPLE = 0.014;
+    /** It is raised at most this far as it starts, off the ground it leans into (blocks). */
+    static final double MOST_LIFT = 0.12;
     /** A trunk on legs turns about its feet as it goes over: this much for a speed of one (radians per block, for a player's size). */
     static final double TIP = 1.2;
     /** A long trunk steeper than this (the sine) is on end; how often it goes over onto its back. */
