@@ -7,18 +7,24 @@ package fr.limbbylimb.limb;
  */
 public enum BodyKind {
     /** Players, zombies, piglins, illagers, endermen: they bleed, and a torn-off head pulls the spine out. */
-    FLESH(true, true),
+    FLESH(true, true, true, true),
     /** Skeletons, bone through and through: no blood, broken bone and bone shards; the head pulls the spine out. */
-    BONE(false, true),
+    BONE(false, true, true, true),
     /** Armour stands, wooden sticks: splinters, no spine, nothing to kill. */
-    WOOD(false, false);
+    WOOD(false, false, false, false),
+    /** Spiders: a brittle shell, pale flesh in it and dark green blood; no bone, no spine, legs that do not go limp. */
+    CHITIN(true, true, false, false);
 
     private final boolean bleeds;
     private final boolean alive;
+    private final boolean spine;
+    private final boolean bends;
 
-    BodyKind(boolean bleeds, boolean alive) {
+    BodyKind(boolean bleeds, boolean alive, boolean spine, boolean bends) {
         this.bleeds = bleeds;
         this.alive = alive;
+        this.spine = spine;
+        this.bends = bends;
     }
 
     /** Whether its wounds are flesh: blood, bone and sinew (with the client's gore setting on). */
@@ -26,8 +32,23 @@ public enum BodyKind {
         return bleeds;
     }
 
-    /** Whether it lives, so has a spine to pull out with the head and dies without it (players aside: {@code api.LimbRules}). */
+    /** Whether it lives, so dies without its head (players aside: {@code api.LimbRules}). */
     public boolean isAlive() {
         return alive;
+    }
+
+    /** Whether its head comes off with a spine to pull out; without one, it is a severed limb like any. */
+    public boolean hasSpine() {
+        return spine;
+    }
+
+    /** Whether its limbs have elbows and knees that give, and its trunk a waist, once it is limp. */
+    public boolean bends() {
+        return bends;
+    }
+
+    /** Whether it is soft inside: it stretches and tears, shreds hanging, where bone and wood crack. */
+    public boolean isSoft() {
+        return this == FLESH || this == CHITIN;
     }
 }

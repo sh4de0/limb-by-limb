@@ -1,5 +1,6 @@
 package fr.limbbylimb.grab;
 
+import fr.limbbylimb.limb.BodyPlan;
 import fr.limbbylimb.limb.Limb;
 
 /**
@@ -22,6 +23,11 @@ public final class GrabTuning {
     public static final double LONG_ARMS_HOLD_HEIGHT = 0.7;
     /** With long arms, how long the grabber's arms grow while holding someone (multiplier of each segment). */
     public static final float ARM_LENGTH_FACTOR = 3.1F;
+    /** A held spider's thorax: this far ahead (with long arms, and without), and this high. Its face is turned up by this much (degrees), its belly to the grabber. */
+    public static final double LONG_ARMS_SPIDER_FORWARD = 1.4;
+    public static final double SPIDER_FORWARD = 0.85;
+    public static final double SPIDER_HEIGHT = 1.15;
+    public static final float SPIDER_PITCH = 50.0F;
     /** The grabber's movement speed while holding someone (multiplier). */
     public static final double HOLDING_SPEED = 0.55;
     /** The grabber's jump strength while holding someone (multiplier). */
@@ -44,6 +50,13 @@ public final class GrabTuning {
     public static final int TEAR_RETURN_TICKS = 8;
     /** How far out of its joint the limb is when the last of it gives way (model pixels along the pull): thrown from there. */
     public static final float TEAR_SNAP_PULL = 7.5F;
+
+    /**
+     * A spider's legs go two at a time, one after the other in one tear: the first gives way then, the hand going straight on to the
+     * second, quicker (ticks from the request).
+     */
+    public static final int SPIDER_FIRST_SNAP_TICK = 23;
+    public static final int SPIDER_SECOND_SNAP_TICK = SPIDER_FIRST_SNAP_TICK + 14;
 
     // --- Tearing the head off, ticks from the request: the spine comes out with it ---
 
@@ -123,6 +136,20 @@ public final class GrabTuning {
     /** When {@code limb} (or the head) gives way, in ticks from the request: the server takes it off then. */
     public static int snapTick(Limb limb) {
         return limb.isHead() ? HEAD_SNAP_TICK : TEAR_REACH_TICKS + TEAR_WINDUP_TICKS + tensionTicks(limb);
+    }
+
+    /** The same for a body built as {@code plan}: of a spider's two legs, when the first gives way. */
+    public static int snapTick(BodyPlan plan, Limb limb) {
+        return tearsLegs(plan, limb) ? SPIDER_FIRST_SNAP_TICK : snapTick(limb);
+    }
+
+    public static int totalTicks(BodyPlan plan, Limb limb) {
+        return tearsLegs(plan, limb) ? SPIDER_SECOND_SNAP_TICK + TEAR_FOLLOW_TICKS + TEAR_RETURN_TICKS : totalTicks(limb);
+    }
+
+    /** Whether tearing {@code limb} off a body built as {@code plan} takes a pair of legs, one after the other. */
+    public static boolean tearsLegs(BodyPlan plan, Limb limb) {
+        return plan == BodyPlan.SPIDER && !limb.isHead();
     }
 
     /** From the request to tear {@code limb} (or the head) off to the hand back on the body. */

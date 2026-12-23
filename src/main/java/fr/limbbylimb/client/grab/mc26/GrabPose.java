@@ -9,6 +9,7 @@ import fr.limbbylimb.client.grab.GrabScene;
 import fr.limbbylimb.client.grab.HeadTear;
 import fr.limbbylimb.client.grab.HeldFrame;
 import fr.limbbylimb.client.grab.LimbTear;
+import fr.limbbylimb.client.grab.SpiderPose;
 import fr.limbbylimb.client.grab.SplitPose;
 import fr.limbbylimb.client.mob.ModelChanges;
 import fr.limbbylimb.limb.Limb;
@@ -138,9 +139,10 @@ public final class GrabPose {
      */
     public static void tilt(LivingEntityRenderState state, PoseStack poseStack) {
         GrabScene held = of(state).asHeld;
-        if (held == null || !held.holdsBody()) return;
+        // A spider, turned belly up, rights itself as it is let go.
+        if (held == null || !held.holdsBody() && held.spider() == null) return;
         HeldFrame frame = held.heldFrame();
-        float pivot = frame.tiltPivot();
+        float pivot = frame.tiltPivot() * held.tiltScale();
         poseStack.translate(0.0F, pivot, 0.0F);
         poseStack.rotateDegrees(Axis.ZP, frame.tiltRollPitch()[0]);
         poseStack.rotateDegrees(Axis.XP, frame.tiltRollPitch()[1]);
@@ -280,6 +282,13 @@ public final class GrabPose {
         HeadTear tear = headTear(state);
         if (tear == null || tear.isSnapped() || pose.neckModel == null || pose.neckModel == model || pose.owner == null) return;
         HeadGear.record(pose.owner, renderType, List.of(model.head), model.head.xScale / state.ageScale, color, texels == null ? buffer -> buffer : texels::wrap);
+    }
+
+    /** How the grab has a spider's legs and head; null for any other body, or free. */
+    @Nullable
+    public static SpiderPose spider(LivingEntityRenderState state) {
+        GrabScene held = of(state).asHeld;
+        return held == null ? null : held.spider();
     }
 
     /** How much the held body's limbs follow the grab (1 while held, down to 0 once let go). */

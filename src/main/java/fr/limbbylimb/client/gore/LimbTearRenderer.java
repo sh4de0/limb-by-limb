@@ -104,27 +104,27 @@ public final class LimbTearRenderer {
 
         List<TornMesh.Quad> skin = new ArrayList<>();
         List<TornMesh.Quad> gore = new ArrayList<>();
-        lining(skin, limb, box, stump);
-        boolean flesh = tear.kind() == BodyKind.FLESH;
+        lining(skin, body.shape(), limb, box, stump);
+        boolean flesh = tear.kind().isSoft();
         int seed = body.seed() * 31 + limb.ordinal();
         float tearY = box.tearY(limb);
-        Direction against = limb.isArm() ? limb.isRight() ? Direction.EAST : Direction.WEST : null;
+        Direction against = body.shape().hasShoulder(limb) ? limb.isRight() ? Direction.EAST : Direction.WEST : null;
         if (present && flesh) {
-            new SkinStrips(skin, box.skin(), tearY, stump, piece, tear.gap(), body.gore(), against).add(SKIN_FROM, SKIN_TO, seed, tear::brokenFor);
+            new SkinStrips(skin, box.skin(), tearY, stump, piece, tear.gap(), body.gore() && tear.kind() == BodyKind.FLESH, against).add(SKIN_FROM, SKIN_TO, seed, tear::brokenFor);
             if (outer) new SkinStrips(skin, box.outer(), tearY, stump, piece, tear.gap(), false, against).add(CLOTH_FROM, CLOTH_TO, seed + 7, tear::brokenFor);
         }
         List<Strand> strands = flesh ? tissue(box, tearY, seed) : splinters(box, tearY, seed);
         TissueStrands.add(body.gore() ? gore : skin, strands, stump, piece, tear.maxGap(), tear::brokenFor, tear.remains(), present,
                 body.gore() ? null : plain(box, tearY, flesh));
         GoreQuads.draw(target, poseStack, RenderType.entityTranslucent(body.texture()), skin, body.light(), body.overlay());
-        GoreQuads.draw(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), gore, body.light(), body.overlay());
+        GoreQuads.draw(target, poseStack, RenderType.entityCutoutNoCull(BloodLook.of(body.shape().kind()).gore()), gore, body.light(), body.overlay());
         poseStack.popPose();
     }
 
     /** What is left of {@code limb}'s turn, as {@link StumpRenderer} draws its stump. */
     private static Quaternionf stumpTurn(StumpRenderer.Body body, Limb limb, ModelPart part) {
-        float swing = GoreTuning.STUMP_SWING;
-        ModelPart torso = limb.isArm() ? body.torso() : null;
+        float swing = body.shape().stumpSwing();
+        ModelPart torso = body.shape().hasShoulder(limb) ? body.torso() : null;
         return new Quaternionf().rotationZYX((torso != null ? torso.zRot : 0.0F) + swing * part.zRot,
                 (torso != null ? torso.yRot : 0.0F) + swing * part.yRot, (torso != null ? torso.xRot : 0.0F) + swing * part.xRot);
     }
@@ -140,7 +140,7 @@ public final class LimbTearRenderer {
         Poses.rotate(poseStack, turn);
         if (stretch != 1.0F) poseStack.scale(1.0F, stretch, 1.0F);
         RenderType texture = RenderType.entityTranslucent(body.texture());
-        RenderType wound = RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE);
+        RenderType wound = RenderType.entityCutoutNoCull(BloodLook.of(body.shape().kind()).gore());
         float open = comingOut(tear.opening());
         float soaked = soaked(tear.opening());
         easedOut(body, texture, mesh.quads(TornMesh.Layer.SKIN), box, open * STICKS_OUT, soaked, true, poseStack, target);
@@ -148,7 +148,7 @@ public final class LimbTearRenderer {
         easedOut(body, wound, mesh.quads(TornMesh.Layer.BREAK), box, STICKS_OUT, 1.0F, true, poseStack, target);
         if (body.gore()) {
             easedOut(body, wound, mesh.quads(TornMesh.Layer.GORE), box, sticksOut(tear.opening()), 1.0F, true, poseStack, target);
-            StrandRenderer.draw(target, poseStack, mesh.strands(), StumpRenderer.sway(turn, part), hanging(tear.opening()),
+            StrandRenderer.draw(target, poseStack, BloodLook.of(body.shape().kind()), mesh.strands(), StumpRenderer.sway(turn, part), hanging(tear.opening()),
                     GoreQuads.UNTINTED, body.light(), body.overlay());
         }
         poseStack.popPose();
@@ -213,9 +213,9 @@ public final class LimbTearRenderer {
      * The sides a stump has not: an arm's against the torso, the top of a leg's. Pulled out sideways, what
      * is left on the body shows them.
      */
-    private static void lining(List<TornMesh.Quad> into, Limb limb, BodyShape.LimbBox box, Matrix4f stump) {
-        Direction side = !limb.isArm() ? Direction.DOWN : limb.isRight() ? Direction.EAST : Direction.WEST;
-        float bottom = limb.isArm() ? box.tearY(limb) - GoreTuning.SKIN_JAG : box.top();
+    private static void lining(List<TornMesh.Quad> into, BodyShape shape, Limb limb, BodyShape.LimbBox box, Matrix4f stump) {
+        Direction side = !shape.hasShoulder(limb) ? Direction.DOWN : limb.isRight() ? Direction.EAST : Direction.WEST;
+        float bottom = shape.hasShoulder(limb) ? box.tearY(limb) - GoreTuning.SKIN_JAG : box.top();
         float[][] corners = GoreFaces.corners(side, box.x0() + LINING, box.x1() - LINING, box.top() + LINING, bottom, box.z0() + LINING, box.z1() - LINING);
         GoreFaces.skinUv(corners, box.skin(), side, Float.NaN);
         Vector3f at = new Vector3f();

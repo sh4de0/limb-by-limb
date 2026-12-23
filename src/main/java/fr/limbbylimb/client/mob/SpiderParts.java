@@ -1,0 +1,26 @@
+package fr.limbbylimb.client.mob;
+
+import fr.limbbylimb.limb.SpiderBody;
+import net.minecraft.client.model.SpiderModel;
+import net.minecraft.client.model.geom.ModelPart;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * The parts of a spider's model (both render generations), {@code legs} in {@link SpiderBody}'s order: the counterpart, for
+ * {@link fr.limbbylimb.limb.BodyPlan#SPIDER}, of {@code MobParts}.
+ */
+public record SpiderParts(ModelPart root, ModelPart head, ModelPart thorax, ModelPart abdomen, ModelPart[] legs) {
+
+    private static final String[] LEGS = {"right_front_leg", "right_middle_front_leg", "left_front_leg", "left_middle_front_leg",
+            "right_hind_leg", "right_middle_hind_leg", "left_hind_leg", "left_middle_hind_leg"};
+
+    /** {@code model}'s parts, or null if it is no spider's. */
+    @Nullable
+    public static SpiderParts of(Object model) {
+        if (!(model instanceof SpiderModel)) return null;
+        ModelPart root = ((SpiderModel) model).root();
+        ModelPart[] legs = new ModelPart[SpiderBody.LEGS];
+        for (int leg = 0; leg < legs.length; leg++) legs[leg] = root.getChild(LEGS[leg]);
+        return new SpiderParts(root, root.getChild("head"), root.getChild("body0"), root.getChild("body1"), legs);
+    }
+}

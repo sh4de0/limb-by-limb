@@ -1,7 +1,9 @@
 package fr.limbbylimb.client.mob.mc26;
 
 import fr.limbbylimb.client.limb.LimbPresence;
+import fr.limbbylimb.client.mob.SpiderStance;
 import fr.limbbylimb.limb.BodyKind;
+import fr.limbbylimb.limb.BodyPlan;
 import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.limb.LimbBodies;
 import net.minecraft.client.renderer.entity.state.ArmedEntityRenderState;
@@ -10,6 +12,7 @@ import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.UUID;
@@ -39,6 +42,9 @@ public final class MobLimbs {
     private int variantSeed;
     private boolean crawling;
     private float drawScale = 1.0F;
+    /** How a spider stands on its legs; null for any other body. */
+    @Nullable
+    private SpiderStance stance;
 
     public MobLimbs() {
         Arrays.fill(present, true);
@@ -53,12 +59,13 @@ public final class MobLimbs {
      * takes with it (a missing arm's held item, a missing head's helmet or worn skull). Without legs, it is
      * drawn crawling: the swimming pose out of water, laid down where its renderer turns it.
      */
-    public static void extract(LivingEntity entity, LivingEntityRenderState state) {
+    public static void extract(LivingEntity entity, LivingEntityRenderState state, float partialTick) {
         MobLimbs limbs = of(state);
         BodyKind kind = state instanceof AvatarRenderState ? null : LimbBodies.kind(entity);
         limbs.active = kind != null;
         Arrays.fill(limbs.present, true);
         limbs.crawling = false;
+        limbs.stance = null;
         if (kind == null) return;
         limbs.kind = kind;
         limbs.owner = entity.getUUID();
@@ -66,6 +73,7 @@ public final class MobLimbs {
         limbs.variantSeed = entity.getUUID().hashCode();
         limbs.drawScale = LimbBodies.frameScale(entity) * Limb.PIXEL * 16.0F;
         for (Limb limb : Limb.values()) limbs.present[limb.ordinal()] = LimbPresence.isPresent(entity, limb);
+        if (LimbBodies.plan(entity) == BodyPlan.SPIDER) limbs.stance = SpiderStance.of(entity, partialTick);
         if (state instanceof ArmedEntityRenderState armed) {
             if (!limbs.isPresent(Limb.RIGHT_ARM)) armed.rightHandItemState.clear();
             if (!limbs.isPresent(Limb.LEFT_ARM)) armed.leftHandItemState.clear();
@@ -125,6 +133,11 @@ public final class MobLimbs {
     /** Whether it is drawn crawling, without legs: lying down, its arms paddling. */
     public boolean isCrawling() {
         return crawling;
+    }
+
+    @Nullable
+    public SpiderStance stance() {
+        return stance;
     }
 
     /** How big its model is drawn (blocks a model block is: the giant's six). */

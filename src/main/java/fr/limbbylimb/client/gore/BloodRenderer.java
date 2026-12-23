@@ -36,21 +36,23 @@ public final class BloodRenderer {
     public static void draw(DrawTarget target, PoseStack view, Vec3 camera, float partialTick) {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null || !ClientConfig.gore()) return;
-        target.draw(view, RenderType.entityTranslucent(BloodPicture.TEXTURE), (pose, buffer) -> {
-            pools(pose, buffer, level, camera, partialTick);
-            splatters(pose, buffer, level, camera, partialTick);
-            runs(pose, buffer, level, camera, partialTick);
-        });
-        target.draw(view, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE),
-                (pose, buffer) -> drops(pose, buffer, level, camera, partialTick));
+        for (BloodLook blood : BloodLook.values()) {
+            target.draw(view, RenderType.entityTranslucent(blood.stains()), (pose, buffer) -> {
+                pools(blood, pose, buffer, level, camera, partialTick);
+                splatters(blood, pose, buffer, level, camera, partialTick);
+                runs(blood, pose, buffer, level, camera, partialTick);
+            });
+            target.draw(view, RenderType.entityCutoutNoCull(blood.gore()), (pose, buffer) -> drops(blood, pose, buffer, level, camera, partialTick));
+        }
     }
 
     /** Pools, cut along the blocks they lie over: only where those are as high. */
-    private static void pools(PoseStack.Pose pose, VertexConsumer buffer, ClientLevel level, Vec3 camera, float partialTick) {
+    private static void pools(BloodLook blood, PoseStack.Pose pose, VertexConsumer buffer, ClientLevel level, Vec3 camera, float partialTick) {
         Vector3f normal = Direction.UP.step();
         int index = 0;
         for (BloodStains.Pool pool : BloodStains.pools()) {
             index++;
+            if (pool.blood != blood) continue;
             double distance = pool.center.distanceTo(camera);
             float size = pool.size(partialTick);
             if (distance > GoreTuning.DRAW_DISTANCE || size <= 0.0F) continue;
@@ -85,10 +87,11 @@ public final class BloodRenderer {
         }
     }
 
-    private static void splatters(PoseStack.Pose pose, VertexConsumer buffer, ClientLevel level, Vec3 camera, float partialTick) {
+    private static void splatters(BloodLook blood, PoseStack.Pose pose, VertexConsumer buffer, ClientLevel level, Vec3 camera, float partialTick) {
         int index = 0;
         for (BloodStains.Splatter splatter : BloodStains.splatters()) {
             index++;
+            if (splatter.blood() != blood) continue;
             double distance = splatter.center().distanceTo(camera);
             if (distance > GoreTuning.DRAW_DISTANCE) continue;
             int color = BloodStains.color(splatter.born(), partialTick);
@@ -109,10 +112,11 @@ public final class BloodRenderer {
     }
 
     /** Drips down the walls, let down with their heavy end. */
-    private static void runs(PoseStack.Pose pose, VertexConsumer buffer, ClientLevel level, Vec3 camera, float partialTick) {
+    private static void runs(BloodLook blood, PoseStack.Pose pose, VertexConsumer buffer, ClientLevel level, Vec3 camera, float partialTick) {
         int index = 0;
         for (BloodStains.Run run : BloodStains.runs()) {
             index++;
+            if (run.blood() != blood) continue;
             double distance = run.top().distanceTo(camera);
             if (distance > GoreTuning.DRAW_DISTANCE) continue;
             int color = BloodStains.color(run.born(), partialTick);
@@ -141,8 +145,9 @@ public final class BloodRenderer {
         vertex(pose, buffer, center, a.x - b.x, a.y - b.y, a.z - b.z, color, u1, v0, light, normal);
     }
 
-    private static void drops(PoseStack.Pose pose, VertexConsumer buffer, ClientLevel level, Vec3 camera, float partialTick) {
+    private static void drops(BloodLook blood, PoseStack.Pose pose, VertexConsumer buffer, ClientLevel level, Vec3 camera, float partialTick) {
         for (Blood.Drop drop : Blood.drops()) {
+            if (drop.blood != blood) continue;
             Vec3 at = new Vec3(Mth.lerp(partialTick, drop.xo, drop.x), Mth.lerp(partialTick, drop.yo, drop.y), Mth.lerp(partialTick, drop.zo, drop.z));
             double distance = at.distanceTo(camera);
             if (distance > GoreTuning.DRAW_DISTANCE) continue;

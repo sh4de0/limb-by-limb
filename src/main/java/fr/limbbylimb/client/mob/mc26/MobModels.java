@@ -13,6 +13,7 @@ import fr.limbbylimb.client.gore.mc26.Stumps;
 import fr.limbbylimb.client.grab.SplitPose;
 import fr.limbbylimb.client.grab.mc26.GrabPose;
 import fr.limbbylimb.client.mob.ModelChanges;
+import fr.limbbylimb.client.mob.SpiderParts;
 import fr.limbbylimb.limb.Limb;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.ModelPart;
@@ -46,7 +47,7 @@ public final class MobModels {
     /** {@code state} has just been extracted for {@code entity} (not a player), at {@code partialTick}. */
     public static void extract(LivingEntity entity, LivingEntityRenderState state, float partialTick) {
         CorpseStates.begin(entity, state, partialTick);
-        MobLimbs.extract(entity, state);
+        MobLimbs.extract(entity, state, partialTick);
         if (MobLimbs.of(state).isActive()) GrabPose.extract(entity, state, partialTick);
         CorpseStates.place(state);
     }
@@ -56,6 +57,7 @@ public final class MobModels {
      * crawling does ({@code AvatarRenderer.setupRotations}), at its own size.
      */
     public static void lieDown(LivingEntityRenderState state, PoseStack poseStack) {
+        SpiderModels.stand(state, poseStack);
         MobLimbs limbs = MobLimbs.of(state);
         if (!limbs.isCrawling()) return;
         poseStack.rotateDegrees(Axis.XP, -90.0F);
@@ -74,6 +76,8 @@ public final class MobModels {
         MobLimbs limbs = MobLimbs.of(state);
         if (!limbs.isActive()) return;
         Model<?> model = renderer.getModel();
+        SpiderParts spider = SpiderParts.of(model);
+        if (spider != null) SpiderModels.submit(renderer, spider, state, poseStack, collector);
         MobParts parts = MobParts.of(model);
         if (parts == null) return;
         float neck = parts.head().y;
@@ -102,6 +106,8 @@ public final class MobModels {
     public static ModelChanges draw(Model<?> model, LivingEntityRenderState state) {
         MobLimbs limbs = MobLimbs.of(state);
         if (!limbs.isActive()) return null;
+        SpiderParts spider = SpiderParts.of(model);
+        if (spider != null) return SpiderModels.draw(spider, state);
         MobParts parts = MobParts.of(model);
         if (parts == null) return null;
         GrabPose.poseHeld(parts::part, state);

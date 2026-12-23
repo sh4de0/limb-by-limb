@@ -9,6 +9,7 @@ import fr.limbbylimb.client.gore.NeckPlaces;
 import fr.limbbylimb.client.gore.mc1.Stumps;
 import fr.limbbylimb.client.grab.mc1.GrabPose;
 import fr.limbbylimb.client.mob.ModelChanges;
+import fr.limbbylimb.client.mob.SpiderParts;
 import fr.limbbylimb.client.render.Poses;
 import fr.limbbylimb.client.render.mc1.EntityFrame;
 import fr.limbbylimb.limb.Limb;
@@ -46,6 +47,7 @@ public final class MobModels {
      * crawling does ({@code PlayerRenderer.setupRotations}), at its own size.
      */
     public static void lieDown(EntityFrame frame, PoseStack poseStack) {
+        SpiderModels.stand(frame, poseStack);
         MobLimbs limbs = MobLimbs.of(frame);
         if (!limbs.isCrawling()) return;
         Poses.rotateDegrees(poseStack, Axis.XP, -90.0F);
@@ -60,6 +62,8 @@ public final class MobModels {
     public static void submit(LivingEntityRenderer renderer, EntityFrame frame, PoseStack poseStack, MultiBufferSource buffers, int light) {
         MobLimbs limbs = MobLimbs.of(frame);
         if (!limbs.isActive()) return;
+        SpiderParts spider = SpiderParts.of(renderer.getModel());
+        if (spider != null) SpiderModels.submit(renderer, spider, frame, poseStack, buffers, light);
         MobParts parts = MobParts.of(renderer.getModel());
         if (parts == null) return;
         float neck = parts.humanoid() != null && parts.humanoid().young ? 0.0F : parts.head().y;
@@ -96,6 +100,8 @@ public final class MobModels {
     @Nullable
     public static ModelChanges draw(EntityModel<?> model, EntityFrame frame) {
         MobLimbs limbs = MobLimbs.of(frame);
+        SpiderParts spider = limbs.isActive() ? SpiderParts.of(model) : null;
+        if (spider != null) return SpiderModels.draw(spider, frame);
         MobParts parts = MobParts.of(model);
         if (parts == null) return null;
         // Split in half, the head and torso are drawn cut apart by the mod.

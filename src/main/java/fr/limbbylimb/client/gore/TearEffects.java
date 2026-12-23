@@ -1,7 +1,9 @@
 package fr.limbbylimb.client.gore;
 
 import fr.limbbylimb.client.ClientConfig;
+import fr.limbbylimb.client.grab.GrabClient;
 import fr.limbbylimb.client.limb.LimbPresence;
+import fr.limbbylimb.grab.GrabTuning;
 import fr.limbbylimb.limb.BodyKind;
 import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.limb.LimbBodies;
@@ -54,24 +56,43 @@ public final class TearEffects {
     public static void tear(LivingEntity entity, Set<Limb> limbs) {
         BodyKind kind = kindOf(entity);
         boolean blood = ClientConfig.gore() && kind.bleeds();
-        Vector3f direction = new Vector3f();
         Vec3 carried = entity.position().subtract(entity.xo, entity.yo, entity.zo);
         float lean = 0.0F;
         for (Limb limb : limbs) {
-            Vec3 at = Blood.wound(entity, limb, 1.0F, direction);
-            play(entity, at, cry(entity), 1.0F, 0.85F);
-            sounds(entity, at, kind, blood);
-            if (blood) {
-                Blood.burst(at, new Vec3(direction), carried, GoreTuning.BURST_DROPS, GoreTuning.BURST_BITS);
-                Blood.bleed(entity, limb);
-            } else if (kind != BodyKind.FLESH) {
-                shards(entity, at, new Vec3(direction), kind, GoreTuning.SHARDS);
-            }
+            wound(entity, limb, false, kind, blood, carried);
+            // A spider's legs go by two; in a grabber's hands, the second is still on.
+            if (GrabTuning.tearsLegs(LimbBodies.plan(entity), limb) && !GrabClient.isTearing(entity, limb, 1.0F)) wound(entity, limb, true, kind, blood, carried);
             // Away from a torn arm, towards a missing leg (the body loses its support there); a head jolts it back only.
             if (!limb.isHead()) lean += (limb.isRight() ? 1.0F : -1.0F) * (limb.isArm() ? 1.0F : -0.6F);
         }
         JOLTS.put(entity.getId(), new Jolt(entity.tickCount, Mth.clamp(lean, -1.0F, 1.0F)));
         if (blood) entity.animateHurt(0.0F);
+    }
+
+    /** Shows the second leg of {@code pair} torn off {@code spider}, in a grabber's hands, now. */
+    public static void tearSecond(LivingEntity spider, Limb pair) {
+        BodyKind kind = kindOf(spider);
+        boolean blood = ClientConfig.gore() && kind.bleeds();
+        wound(spider, pair, true, kind, blood, spider.position().subtract(spider.xo, spider.yo, spider.zo));
+        JOLTS.put(spider.getId(), new Jolt(spider.tickCount, pair.isRight() ? 1.0F : -1.0F));
+        if (blood) spider.animateHurt(0.0F);
+    }
+
+    /** The wound where {@code limb} was ({@code second}: the second leg of a spider's pair): heard, bleeding or throwing chips. */
+    private static void wound(LivingEntity entity, Limb limb, boolean second, BodyKind kind, boolean blood, Vec3 carried) {
+        Vector3f direction = new Vector3f();
+        Vec3 at = Blood.wound(entity, limb, second, 1.0F, direction);
+        play(entity, at, cry(entity), 1.0F, 0.85F);
+        sounds(entity, at, kind, blood);
+        if (blood) {
+            // A spider's leg is thin: less of it each time.
+            boolean thin = kind == BodyKind.CHITIN && !limb.isHead();
+            Blood.burst(BloodLook.of(kind), at, new Vec3(direction), carried, thin ? GoreTuning.THIN_BURST_DROPS : GoreTuning.BURST_DROPS,
+                    thin ? 1 : GoreTuning.BURST_BITS);
+            Blood.bleed(entity, limb, second);
+        } else if (!kind.isSoft()) {
+            shards(entity, at, new Vec3(direction), kind, GoreTuning.SHARDS);
+        }
     }
 
     /** What {@code entity} is made of, as far as the tear is concerned (flesh if it is not a body the mod knows). */
@@ -98,6 +119,11 @@ public final class TearEffects {
                     play(entity, at, SoundEvents.WOOL_BREAK, 1.0F, 0.8F);
                 }
             }
+            case CHITIN -> {
+                play(entity, at, SoundEvents.TURTLE_EGG_BREAK, 1.0F, 0.75F);
+                play(entity, at, SoundEvents.TURTLE_EGG_CRACK, 1.0F, 0.6F);
+                play(entity, at, blood ? SoundEvents.SLIME_SQUISH : SoundEvents.WOOL_BREAK, 0.8F, 0.9F);
+            }
             case BONE -> {
                 play(entity, at, SoundEvents.BONE_BLOCK_BREAK, 1.0F, 0.8F);
                 play(entity, at, SoundEvents.TURTLE_EGG_CRACK, 1.0F, 0.7F);
@@ -112,7 +138,7 @@ public final class TearEffects {
     /** A body of bone or wood cracking at {@code at}, before it breaks: {@code count} chips fly off, around {@code direction} (none off flesh). */
     public static void chips(LivingEntity entity, Vec3 at, Vec3 direction, int count) {
         BodyKind kind = kindOf(entity);
-        if (kind != BodyKind.FLESH) shards(entity, at, direction, kind, count);
+        if (!kind.isSoft()) shards(entity, at, direction, kind, count);
     }
 
     /** Bits of bone or splinters of wood out of the break, around {@code direction}. */

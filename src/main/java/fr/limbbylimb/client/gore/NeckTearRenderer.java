@@ -99,7 +99,7 @@ public final class NeckTearRenderer {
 
     private static void whole(StumpRenderer.Body body, HeadTear tear, Matrix4f head, PoseStack poseStack, DrawTarget target) {
         float half = body.shape().neckWidth() / 2.0F;
-        float strain = tear.kind() == BodyKind.FLESH ? tear.strain() : 0.0F;
+        float strain = tear.kind().isSoft() ? tear.strain() : 0.0F;
         SkinMap skin = new NeckSkin(body.shape().head(), half);
         List<TornMesh.Quad> quads = new ArrayList<>();
         Vector3f[][] rings = new Vector3f[RINGS.length][];
@@ -108,7 +108,7 @@ public final class NeckTearRenderer {
         }
         Direction[] sides = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
         for (int r = 0; r < RINGS.length - 1; r++) {
-            int colour = strained(strain * bulge((RINGS[r] + RINGS[r + 1]) / 2.0F), body.gore(), 1.0F);
+            int colour = strained(strain * bulge((RINGS[r] + RINGS[r + 1]) / 2.0F), body.gore() && tear.kind() == BodyKind.FLESH, 1.0F);
             for (int s = 0; s < 4; s++) {
                 Direction side = sides[s];
                 float[] u0 = skin.uv(side, half * CORNER_X[s], 0.0F, half * CORNER_Z[s]);
@@ -186,7 +186,7 @@ public final class NeckTearRenderer {
         BodyShape shape = body.shape();
         float half = shape.neckWidth() / 2.0F;
         int seed = body.seed();
-        boolean flesh = tear.kind() == BodyKind.FLESH;
+        boolean flesh = tear.kind().isSoft();
         // The neck's own space: the tear at 0, the head's end above it, the torso's below.
         Matrix4f above = new Matrix4f(head).translate(0.0F, HALF_LENGTH, 0.0F);
         Matrix4f below = new Matrix4f().translate(0.0F, -HALF_LENGTH, 0.0F);
@@ -205,27 +205,27 @@ public final class NeckTearRenderer {
             piece(body, end, end.neck(), box, tear, poseStack, target);
             if (body.gore()) {
                 Vector3f down = head.getNormalizedRotation(new Quaternionf()).conjugate().transform(new Vector3f(0.0F, 1.0F, 0.0F));
-                StrandRenderer.draw(target, poseStack, end.strands(), new StrandRenderer.Sway(down, new Vector3f(), StumpRenderer.time(Minecraft.getInstance().level), Float.NaN),
+                StrandRenderer.draw(target, poseStack, BloodLook.of(shape.kind()), end.strands(), new StrandRenderer.Sway(down, new Vector3f(), StumpRenderer.time(Minecraft.getInstance().level), Float.NaN),
                         LimbTearRenderer.hanging(tear.opening()), GoreQuads.UNTINTED, body.light(), body.overlay());
             }
             poseStack.popPose();
             if (flesh) {
                 float gap = -head.m31() - HeadTear.NECK_LENGTH;
-                new SkinStrips(onBody, skin, 0.0F, above, below, gap, body.gore(), null).add(SKIN_FROM, SKIN_TO, seed * 31 + 11, tear::brokenFor);
+                new SkinStrips(onBody, skin, 0.0F, above, below, gap, body.gore() && tear.kind() == BodyKind.FLESH, null).add(SKIN_FROM, SKIN_TO, seed * 31 + 11, tear::brokenFor);
             }
-            if (tear.kind().isAlive()) spine(body, head, poseStack, target);
+            if (tear.kind().hasSpine()) spine(body, head, poseStack, target);
         }
         // Bone and wood splinter in their own dry colours, whatever the gore setting.
         List<TornMesh.Quad> strands = body.gore() || !flesh ? new ArrayList<>() : onBody;
         TissueStrands.add(strands, strands(half, seed, tear.kind(), false), below, above, tear.maxGap(), tear::brokenFor, tear.remains(), present, paint(body.gore(), skin, tear.kind()));
         GoreQuads.draw(target, poseStack, texture, onBody, body.light(), body.overlay());
-        if (strands != onBody) GoreQuads.draw(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), strands, body.light(), body.overlay());
+        if (strands != onBody) GoreQuads.draw(target, poseStack, RenderType.entityCutoutNoCull(BloodLook.of(shape.kind()).gore()), strands, body.light(), body.overlay());
     }
 
     /** One end of the neck, as it is drawn once the head is off, but for what sticks out of its wound, tucked in at first, and the blood soaking it. */
     private static void piece(StumpRenderer.Body body, TornMesh mesh, List<TornMesh.Quad> skin, BodyShape.LimbBox box, HeadTear tear, PoseStack poseStack,
                               DrawTarget target) {
-        RenderType wound = RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE);
+        RenderType wound = RenderType.entityCutoutNoCull(BloodLook.of(body.shape().kind()).gore());
         float out = LimbTearRenderer.sticksOut(tear.opening());
         LimbTearRenderer.easedOut(body, RenderType.entityTranslucent(body.texture()), skin, box, Math.max(0.0F, out), LimbTearRenderer.soaked(tear.opening()),
                 true, poseStack, target);
@@ -252,7 +252,7 @@ public final class NeckTearRenderer {
     private static List<Strand> strands(float half, int seed, BodyKind kind, boolean fromHead) {
         RandomSource random = RandomSource.create(seed * 31L + 5L);
         List<Strand> strands = new ArrayList<>(MUSCLES + CORDS + 1);
-        if (kind != BodyKind.FLESH) {
+        if (!kind.isSoft()) {
             for (int i = 0; i < SPLINTERS; i++) {
                 float snaps = i == SPLINTERS - 1 ? LAST : 0.7F + 0.3F * (i + random.nextFloat()) / (SPLINTERS - 1);
                 strands.add(strand(half, random, SPLINTER, 0.0F, snaps, kind == BodyKind.BONE ? GoreMaterial.BONE_DRY : GoreMaterial.WOOD_RAW, fromHead));
@@ -300,7 +300,7 @@ public final class NeckTearRenderer {
     /** Without gore, the strands of flesh are in the chin's colours, darker; else (null) each in its own material. */
     @Nullable
     static TissueStrands.Paint paint(boolean gore, SkinMap skin, BodyKind kind) {
-        if (gore || kind != BodyKind.FLESH) return null;
+        if (gore || !kind.isSoft()) return null;
         float[] from = skin.uv(Direction.NORTH, 0.0F, 0.0F, skin.minZ());
         return new TissueStrands.Paint(from[0] / skin.textureWidth(), from[1] / skin.textureHeight(), (from[0] + 1.0F) / skin.textureWidth(),
                 (from[1] + 1.0F) / skin.textureHeight(), GoreFaces.grey(0.55F));

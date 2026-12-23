@@ -118,7 +118,7 @@ public final class Decapitations {
         if (level == null || !lost.contains(Limb.HEAD)) return;
         LivingEntity owner = LimbPresence.body(level, player);
         BodyKind kind = owner == null ? BodyKind.FLESH : TearEffects.kindOf(owner);
-        if (!kind.isAlive()) return;
+        if (!kind.hasSpine()) return;
         boolean held = owner != null && GrabClient.isTearingHead(owner);
         BodyFrame body = owner == null || held ? null : new BodyFrame(owner.position(), owner.yBodyRot, LimbBodies.frameScale(owner));
         Severed head = new Severed(player, kind, body, held);
@@ -139,7 +139,7 @@ public final class Decapitations {
         ticks++;
         for (Entity entity : level.entitiesForRendering()) {
             // A head thrown before this client saw it torn off (joining, or coming closer): followed too.
-            if (entity instanceof SeveredLimb severed && severed.limb().isHead() && severed.bodyKind().isAlive() && !HEADS.containsKey(severed.owner())) {
+            if (entity instanceof SeveredLimb severed && severed.limb().isHead() && severed.bodyKind().hasSpine() && !HEADS.containsKey(severed.owner())) {
                 HEADS.put(severed.owner(), new Severed(severed.owner(), severed.bodyKind(), null, false));
             }
         }

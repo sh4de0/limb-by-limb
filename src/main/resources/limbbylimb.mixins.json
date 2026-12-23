@@ -6,7 +6,9 @@
   "mixins": [
     "EntityMixin",
     ${jump_attribute ? '' : '"LivingEntityJumpMixin",'}
+    "LeapAtTargetGoalMixin",
     "MobMixin",
+    "SpiderMixin",
     "MinecraftServerMixin",
     "PlayerMixin"
   ],

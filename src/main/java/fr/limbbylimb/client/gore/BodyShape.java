@@ -244,6 +244,16 @@ public final class BodyShape {
                 torsoHalfWidth, torsoHalfDepth, torsoTop, other, pivots));
     }
 
+    /** Whether {@code limb} hangs from a shoulder: beside the torso, one of its sides against it. */
+    boolean hasShoulder(Limb limb) {
+        return limb.isArm() && kind != BodyKind.CHITIN;
+    }
+
+    /** Share of a missing limb's swing its stump still follows: all of it for a spider, which goes on walking on them. */
+    float stumpSwing() {
+        return kind == BodyKind.CHITIN ? 1.0F : GoreTuning.STUMP_SWING;
+    }
+
     /** Where {@code limb} hangs in the model, at rest (model pixels). */
     public Vector3fc pivot(Limb limb) {
         return pivots.getOrDefault(limb, limb.pivot());

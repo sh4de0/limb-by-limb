@@ -9,6 +9,7 @@ import fr.limbbylimb.client.grab.GrabScene;
 import fr.limbbylimb.client.grab.HeadTear;
 import fr.limbbylimb.client.grab.HeldFrame;
 import fr.limbbylimb.client.grab.LimbTear;
+import fr.limbbylimb.client.grab.SpiderPose;
 import fr.limbbylimb.client.grab.SplitPose;
 import fr.limbbylimb.client.mob.ModelChanges;
 import fr.limbbylimb.client.render.Poses;
@@ -32,6 +33,7 @@ import org.joml.Vector3fc;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
@@ -135,9 +137,10 @@ public final class GrabPose {
      */
     public static void tilt(EntityFrame frame, PoseStack poseStack) {
         GrabScene held = of(frame).asHeld;
-        if (held == null || !held.holdsBody()) return;
+        // A spider, turned belly up, rights itself as it is let go.
+        if (held == null || !held.holdsBody() && held.spider() == null) return;
         HeldFrame heldFrame = held.heldFrame();
-        float pivot = heldFrame.tiltPivot();
+        float pivot = heldFrame.tiltPivot() * held.tiltScale();
         poseStack.translate(0.0F, pivot, 0.0F);
         Poses.rotateDegrees(poseStack, Axis.ZP, heldFrame.tiltRollPitch()[0]);
         Poses.rotateDegrees(poseStack, Axis.XP, heldFrame.tiltRollPitch()[1]);
@@ -221,6 +224,11 @@ public final class GrabPose {
     /** The parts of a corpse's model as it lies ({@code client.corpse.DrawnBody}), put back with the held body's. */
     public static void poseCorpse(Function<Limb, ModelPart> parts, ModelPart torso, EntityFrame frame) {
         frame.body().pose(parts, torso, of(frame)::remember);
+    }
+
+    /** What to hand each part of the held body's model to, before posing it: put back once it is drawn. */
+    public static Consumer<ModelPart> remembering(EntityFrame frame) {
+        return of(frame)::remember;
     }
 
     /** Keeps {@code part} as vanilla posed it this frame, the first time the held pose changes it; returns that pose. */
@@ -327,6 +335,13 @@ public final class GrabPose {
             frame.layerType = type;
             return buffers.getBuffer(type);
         };
+    }
+
+    /** How the grab has a spider's legs and head; null for any other body, or free. */
+    @Nullable
+    public static SpiderPose spider(EntityFrame frame) {
+        GrabScene held = of(frame).asHeld;
+        return held == null ? null : held.spider();
     }
 
     /** How much the held body's limbs follow the grab (1 while held, down to 0 once let go). */

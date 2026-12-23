@@ -7,6 +7,8 @@ Writes, under src/main/resources/assets/limbbylimb/textures/entity/:
                       client.gore.GoreMaterial: keep both in step)
   blood_splatter.png  128x64 sheet of the blood on blocks and bodies (pictures listed in SPLATTERS, read
                       by client.gore.BloodPicture: keep both in step)
+  gore_ichor.png, blood_ichor.png
+                      the same two for a body with a shell (a spider): pale flesh, dark green blood
 
 Deterministic: the same script always writes the same pixels.
 """
@@ -639,7 +641,36 @@ def write_splatter():
     Image.fromarray(np.clip(sheet, 0, 255).astype(np.uint8), "RGBA").save(os.path.join(OUT, "blood_splatter.png"))
 
 
+# What a tile of gore.png turns to under a shell, dark to light: its wet ones, and all the others.
+ICHOR_WET = ("blood", "clot", "cavity", "wound_edge")
+ICHOR_BLOOD = ["#0a1a12", "#12291c", "#1b3b29", "#285039", "#3a684b", "#5a8a66"]
+ICHOR_FLESH = ["#3c4a35", "#65724f", "#8b9670", "#a9b18b", "#c4c9a7", "#dde0c6"]
+
+
+def recoloured(img, colors):
+    """{img} in {colors}, dark to light, by its brightness against its own."""
+    light = img[..., :3].astype(float) @ np.array([0.42, 0.42, 0.16])
+    shown = img[..., 3] > 0
+    if not shown.any():
+        return img
+    low, high = np.percentile(light[shown], [3, 97])
+    out = img.copy()
+    out[..., :3] = palette(colors, np.clip((light - low) / max(1.0, high - low), 0.0, 0.999))
+    return out
+
+
+def write_ichor():
+    gore = np.array(Image.open(os.path.join(OUT, "gore.png")).convert("RGBA"))
+    for name, (u, v, w, h) in TILES.items():
+        tile = np.s_[v:v + h, u:u + w]
+        gore[tile] = recoloured(gore[tile], ICHOR_BLOOD if name in ICHOR_WET else ICHOR_FLESH)
+    Image.fromarray(gore, "RGBA").save(os.path.join(OUT, "gore_ichor.png"))
+    blood = np.array(Image.open(os.path.join(OUT, "blood_splatter.png")).convert("RGBA"))
+    Image.fromarray(recoloured(blood, ICHOR_BLOOD), "RGBA").save(os.path.join(OUT, "blood_ichor.png"))
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     write_gore()
     write_splatter()
+    write_ichor()
