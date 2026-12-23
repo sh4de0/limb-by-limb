@@ -4,6 +4,7 @@ import fr.limbbylimb.client.KeyBindings;
 import fr.limbbylimb.client.corpse.Corpses;
 import fr.limbbylimb.client.dev.DevAutoTest.Step;
 import fr.limbbylimb.client.gore.Blood;
+import fr.limbbylimb.client.gore.BodyLooks;
 import fr.limbbylimb.client.grab.GrabClient;
 import fr.limbbylimb.client.limb.LimbPresence;
 import fr.limbbylimb.limb.Limb;
@@ -171,6 +172,9 @@ final class VillagerSteps {
     private static void tears(List<Step> steps, Minecraft mc, Body held) {
         String name = "villager-" + held.name();
         grab(steps, mc, held, name);
+        steps.add(new Step(name + "-shape", 0, () -> {
+            if (body != null && BodyLooks.drawnShape(body.getUUID()) == null) DevAutoTest.fail("the " + held.name() + "'s model has no arms of its own");
+        }));
         steps.add(new Step(name + "-eyes-shot", 0, () -> DevAutoTest.shot(mc, name + "-held-eyes")));
         shot(steps, mc, name + "-held-front", new Vec3(-1.2, 2.6, -1.6), new Vec3(0.1, 1.7, 1.4));
         shot(steps, mc, name + "-held-side", new Vec3(3.4, 2.4, 2.2), new Vec3(0.0, 1.7, 1.2));
