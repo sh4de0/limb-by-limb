@@ -7,8 +7,8 @@ import org.joml.Vector3f;
 
 /**
  * How a body moves as it is split in half, {@code time} ticks after the split began: how far its halves
- * are bent apart ({@link #pose}, from what the tear is doing, {@link SplitTear}), how they fall, slap the
- * ground and settle, how its limbs react and trail behind them ({@link #limb}), how the grabber's hands
+ * are bent apart ({@link #pose}, from what the tear is doing, {@link SplitTear}), how they start to
+ * fall (soon by themselves: {@code client.gore.SplitRemains}), how its limbs react and trail behind them ({@link #limb}), how the grabber's hands
  * slip on its skull ({@link #slip}). Pure functions of time and of the body's seed: the same on every
  * client, at any frame rate. Read by {@link GrabScene}.
  */
@@ -32,14 +32,8 @@ final class SplitMotion {
         float falling = time - GrabTuning.SPLIT_APART_TICK;
         if (falling > 0.0F) {
             tip = Mth.lerp(GrabScene.smooth(falling / GrabAnimationTuning.SPLIT_IMPACT_TICKS), tip, GrabAnimationTuning.SPLIT_REST_TIP);
-            // The heads whip down as the halves hit the ground, and come back.
-            float since = falling - GrabAnimationTuning.SPLIT_IMPACT_TICKS;
-            if (since > 0.0F) {
-                tip += GrabAnimationTuning.SPLIT_WHIP * Mth.sin(Mth.PI * Math.min(1.0F, since / GrabAnimationTuning.SPLIT_WHIP_TICKS));
-            }
         }
-        return new SplitPose(shift, tear.hinge(), tear.crack(), tip, fall(time, 1.0F, seed), fall(time, -1.0F, seed),
-                time >= GrabTuning.SPLIT_LAID_TICK, seed, time);
+        return new SplitPose(shift, tear.hinge(), tear.crack(), tip, fall(time, 1.0F, seed), fall(time, -1.0F, seed), seed, time);
     }
 
     /** When the half of {@code side} hits the ground (ticks since the split began): one a little after the other. */
@@ -51,18 +45,10 @@ final class SplitMotion {
         return side * SplitPose.noise(seed, 1) > 0.0F ? 0.0F : GrabAnimationTuning.SPLIT_FALL_DELAY;
     }
 
-    /** How far the half of {@code side} has fallen to its side (radians): slowly at first, then all its weight, a bounce, a smaller one, still. */
+    /** How far the half of {@code side} has fallen to its side (radians): slowly at first, then all its weight. */
     private static float fall(float time, float side, int seed) {
-        float rest = GrabAnimationTuning.SPLIT_FALL_ANGLE;
         float t = time - GrabTuning.SPLIT_APART_TICK - delay(side, seed);
-        if (t <= 0.0F) return 0.0F;
-        float since = t - GrabAnimationTuning.SPLIT_IMPACT_TICKS;
-        if (since < 0.0F) return rest * (float) Math.pow(t / GrabAnimationTuning.SPLIT_IMPACT_TICKS, 2.2);
-        float first = GrabAnimationTuning.SPLIT_BOUNCE_TICKS;
-        if (since < first) return rest - GrabAnimationTuning.SPLIT_BOUNCE * Mth.sin(Mth.PI * since / first);
-        float second = 0.6F * first;
-        if (since < first + second) return rest - 0.25F * GrabAnimationTuning.SPLIT_BOUNCE * Mth.sin(Mth.PI * (since - first) / second);
-        return rest;
+        return GrabAnimationTuning.SPLIT_FALL_ANGLE * (float) Math.pow(Mth.clamp(t / GrabAnimationTuning.SPLIT_IMPACT_TICKS, 0.0F, 1.0F), 2.2);
     }
 
     /** How limp the body has gone (0 to 1): as the tear comes down past the neck. */

@@ -220,18 +220,12 @@ final class GrabAnimationTuning {
     static final float SPLIT_MIN_RADIUS = 5.0F;
     /**
      * Apart, each half falls this far to its side (radians: propped on its arm), one this much after the
-     * other, hits the ground after this long, bounces (radians, ticks; then again, smaller), and has
-     * straightened to this bend.
+     * other, hits the ground after this long, and has straightened to this bend.
      */
     static final float SPLIT_FALL_ANGLE = 1.37F;
     static final float SPLIT_FALL_DELAY = 1.2F;
     static final float SPLIT_IMPACT_TICKS = 7.5F;
-    static final float SPLIT_BOUNCE = 0.13F;
-    static final float SPLIT_BOUNCE_TICKS = 3.2F;
     static final float SPLIT_REST_TIP = 0.2F;
-    /** The top of the halves whips this much further as they hit the ground, and comes back (radians). */
-    static final float SPLIT_WHIP = 0.16F;
-    static final float SPLIT_WHIP_TICKS = 3.5F;
     /** The hands let go of the halves over this long once apart. */
     static final float SPLIT_LET_GO_TICKS = 5.0F;
     /** The body goes limp as the tear comes down past the neck (where the hinge is, pixels, and over how far). */

@@ -194,10 +194,10 @@ final class SplitSteps {
             // The ground under them dug away: they fall onto what is below (two blocks down).
             steps.add(new Step(name + "-dig", 0, () -> {
                 DevGame.command(mc, format("fill %d %d %d %d %d %d minecraft:air", (int) X - 4, (int) Y - 2, (int) Z - 1, (int) X + 4, (int) Y - 1, (int) Z + 4));
-                DevAutoTest.waitUntil("the halves fallen two blocks", 60, () -> SplitRemains.lowestDrop() < -1.9);
+                DevAutoTest.waitUntil("the halves fallen two blocks", 60, () -> SplitRemains.lowest() < -1.6 && SplitRemains.areStill());
             }));
             steps.add(new Step(name + "-dug", 10, () -> {
-                double drop = SplitRemains.lowestDrop();
+                double drop = SplitRemains.lowest();
                 if (drop < -2.1) DevAutoTest.fail("a half fell through the ground below, " + drop + " blocks");
                 // The blood on the ground dug away fell too, onto what is below.
                 int floating = Blood.floatingSplatters(mc.level);

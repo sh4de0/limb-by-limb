@@ -7,6 +7,8 @@ import fr.limbbylimb.client.gore.Blood;
 import fr.limbbylimb.client.gore.HeadGear;
 import fr.limbbylimb.client.gore.HeadPlacement;
 import fr.limbbylimb.client.gore.SeveredLimbDrawing;
+import fr.limbbylimb.client.gore.SplitLanding;
+import fr.limbbylimb.client.gore.SplitRemains;
 import fr.limbbylimb.client.gore.TearEffects;
 import fr.limbbylimb.client.limb.LimbPresence;
 import fr.limbbylimb.grab.GrabGeometry;
@@ -402,8 +404,13 @@ public final class GrabClient {
         }
         for (float side : new float[] {1.0F, -1.0F}) {
             if (ticks != Mth.ceil(SplitMotion.impact(side, hold.heldId))) continue;
+            // Drawn, its halves fall and land on their own.
+            if (SplitRemains.hides(held)) continue;
             GrabScene scene = GrabScene.compute(hold, grabber, held, 1.0F);
-            if (scene.split() != null) landing(held.level(), scene, side, kind, gore);
+            SplitPose split = scene.split();
+            if (split == null) continue;
+            SplitLanding.play(held.level(), side, kind, gore, split.top(),
+                    at -> scene.heldFrame().toWorld(split.place(side, at.x, at.y, at.z, new Vector3f())));
         }
     }
 
@@ -506,27 +513,6 @@ public final class GrabClient {
             }
             // The body holding on between two gives: nothing new to hear.
             case SKULL_HOLD, RIBS_HOLD -> {}
-        }
-    }
-
-    /** The half {@code side} of {@code scene}'s body hitting the ground, all along: heavy, wet, blood thrown up from the cut. */
-    private static void landing(Level level, GrabScene scene, float side, BodyKind kind, boolean gore) {
-        SplitPose split = scene.split();
-        Vec3 at = scene.heldFrame().toWorld(split.place(side, 0.0F, split.top() + 9.0F, 0.0F, new Vector3f()));
-        float pitch = side > 0.0F ? 0.5F : 0.56F;
-        if (gore) {
-            playAt(level, at, SoundEvents.MUD_FALL, 1.0F, pitch);
-            playAt(level, at, SoundEvents.SLIME_SQUISH, 0.7F, pitch + 0.05F);
-            playAt(level, at, SoundEvents.BONE_BLOCK_STEP, 0.5F, pitch + 0.1F);
-            for (float y : new float[] {split.top() + 4.0F, split.top() + 11.0F, split.top() + 17.0F}) {
-                Vec3 from = scene.heldFrame().toWorld(split.place(side, -side * 0.3F, y, 0.0F, new Vector3f()));
-                Vec3 out = scene.heldFrame().toWorld(split.place(side, -side * 4.0F, y - 2.0F, 0.0F, new Vector3f())).subtract(from);
-                Blood.burst(from, out, Vec3.ZERO, 4, y < split.top() + 5.0F ? 0 : 1);
-            }
-        } else if (!kind.bleeds()) {
-            playAt(level, at, SoundEvents.BONE_BLOCK_STEP, 0.90F, pitch + 0.1F);
-        } else {
-            playAt(level, at, SoundEvents.WOOL_HIT, 0.85F, pitch);
         }
     }
 

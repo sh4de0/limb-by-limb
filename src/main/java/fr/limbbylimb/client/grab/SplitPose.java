@@ -1,5 +1,6 @@
 package fr.limbbylimb.client.grab;
 
+import fr.limbbylimb.grab.GrabTuning;
 import fr.limbbylimb.limb.Limb;
 import net.minecraft.util.Mth;
 import org.joml.Matrix3f;
@@ -19,8 +20,9 @@ import java.util.function.Predicate;
  * that the turn of the half grows from 0 at the hinge to the tip's at the top, along its length.
  * The bend keeps lengths along the cut (a point at a distance from the cut stays at that distance from
  * the bent cut). Ahead of the hinge the body is already cracked ({@link #crack}): the halves barely apart
- * there, along the torn edge. Once the hinge has reached the crotch the halves are apart, and each falls
- * to its side, turned about the outer edge of its foot, and kept off the ground ({@link #restOnGround}).
+ * there, along the torn edge. Once the hinge has reached the crotch the halves are apart, and each starts to fall
+ * to its side, turned about the outer edge of its foot, and kept off the ground ({@link #restOnGround}): where the grabber's hands
+ * let go of them, and where a client that sees them later has them start their own fall ({@link #isFree}).
  *
  * <p>The tear is not clean: its edge wanders and zigzags about the middle ({@link #skinEdge}, the two
  * halves fitting together like torn paper), the clothes over the skin torn on an edge of their own
@@ -62,7 +64,6 @@ public final class SplitPose {
     private final float tip;
     private final float fallLeft;
     private final float fallRight;
-    private final boolean laid;
     private final int seed;
     private final float time;
     private final float length;
@@ -79,18 +80,16 @@ public final class SplitPose {
      * @param tip       how far the top of each half has turned away from the other (radians)
      * @param fallLeft  how far the body's left half has fallen to its side, once apart (radians)
      * @param fallRight the same for its right half
-     * @param laid      whether the halves have come to rest on the ground
      * @param seed      picks the torn edge and the strands (the body's own)
      * @param time      ticks since the split began, for the strands
      */
-    SplitPose(float shift, float hinge, float crack, float tip, float fallLeft, float fallRight, boolean laid, int seed, float time) {
+    SplitPose(float shift, float hinge, float crack, float tip, float fallLeft, float fallRight, int seed, float time) {
         this.shift = shift;
         this.hinge = hinge + shift;
         this.crack = Math.max(hinge, crack) + shift;
         this.tip = tip;
         this.fallLeft = fallLeft;
         this.fallRight = fallRight;
-        this.laid = laid;
         this.seed = seed;
         this.time = time;
         this.length = Math.max(0.0F, hinge - TOP);
@@ -122,9 +121,23 @@ public final class SplitPose {
         return hinge >= CROTCH + shift;
     }
 
-    /** Whether the halves lie on the ground, still: what is drawn from then on stays as it is. */
-    public boolean isLaid() {
-        return laid;
+    /** Whether the halves are free of each other: from then on each falls on its own ({@code client.gore.SplitRemains}). */
+    public boolean isFree() {
+        return time >= GrabTuning.SPLIT_APART_TICK;
+    }
+
+    /** The same tear, its halves not bent nor fallen: what is cut so can be bent afterwards. */
+    public SplitPose straight() {
+        return new SplitPose(shift, hinge - shift, crack - shift, 0.0F, 0.0F, 0.0F, seed, time);
+    }
+
+    /** The top of the torso, where the neck is, and the crotch (model pixels). */
+    public float neck() {
+        return shift;
+    }
+
+    public float crotch() {
+        return CROTCH + shift;
     }
 
     public int seed() {
