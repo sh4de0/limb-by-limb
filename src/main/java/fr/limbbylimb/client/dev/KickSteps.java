@@ -162,6 +162,9 @@ final class KickSteps {
             steps.add(new Step(name + "-clear", 10, () -> clear(mc)));
             steps.add(new Step(name, 0, () -> {
                 DevGame.command(mc, format("tp %s %.2f %.2f %.2f 0 25", GUEST, X - 6.0, Y, Z - 5.0));
+                DevAutoTest.waitUntil("the guest back at the start", 100, () -> GrabSteps.other(mc) != null && GrabSteps.other(mc).getZ() < Z - 4.0);
+            }));
+            steps.add(new Step(name + "-lay", 0, () -> {
                 lay(mc);
                 // The guest goes once they lie still.
                 DevAutoTest.waitUntil("the guest among the limbs", TIMEOUT, () -> limbs(mc).size() == 3 && GrabSteps.other(mc) != null && GrabSteps.other(mc).getZ() > Z - 1.0);
