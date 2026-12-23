@@ -399,7 +399,7 @@ final class VillagerSteps {
         DevCamera.lookAt(null, Vec3.ZERO);
         mc.options.fov().set(fov);
         mc.options.setCameraType(CameraType.FIRST_PERSON);
-        if (GrabClient.timing(mc.player) != null) DevAutoTest.press(KeyBindings.GRAB);
+        // Killing the one held ends the hold: the key would grab the next body summoned.
         DevGame.command(mc, "kill @e[tag=" + TAG + "]");
         DevGame.command(mc, "kill @e[type=limbbylimb:severed_limb]");
         DevGame.command(mc, "kill @e[type=minecraft:item]");
