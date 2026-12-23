@@ -16,7 +16,7 @@ public final class LeggedModels {
     /** {@code model}'s parts, null if it is built like a player. */
     @Nullable
     public static LeggedParts of(Model<?> model) {
-        return model instanceof CreeperModel creeper ? creeper(creeper.root()) : null;
+        return model instanceof CreeperModel creeper && creeper.root().hasChild("body") ? creeper(creeper.root()) : null;
     }
 
     private static LeggedParts creeper(ModelPart root) {

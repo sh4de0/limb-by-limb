@@ -23,6 +23,16 @@ public record SpiderParts(ModelPart root, ModelPart head, ModelPart thorax, Mode
     public static SpiderParts of(Object model) {
         if (!(model instanceof SpiderModel)) return null;
         ModelPart root = ((SpiderModel) model).root();
+        // Another mod's spider may have no such trunk: the game only asks for its head and legs.
+        return root.hasChild("body0") && root.hasChild("body1") ? of(root) : null;
+    }
+
+    /** Those of the game's own model, whatever a resource pack draws instead. */
+    public static SpiderParts vanilla() {
+        return of(SpiderModel.createSpiderBodyLayer().bakeRoot());
+    }
+
+    private static SpiderParts of(ModelPart root) {
         ModelPart[] legs = new ModelPart[SpiderBody.LEGS];
         for (int leg = 0; leg < legs.length; leg++) legs[leg] = root.getChild(LEGS[leg]);
         return new SpiderParts(root, root.getChild("head"), root.getChild("body0"), root.getChild("body1"), legs);

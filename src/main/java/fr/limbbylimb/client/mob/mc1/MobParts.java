@@ -38,12 +38,12 @@ public record MobParts(@Nullable ModelPart root, ModelPart head, ModelPart body,
             return new MobParts(illager.root(), illager.getHead(), illager.root().getChild("body"), parts.limbbylimb$rightArm(),
                     parts.limbbylimb$leftArm(), parts.limbbylimb$rightLeg(), parts.limbbylimb$leftLeg(), parts.limbbylimb$crossedArms(), null);
         }
-        if (model instanceof IronGolemModel<?> golem) {
+        if (model instanceof IronGolemModel<?> golem && golem.root().hasChild("body")) {
             ModelPart root = golem.root();
             return new MobParts(root, root.getChild("head"), root.getChild("body"), root.getChild("right_arm"), root.getChild("left_arm"),
                     root.getChild("right_leg"), root.getChild("left_leg"), null, null);
         }
-        if (model instanceof CreeperModel<?> creeper) {
+        if (model instanceof CreeperModel<?> creeper && creeper.root().hasChild("body")) {
             // Its feet stand for limbs: the front ones for arms.
             ModelPart root = creeper.root();
             return new MobParts(root, root.getChild("head"), root.getChild("body"), root.getChild("right_front_leg"), root.getChild("left_front_leg"),

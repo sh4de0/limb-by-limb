@@ -60,7 +60,13 @@ public final class SpiderGore {
 
     /** The shape of the spider whose model's parts are {@code parts}, its limbs hanging, its head on its neck. */
     public static BodyShape shape(SpiderParts parts) {
-        return SHAPES.computeIfAbsent(parts.head(), head -> read(parts));
+        return SHAPES.computeIfAbsent(parts.head(), head -> read(hasBoxes(parts) ? parts : SpiderParts.vanilla()));
+    }
+
+    /** Not so once a resource pack's model has taken the place of vanilla's (Entity Model Features): its boxes are in parts of its own. */
+    private static boolean hasBoxes(SpiderParts parts) {
+        for (ModelPart leg : parts.legs()) if (ModelShapes.firstCube(leg) == null) return false;
+        return ModelShapes.firstCube(parts.head()) != null && ModelShapes.firstCube(parts.thorax()) != null;
     }
 
     private static BodyShape read(SpiderParts parts) {
