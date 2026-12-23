@@ -11,6 +11,7 @@
     "PlayerMixin"
   ],
   "client": [
+    ${vertex_ended_by_next ? '"client.BufferBuilderMixin",' : ''}
     "client.ClientLevelMixin",
     "client.HiddenBodyMixin",
     "client.GameRendererMixin",
