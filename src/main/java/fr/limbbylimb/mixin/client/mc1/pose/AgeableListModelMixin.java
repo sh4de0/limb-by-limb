@@ -9,6 +9,7 @@ import fr.limbbylimb.client.gore.mc1.Stumps;
 import fr.limbbylimb.client.grab.mc1.GrabPose;
 import fr.limbbylimb.client.mob.ModelChanges;
 import fr.limbbylimb.client.mob.mc1.MobModels;
+import fr.limbbylimb.client.pose.BentBody;
 import fr.limbbylimb.client.pose.LimbPose;
 import fr.limbbylimb.client.pose.mc1.BentLimbs;
 import fr.limbbylimb.client.render.mc1.EntityFrame;
@@ -24,7 +25,7 @@ import org.spongepowered.asm.mixin.Unique;
  * without its missing parts ({@link BentLimbs#hideMissing}, {@link MobModels#draw}), without the parts
  * the first-person body must not show ({@link FirstPersonBody#hideParts}), without the head and torso of a
  * body being split in half ({@link GrabPose#hideSplit}), and a player's posed limbs
- * hidden for vanilla's draw then drawn bent ({@link BentLimbs#drawBent}); what a split body wears has its head
+ * hidden for vanilla's draw then drawn bent ({@link BentLimbs#drawBent}), a corpse's too ({@link BentBody}); what a split body wears has its head
  * and torso drawn cut apart too ({@link Stumps#submitWorn}). All of it put back afterwards:
  * the models are shared. One mixin, so that it is done in this order. Twin of the three
  * {@code ModelFeatureRendererMixin}s of 26.x ({@code mc26.pose}, {@code mc26.body}, {@code mc26.mob}).
@@ -63,12 +64,21 @@ public abstract class AgeableListModelMixin {
         if (pose != null) split = GrabPose.hideTorn(frame, model, limb -> BentLimbs.part(model, limb), limb -> BentLimbs.outerLayer(model, limb), split);
         boolean[] bentParts = BentLimbs.newHiddenParts();
         boolean bent = pose != null && BentLimbs.hideBent(model, pose, bentParts);
+        // A corpse, folded where it lies so.
+        BentBody corpse = BentBody.hide(frame.body().bends(), limb -> BentLimbs.part(model, limb), limb -> BentLimbs.outerLayer(model, limb), model.body,
+                model instanceof PlayerModel<?> player ? player.jacket : null);
         boolean firstPerson = FirstPersonBody.hideParts(model, frame);
         try {
             vanilla.run();
         } finally {
             if (firstPerson) FirstPersonBody.restoreParts(model);
             if (bent) BentLimbs.drawBent(model, pose, bentParts, poseStack, buffer, light, overlay, color);
+            if (corpse != null) {
+                poseStack.pushPose();
+                if (model.young) Stumps.babyBody(model, poseStack);
+                corpse.draw(null, poseStack, buffer, light, overlay, color);
+                poseStack.popPose();
+            }
             if (split != null) split.undo();
             if (missing != null) missing.undo();
             if (GrabPose.split(frame) != null) Stumps.submitWorn(frame, model, poseStack, buffer, light, overlay, color);

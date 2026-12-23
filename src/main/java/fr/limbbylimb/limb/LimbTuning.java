@@ -9,6 +9,9 @@ public final class LimbTuning {
 
     private LimbTuning() {}
 
+    /** How far down a torso its waist is, where a dead body folds (share of its height). */
+    public static final float WAIST = 7.0F / 12.0F;
+
     // --- Thrown off the body ---
 
     /** Away from the body, from the shoulder or hip it was torn from. */

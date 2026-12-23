@@ -13,6 +13,7 @@ import fr.limbbylimb.client.gore.mc1.Stumps;
 import fr.limbbylimb.client.grab.mc1.GrabPose;
 import fr.limbbylimb.client.mob.mc1.MobLimbs;
 import fr.limbbylimb.client.mob.mc1.MobModels;
+import fr.limbbylimb.client.pose.BodyBends;
 import fr.limbbylimb.client.render.Poses;
 import fr.limbbylimb.client.render.mc1.EntityFrame;
 import net.minecraft.client.model.PlayerModel;
@@ -44,7 +45,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * turned as it lies instead of all that. Once
  * vanilla posed the model, the stumps of its missing limbs are drawn with it ({@link Stumps},
  * {@link MobModels#submit}); its layers then leave out what the frame hides (what sits on a missing head,
- * what the first-person body must not show). Twin of {@code mc26.gore.LivingEntityRendererMixin}.
+ * what the first-person body must not show), and a folded corpse's cape and wings hang from its shoulders. Twin of {@code mc26.gore.LivingEntityRendererMixin}.
  */
 @Mixin(LivingEntityRenderer.class)
 public abstract class LivingEntityRendererMixin {
@@ -169,6 +170,13 @@ public abstract class LivingEntityRendererMixin {
             if (GrabPose.split(frame) != null && (layer instanceof CapeLayer || layer instanceof ElytraLayer<?, ?>)) return;
             buffers = GrabPose.layerBuffers(frame, buffers);
         }
+        BodyBends bends = frame == null ? null : frame.body().bends();
+        boolean fromShoulders = bends != null && (layer instanceof CapeLayer || layer instanceof ElytraLayer<?, ?>);
+        if (fromShoulders) {
+            poseStack.pushPose();
+            bends.turnUpper(poseStack);
+        }
         original.call(layer, poseStack, buffers, light, entity, limbSwing, limbSwingAmount, partialTick, ageInTicks, netHeadYaw, headPitch);
+        if (fromShoulders) poseStack.popPose();
     }
 }

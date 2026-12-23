@@ -38,6 +38,14 @@ public final class BodyPose {
     float settled;
     /** How far each part is moved from there along the body's depth, towards its back (model pixels). */
     final float[] depths = new float[PARTS];
+    /** How far each elbow and knee is bent (radians, by {@link Limb#LIMBS}): 0 straight, positive the way it goes, an elbow forwards, a knee backwards. */
+    final float[] bend = new float[Limb.LIMBS.size()];
+    /**
+     * The upper torso's turn from the pelvis, in the torso's own space: folded at the waist. The pelvis is
+     * where {@link #turn} has the body, its legs with it; the arms and the neck, turned and placed above as
+     * if the waist were straight, go with the upper torso.
+     */
+    final Quaternionf waist = new Quaternionf();
     /** When it was taken (the corpses' clock). */
     float time;
 
@@ -60,6 +68,8 @@ public final class BodyPose {
             copy.pivots[i] = pivots[i].clone();
         }
         System.arraycopy(depths, 0, copy.depths, 0, PARTS);
+        System.arraycopy(bend, 0, copy.bend, 0, bend.length);
+        copy.waist.set(waist);
         copy.settled = settled;
         copy.time = time;
         return copy;

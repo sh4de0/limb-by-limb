@@ -12,10 +12,14 @@ import fr.limbbylimb.client.gore.mc26.Stumps;
 import fr.limbbylimb.client.grab.mc26.GrabPose;
 import fr.limbbylimb.client.mob.mc26.MobLimbs;
 import fr.limbbylimb.client.mob.mc26.MobModels;
+import fr.limbbylimb.client.pose.BodyBends;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.entity.layers.WingsLayer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import org.spongepowered.asm.mixin.Mixin;
@@ -77,6 +81,22 @@ public abstract class LivingEntityRendererMixin {
     private void limbbylimb$turnBody(LivingEntityRenderer<?, ?, ?> renderer, LivingEntityRenderState state, PoseStack poseStack, float bodyRot,
                                      float entityScale, Operation<Void> original) {
         CorpseStates.of(state).turn(poseStack, () -> original.call(renderer, state, poseStack, bodyRot, entityScale));
+    }
+
+    /** The wings of a corpse folded at its waist hang from its shoulders (its cape is a part of a model, bent as one). */
+    @WrapOperation(method = "submit", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/entity/layers/RenderLayer;submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/client/renderer/entity/state/EntityRenderState;FF)V"))
+    private void limbbylimb$wings(RenderLayer<?, ?> layer, PoseStack poseStack, SubmitNodeCollector collector, int light, EntityRenderState state,
+                                  float yRot, float xRot, Operation<Void> original) {
+        BodyBends bends = layer instanceof WingsLayer<?, ?> && state instanceof LivingEntityRenderState living ? CorpseStates.of(living).bends() : null;
+        if (bends == null) {
+            original.call(layer, poseStack, collector, light, state, yRot, xRot);
+            return;
+        }
+        poseStack.pushPose();
+        bends.turnUpper(poseStack);
+        original.call(layer, poseStack, collector, light, state, yRot, xRot);
+        poseStack.popPose();
     }
 
     @Inject(method = "submit", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/model/EntityModel;setupAnim(Ljava/lang/Object;)V",

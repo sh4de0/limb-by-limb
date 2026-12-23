@@ -1,6 +1,7 @@
 package fr.limbbylimb.client.corpse;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import fr.limbbylimb.client.pose.BodyBends;
 import fr.limbbylimb.limb.Limb;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.world.entity.LivingEntity;
@@ -9,6 +10,8 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
+import java.util.List;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -25,14 +28,22 @@ public final class DrawnBody {
         DrawnBody limbbylimb$drawnBody();
     }
 
-    /** Which way is down in a corpse's model, and how far that way the ground is (model pixels). */
-    public record Lying(Vector3f down, float ground) {}
+    /** Which way is down in a corpse's model, how far that way the ground is (model pixels), and where the body is bent. */
+    public record Lying(Vector3f down, float ground, BodyBends bends) {}
+
+    /** What hangs from the upper torso. */
+    private static final List<Limb> UPPER = List.of(Limb.HEAD, Limb.RIGHT_ARM, Limb.LEFT_ARM);
+    @Nullable
+    private static BiConsumer<LivingEntity, BodyPose> testPose;
 
     @Nullable
     private Corpse corpse;
     private float partialTick;
     @Nullable
     private BodyPose noted;
+    /** Where a corpse is bent this frame, once its own model, the first, is posed. */
+    @Nullable
+    private BodyBends bends;
 
     /** The game starts drawing {@code entity} at {@code partialTick}. */
     public void begin(LivingEntity entity, float partialTick) {
@@ -40,6 +51,7 @@ public final class DrawnBody {
         corpse = Corpses.of(entity);
         // The dead player themself is still read for their first-person hands.
         if (corpse != null && corpse.body != entity) corpse = null;
+        bends = null;
         noted = corpse == null ? Corpses.lastDrawn(entity, partialTick) : null;
         if (corpse != null) corpse.draws++;
     }
@@ -50,7 +62,7 @@ public final class DrawnBody {
 
     /** Where a corpse's model is placed (world). */
     public Vec3 place() {
-        return corpse.pose(partialTick).place;
+        return pose().place;
     }
 
     /** The model of a body that is no corpse is placed at {@code x}, {@code y}, {@code z} (world), everything taken into account. */
@@ -61,7 +73,7 @@ public final class DrawnBody {
     /** In place of {@code vanilla}, which turns the model (from its feet) by its body's yaw, its swimming, its death. */
     public void turn(PoseStack poseStack, Runnable vanilla) {
         if (corpse != null) {
-            corpse.pose(partialTick).applyRoot(poseStack);
+            pose().applyRoot(poseStack);
             return;
         }
         if (noted == null) {
@@ -75,7 +87,28 @@ public final class DrawnBody {
 
     /** A model of a corpse has been posed by the game: posed as the corpse lies, each part handed to {@code remember} first. */
     public void pose(Function<Limb, ModelPart> parts, ModelPart torso, Consumer<ModelPart> remember) {
-        if (corpse != null) corpse.pose(partialTick).applyParts(parts, torso, remember);
+        if (corpse == null) return;
+        BodyPose pose = pose();
+        pose.applyParts(parts, torso, remember);
+        if (bends == null) bends = BodyBends.of(pose.bend, pose.waist, parts, torso);
+        for (Limb part : UPPER) bends.carry(parts.apply(part));
+    }
+
+    /** Where a corpse is bent, its model posed; null for any other body. */
+    @Nullable
+    public BodyBends bends() {
+        return bends;
+    }
+
+    private BodyPose pose() {
+        BodyPose pose = corpse.pose(partialTick);
+        if (testPose != null) testPose.accept(corpse.body, pose);
+        return pose;
+    }
+
+    /** For the automatic test: changes how each corpse lies, whatever its {@link Corpse} says; null: nothing. */
+    public static void setTestPose(@Nullable BiConsumer<LivingEntity, BodyPose> pose) {
+        testPose = pose;
     }
 
     /** The body's own model is posed, as it will be drawn. */
@@ -87,8 +120,8 @@ public final class DrawnBody {
     @Nullable
     public Lying lying() {
         if (corpse == null) return null;
-        corpse.pose(partialTick);
+        pose();
         Vector3f down = new Vector3f();
-        return new Lying(down, corpse.down(down));
+        return new Lying(down, corpse.down(down), bends == null ? BodyBends.NONE : bends);
     }
 }

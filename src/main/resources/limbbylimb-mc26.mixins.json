@@ -16,6 +16,7 @@
     "client.mc26.pose.AvatarRendererMixin",
     "client.mc26.pose.AvatarRenderStateMixin",
     "client.mc26.pose.FirstPersonHandsMixin",
+    "client.mc26.pose.ItemInHandLayerMixin",
     "client.mc26.pose.ModelFeatureRendererMixin",
     "client.mc26.pose.PlayerModelMixin",
     "client.mc26.dev.CameraMixin",
