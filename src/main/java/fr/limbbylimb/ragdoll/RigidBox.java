@@ -58,6 +58,8 @@ public final class RigidBox {
     private double iyz;
 
     boolean held;
+    /** Whether it is at the surface of a fluid, this tick. */
+    boolean floats;
     /** What pulls it down, this tick (blocks per tick, per tick). */
     double gravity;
 

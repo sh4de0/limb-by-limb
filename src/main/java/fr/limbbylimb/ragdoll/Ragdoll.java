@@ -241,10 +241,12 @@ public final class Ragdoll {
     private static void fluid(RagdollWorld world, RigidBox box, double ticks) {
         double gravity = RagdollTuning.GRAVITY;
         box.slow(1.0 - RagdollTuning.AIR_DRAG * ticks, 1.0 - RagdollTuning.SPIN_DRAG * ticks);
+        box.floats = false;
         double top = world.fluidTop(box.x, box.y - box.hull.reach[1] * 0.9, box.z);
         if (top == top) {
             double under = Math.min(1.0, (top - box.y + box.hull.reach[1]) / (2.0 * box.hull.reach[1]));
             gravity *= 1.0 - RagdollTuning.BUOYANCY * under;
+            box.floats = under < 1.0;
             double kept = 1.0 - RagdollTuning.FLUID_DRAG * under * ticks;
             box.slow(kept, kept);
         }
@@ -363,9 +365,12 @@ public final class Ragdoll {
     /** Hardly moving for a while, it settles: what still stirs dies out, then it sleeps. */
     private void rest() {
         double most = 0.0;
-        for (RigidBox box : boxes) most = Math.max(most, box.moved());
-        // Settling, only a real start wakes it: nothing under it any more, or someone.
-        calm = most < RagdollTuning.CALM_SPEED * size ? calm + 1 : 0;
+        boolean borne = false;
+        for (RigidBox box : boxes) {
+            most = Math.max(most, box.moved());
+            borne |= box.held || box.floats;
+        }
+        calm = borne && most < RagdollTuning.CALM_SPEED * size ? calm + 1 : 0;
         if (calm < RagdollTuning.CALM_TICKS + RagdollTuning.SETTLE_TICKS) return;
         asleep = true;
         sleptFor = 0;

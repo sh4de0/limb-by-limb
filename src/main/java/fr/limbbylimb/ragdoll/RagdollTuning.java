@@ -59,7 +59,7 @@ public final class RagdollTuning {
     // --- Fluids ---
 
     /** Weight carried by the fluid, whole under water: a little more than its own, it floats. */
-    static final double BUOYANCY = 1.06;
+    static final double BUOYANCY = 1.3;
     static final double FLUID_DRAG = 0.14;
 
     // --- Shares of a body's mass ---

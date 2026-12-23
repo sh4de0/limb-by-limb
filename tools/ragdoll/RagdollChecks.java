@@ -412,6 +412,7 @@ public final class RagdollChecks {
             Thing t = body(0.0, 0.5, 0.0, standing(0.0), 1.0, 0);
             Run run = run(t, pool, 900, null);
             report(run, 0.03, String.format(Locale.ROOT, "middle at %.2f under a surface at 3", run.end.y));
+            expect(run.end.y > 2.3, "does not float up");
         }
         for (double size : new double[] {0.5, 1.6, 6.0}) {
             if (!wants("size " + size)) continue;
