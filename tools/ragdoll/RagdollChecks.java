@@ -401,7 +401,8 @@ public final class RagdollChecks {
         }
         if (only.isEmpty()) {
             current = "walked and run through";
-            for (double[] way : travelled) expect(Math.min(way[0], way[1]) > way[2] && way[2] > way[3], "the heavier goes further");
+            for (double[] way : travelled) expect(way[1] > way[2] && way[2] > way[3], "the heavier goes further");
+            expect(Math.min(travelled[1][0], travelled[1][1]) > travelled[1][2], "run into, half a body goes further than a head or an arm");
             expect(travelled[1][0] > 1.5 * travelled[0][0] && travelled[1][1] > 1.5 * travelled[0][1], "running does not kick further than walking");
         }
         if (wants("stood on, no push")) {

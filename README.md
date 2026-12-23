@@ -21,7 +21,8 @@ official page. This repository holds the source code, the issues and the
   skull, and it is torn in two down the middle, spine and all, each half bending away as the tear runs
   down; the halves fall to either side and lie there, the cut showing.
 - **Blood** that spurts, runs down walls and pools on the ground (can be turned off).
-- **Severed limbs** that fly off, bounce and lie on the ground for a minute.
+- **Ragdolls**: torn-off limbs and heads, beheaded bodies and split halves fall, fold over edges and tumble down steps. Walk
+  into a head to kick it, into a body to shove it along. They lie there for a minute.
 - **Missing limbs matter**: hop on one leg, crawl without legs, no move at all without limbs; a mob
   without arms cannot hit, and drops its bow.
 - **Mobs** built like a player: zombies, skeletons (bone, no blood), piglins, illagers, endermen, and

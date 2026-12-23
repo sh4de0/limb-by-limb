@@ -5,6 +5,15 @@ Every release of Limb by Limb, newest first. Changes waiting for the next releas
 
 ## Unreleased
 
+The server and every player must have the same version.
+
+### Added
+- **Ragdolls**: whatever the mod leaves behind falls, folds and slides with the ground, bent at the waist, the elbows and
+  the knees: a body without its head, the halves of a split body, torn-off arms, legs and heads. Nothing floats
+  over an edge any more, and it falls on when the block under it goes.
+- Players move them by walking into them: a head, an arm or a leg is kicked away, further at a run, a whole body
+  or half of one is shoved along. They never block nor slow anyone.
+
 ## 0.3.0
 
 The server and every player must have the same version: tearing takes longer than in 0.2.1, and each
