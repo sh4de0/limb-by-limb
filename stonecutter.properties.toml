@@ -2,7 +2,7 @@
 mod.id = "limbbylimb"
 mod.name = "Limb by Limb"
 mod.group = "fr.limbbylimb"
-mod.version = "0.3.0"
+mod.version = "0.4.0"
 mod.license = "LGPL-3.0-only"
 mod.homepage = "https://www.curseforge.com/minecraft/mc-mods/limb-by-limb"
 mod.sources = "https://github.com/sh4de0/limb-by-limb"
