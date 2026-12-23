@@ -540,8 +540,8 @@ public final class GrabClient {
             for (Entity entity : level.entitiesForRendering()) {
                 if (!(entity instanceof SeveredLimb severed) || severed.limb() != hold.tearing || severed.tickCount > GrabAnimationTuning.HAND_OVER_TICKS
                         || !severed.owner().equals(held.getUUID())) continue;
-                HeadPlacement at = GrabScene.compute(hold, grabber, held, partialTick).snappedLimb(SeveredLimbDrawing.center(severed));
-                if (at != null) SeveredLimbDrawing.goOnFrom(severed, at.center(), at.rotation());
+                HeadPlacement at = GrabScene.compute(hold, grabber, held, partialTick).snappedLimb(SeveredLimbDrawing.drawnPoint(severed));
+                if (at != null) SeveredLimbDrawing.goOnFrom(severed, at.center(), at.rotation(), partialTick);
                 hold.limbHandedOver = true;
                 break;
             }

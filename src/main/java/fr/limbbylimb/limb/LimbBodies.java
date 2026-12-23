@@ -48,6 +48,13 @@ public final class LimbBodies {
         return null;
     }
 
+    /** How thick and long the limbs of {@code entity} are. */
+    public static LimbBuild build(Entity entity) {
+        if (entity instanceof AbstractSkeleton) return LimbBuild.SKELETON;
+        if (entity instanceof EnderMan) return LimbBuild.ENDERMAN;
+        return entity instanceof ArmorStand ? LimbBuild.ARMOR_STAND : LimbBuild.PLAYER;
+    }
+
     public static boolean canLoseLimbs(Entity entity) {
         return kind(entity) != null;
     }

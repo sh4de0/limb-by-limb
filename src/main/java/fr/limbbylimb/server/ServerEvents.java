@@ -46,6 +46,7 @@ public final class ServerEvents {
     public static void onServerTickEnd(MinecraftServer server) {
         Grabs.tick(server);
         EntityLimbs.tick();
+        PlayerSteps.tick(server);
     }
 
     /** Forget what was kept for this player. */
@@ -54,5 +55,6 @@ public final class ServerEvents {
         DecapitationDeaths.forget(player);
         Grabs.letGo(player);
         EntityLimbs.forget(player);
+        PlayerSteps.forget(player);
     }
 }

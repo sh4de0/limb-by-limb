@@ -16,7 +16,9 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.joml.Vector3fc;
 
 import java.util.Collection;
 
@@ -44,8 +46,7 @@ final class Dismemberment {
                 throwHeadUp(body, frame, random, lifetime);
                 continue;
             }
-            Vector3f middle = new Vector3f(limb.pivot()).add(limb.axisX(false), (limb.tearY() + limb.endY()) / 2.0F, 0.0F);
-            Vec3 at = frame.toWorld(middle).subtract(0.0, SeveredLimb.halfThickness(limb), 0.0);
+            Vec3 at = frame.toWorld(new Vector3f(limb.pivot()).add(limb.axisX(false), placeY(body, limb), 0.0F));
             Vec3 side = frame.right().scale(limb.isRight() ? 1.0 : -1.0);
             // Arms fly off sideways; legs drop and kick out a little, forwards or back.
             Vec3 away = limb.isArm() ? side : side.scale(0.4).add(frame.forward().scale(random.nextDouble() - 0.5));
@@ -53,10 +54,7 @@ final class Dismemberment {
                     .add(0.0, LimbTuning.THROW_UP, 0.0)
                     .add(spread(random), spread(random), spread(random))
                     .add(body.getDeltaMovement().scale(LimbTuning.CARRIED_MOTION));
-            SeveredLimb severed = SeveredLimb.create(level, body, limb, at, motion, body.yBodyRot, lifetime);
-            // Against a wall the limb's place may be inside it: start from the middle of the body instead.
-            if (!level.noCollision(severed)) severed.setPos(body.getX(), at.y, body.getZ());
-            level.addFreshEntity(severed);
+            launch(SeveredLimb.create(level, body, limb, at, upright(frame), motion, lifetime), body);
         }
     }
 
@@ -66,16 +64,32 @@ final class Dismemberment {
      */
     static void pulledOff(LivingEntity body, Limb limb, BodyFrame frame, Vec3 carried) {
         Level level = body.level();
-        Vector3f middle = new Vector3f(GrabGeometry.pullDirection(limb)).mul((limb.tearY() + limb.endY()) / 2.0F + GrabTuning.TEAR_SNAP_PULL)
-                .add(limb.pivot());
-        Vec3 at = frame.toWorld(middle).subtract(0.0, SeveredLimb.halfThickness(limb), 0.0);
+        Vector3fc pull = GrabGeometry.pullDirection(limb);
+        // Stretched out along the pull.
+        Vector3f place = new Quaternionf().rotationTo(new Vector3f(0.0F, 1.0F, 0.0F), pull).transform(new Vector3f(limb.axisX(false), placeY(body, limb), 0.0F))
+                .add(new Vector3f(pull).mul(GrabTuning.TEAR_SNAP_PULL)).add(limb.pivot());
+        Quaternionf turn = upright(frame).mul(new Quaternionf().rotationTo(new Vector3f(0.0F, -1.0F, 0.0F), new Vector3f(-pull.x(), -pull.y(), pull.z())));
         Vec3 motion = GrabGeometry.toWorldDirection(frame, GrabGeometry.pullDirection(limb)).normalize()
                 .scale(GrabTuning.TEAR_THROW_SPEED)
                 .add(0.0, GrabTuning.TEAR_THROW_UP, 0.0)
                 .add(carried.scale(LimbTuning.CARRIED_MOTION));
-        SeveredLimb severed = SeveredLimb.create(level, body, limb, at, motion, frame.bodyYaw(), ServerConfig.severedLimbTicks());
-        if (!level.noCollision(severed)) severed.setPos(body.getX(), at.y, body.getZ());
-        level.addFreshEntity(severed);
+        launch(SeveredLimb.create(level, body, limb, frame.toWorld(place), turn, motion, ServerConfig.severedLimbTicks()), body);
+    }
+
+    /** Against a wall the limb's place may be inside it: it starts from the middle of the body instead. */
+    private static void launch(SeveredLimb severed, LivingEntity body) {
+        if (!body.level().noCollision(severed)) severed.setPos(body.getX(), severed.getY(), body.getZ());
+        body.level().addFreshEntity(severed);
+    }
+
+    /** How far down from the pivot of {@code limb} of {@code body} its place is once torn off (model pixels). */
+    private static float placeY(LivingEntity body, Limb limb) {
+        return LimbBodies.build(body).placeY(limb, LimbBodies.kind(body) != BodyKind.WOOD);
+    }
+
+    /** Hanging straight down from a body placed as {@code frame}. */
+    private static Quaternionf upright(BodyFrame frame) {
+        return new Quaternionf().rotationY((float) Math.toRadians(180.0F - frame.bodyYaw()));
     }
 
     /** The head off the limb command: up out of the neck, a little to one side, the spine whipping out after it. */
@@ -83,7 +97,7 @@ final class Dismemberment {
         double angle = random.nextDouble() * Math.PI * 2.0;
         Vec3 motion = new Vec3(Math.cos(angle) * LimbTuning.HEAD_THROW_SIDE, LimbTuning.HEAD_THROW_UP, Math.sin(angle) * LimbTuning.HEAD_THROW_SIDE)
                 .add(body.getDeltaMovement().scale(LimbTuning.CARRIED_MOTION));
-        spawnHead(body, frame.toWorld(new Vector3f(SeveredLimb.HEAD_CENTER).add(0.0F, LimbBodies.torsoTop(body), 0.0F)), motion, frame.bodyYaw(), lifetime);
+        spawnHead(body, frame.toWorld(new Vector3f(SeveredLimb.HEAD_CENTER).add(0.0F, LimbBodies.torsoTop(body), 0.0F)), motion, frame, lifetime);
     }
 
     /**
@@ -97,15 +111,11 @@ final class Dismemberment {
                 .scale(GrabTuning.HEAD_THROW_SPEED)
                 .add(0.0, GrabTuning.HEAD_THROW_UP, 0.0)
                 .add(carried.scale(LimbTuning.CARRIED_MOTION));
-        spawnHead(body, frame.toWorld(center), motion, frame.bodyYaw(), ServerConfig.severedLimbTicks());
+        spawnHead(body, frame.toWorld(center), motion, frame, ServerConfig.severedLimbTicks());
     }
 
-    private static void spawnHead(LivingEntity body, Vec3 center, Vec3 motion, float bodyYaw, int lifetime) {
-        Level level = body.level();
-        Vec3 at = center.subtract(0.0, SeveredLimb.halfThickness(Limb.HEAD), 0.0);
-        SeveredLimb head = SeveredLimb.create(level, body, Limb.HEAD, at, motion, bodyYaw, lifetime);
-        if (!level.noCollision(head)) head.setPos(body.getX(), at.y, body.getZ());
-        level.addFreshEntity(head);
+    private static void spawnHead(LivingEntity body, Vec3 center, Vec3 motion, BodyFrame frame, int lifetime) {
+        launch(SeveredLimb.create(body.level(), body, Limb.HEAD, center, upright(frame), motion, lifetime), body);
     }
 
     /**

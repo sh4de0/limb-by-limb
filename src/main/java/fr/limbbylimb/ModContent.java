@@ -17,8 +17,8 @@ public final class ModContent {
 
     /** Chunks within which clients track a severed limb. */
     private static final int SEVERED_LIMB_TRACKING_RANGE = 8;
-    /** Ticks between position updates: often, so that its bounces look the same everywhere. */
-    private static final int SEVERED_LIMB_UPDATE_INTERVAL = 2;
+    /** Never on its own: it says itself where it is ({@link SeveredLimb}), and nothing while it lies still. */
+    private static final int SEVERED_LIMB_UPDATE_INTERVAL = Integer.MAX_VALUE;
 
     private static Supplier<EntityType<SeveredLimb>> severedLimb;
 

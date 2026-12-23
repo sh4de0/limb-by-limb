@@ -4,7 +4,9 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import fr.limbbylimb.client.ClientConfig;
 import fr.limbbylimb.client.render.DrawTarget;
 import fr.limbbylimb.client.render.Poses;
+import fr.limbbylimb.limb.BodyKind;
 import fr.limbbylimb.limb.Limb;
+import fr.limbbylimb.limb.LimbRagdoll;
 import fr.limbbylimb.limb.SeveredLimb;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -44,12 +46,13 @@ public final class SeveredLimbDrawing {
 
     /**
      * A severed limb as it is drawn this frame: {@code limb} of a body shaped {@code shape} in {@code texture},
-     * its stump's variant {@code seed}, {@code scale} times a player's size, turned by {@code orientation}, its
-     * middle {@code height} above the entity's place (blocks); its joint's {@code bend} (radians), the way it
-     * goes ({@code drift}, blocks per tick), the time (ticks) and how far {@code gone} it is (0 to 1).
+     * its stump's variant {@code seed}, {@code scale} times a player's size, turned by {@code orientation}; how far
+     * below its place the ground it lies on is ({@code ground}, blocks; not a number: it lies on none); its joint's {@code bend}
+     * (radians, about the model's x), the way it goes ({@code drift}, blocks per tick), the time (ticks) and how far
+     * {@code gone} it is (0 to 1).
      */
     public record Piece(Limb limb, BodyShape shape, ResourceLocation texture, int seed, boolean gore, float scale, Quaternionfc orientation,
-                        float height, float ground, float bend, Vec3 drift, float time, float gone) {}
+                        float ground, float bend, Vec3 drift, float time, float gone) {}
 
     /** {@code severed} at {@code partialTick}, or null for a head with a spine (drawn with it by {@link HeadRenderer}). */
     @Nullable
@@ -57,30 +60,59 @@ public final class SeveredLimbDrawing {
         Limb limb = severed.limb();
         if (limb.isHead() && severed.bodyKind().isAlive()) return null;
         BodyLooks.Look look = BodyLooks.of(severed.owner());
-        // An elbow gives forwards, a knee backwards.
-        float bend = severed.bend(partialTick) * (limb.isArm() ? -1.0F : 1.0F);
-        float lying = lift(severed.getId()) - severed.sink(partialTick);
+        Quaternionf turn = severed.orientation(partialTick, new Quaternionf());
+        float bend = severed.bend(partialTick);
+        float ground = severed.onGround() ? (float) depth(severed, look.shape(), turn, bend) : Float.NaN;
+        // The model's x points the other way from the physics'.
         return new Piece(limb, look.shape(), look.texture(), severed.owner().hashCode(), ClientConfig.gore() && severed.bodyKind().bleeds(), severed.scale(),
-                severed.orientation(partialTick, new Quaternionf()), middleHeight(severed, look.shape(), partialTick) + lying,
-                severed.onGround() ? lying : Float.NaN, bend, severed.drift(partialTick), severed.tickCount + partialTick, severed.decay(partialTick));
+                turn, ground, -bend, severed.drift(partialTick), severed.tickCount + partialTick, severed.decay(partialTick));
     }
 
-    /** How high above its place the middle of {@code severed} is (blocks), as its body's {@code shape} makes it. */
-    static float middleHeight(SeveredLimb severed, BodyShape shape, float partialTick) {
-        return severed.middleHeight(partialTick, halfSize(severed.limb(), shape).mul(Limb.PIXEL * severed.scale()));
+    /**
+     * Where {@code severed} is drawn (world): its joint, or the middle of what has none. The physics know its size only
+     * roughly, and keep it a little off what it lies on: what is seen of it is let down onto it.
+     */
+    public static Vec3 place(SeveredLimb severed, float partialTick) {
+        Quaternionf turn = severed.orientation(partialTick, new Quaternionf());
+        float bend = severed.bend(partialTick);
+        double down = severed.depth(turn, bend) - depth(severed, BodyLooks.of(severed.owner()).shape(), turn, bend) - lift(severed.getId()) + severed.sink(partialTick);
+        return severed.place(partialTick).subtract(0.0, down, 0.0);
+    }
+
+    /** From where the game puts the entity in a frame to where it is drawn. */
+    public static Vec3 offset(SeveredLimb severed, float partialTick) {
+        return place(severed, partialTick).subtract(Mth.lerp(partialTick, severed.xOld, severed.getX()), Mth.lerp(partialTick, severed.yOld, severed.getY()),
+                Mth.lerp(partialTick, severed.zOld, severed.getZ()));
+    }
+
+    /** How far below its place its lowest corner is, as it is drawn (blocks). */
+    private static double depth(SeveredLimb severed, BodyShape shape, Quaternionf turn, float bend) {
+        double pixel = Limb.PIXEL * severed.scale();
+        Limb limb = severed.limb();
+        if (limb.isHead()) {
+            SkinMap head = shape.head();
+            float middle = SeveredLimb.HEAD_CENTER.y();
+            return LimbRagdoll.depth(turn, bend, pixel * (Math.max(-head.minX(), head.maxX()) + HAT_THICKNESS), pixel * (Math.max(-head.minZ(), head.maxZ()) + HAT_THICKNESS),
+                    pixel * (middle - head.minY() + HAT_THICKNESS), pixel * (head.maxY() - middle + HAT_THICKNESS), false);
+        }
+        BodyShape.LimbBox box = shape.limb(limb);
+        boolean bends = severed.bodyKind() != BodyKind.WOOD;
+        float layer = box.outer() == null ? 0.0F : Math.max(0.0F, box.outer().maxX() - box.x1());
+        float at = bends ? box.jointY(limb) : (box.tearY(limb) + box.bottom()) / 2.0F;
+        return LimbRagdoll.depth(turn, bend, pixel * ((box.x1() - box.x0()) / 2.0F + layer), pixel * ((box.z1() - box.z0()) / 2.0F + layer),
+                pixel * (at - box.tearY(limb)), pixel * (box.bottom() - at + layer), bends);
     }
 
     /** Draws {@code piece} at its entity's place. */
     public static void draw(Piece piece, int light, PoseStack poseStack, DrawTarget target) {
         TornMesh mesh = TornMesh.of(piece.limb(), piece.shape(), piece.seed(), TornMesh.Part.SEVERED, piece.gore());
         poseStack.pushPose();
-        poseStack.translate(0.0F, piece.height(), 0.0F);
         Poses.rotate(poseStack, piece.orientation());
         // Model space, as the living entity renderer turns it: x and y flipped, the player's scale (times the body's).
         float modelScale = Limb.PIXEL * 16.0F * piece.scale();
         poseStack.scale(-modelScale, -modelScale, modelScale);
-        Vector3fc center = mesh.center();
-        poseStack.translate(-center.x() / 16.0F, -center.y() / 16.0F, -center.z() / 16.0F);
+        Vector3fc place = place(mesh);
+        poseStack.translate(-place.x() / 16.0F, -place.y() / 16.0F, -place.z() / 16.0F);
         mesh = mesh.seenFrom(poseStack.last().pose());
         int overlay = OverlayTexture.NO_OVERLAY;
         int tint = decayed(piece.gone());
@@ -91,19 +123,19 @@ public final class SeveredLimbDrawing {
         GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.BREAK), GoreQuads.Bend.NONE, tint, light, overlay);
         if (piece.gore()) {
             GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.GORE), GoreQuads.Bend.NONE, tint, light, overlay);
-            StrandRenderer.draw(target, poseStack, mesh.strands(), sway(piece, center), tint, light, overlay);
+            StrandRenderer.draw(target, poseStack, mesh.strands(), sway(piece, place), tint, light, overlay);
         }
         poseStack.popPose();
     }
 
     /** What pulls on the strands of {@code piece}, in its own space: the world's down, its flight, the ground it lies on. */
-    private static StrandRenderer.Sway sway(Piece piece, Vector3fc center) {
+    private static StrandRenderer.Sway sway(Piece piece, Vector3fc place) {
         Quaternionf toPiece = new Quaternionf(piece.orientation()).conjugate();
         Vector3f down = toPiece.transform(new Vector3f(0.0F, -1.0F, 0.0F)).mul(-1.0F, -1.0F, 1.0F);
         Vec3 drift = piece.drift().scale(-GoreTuning.STRAND_DRAG);
         Vector3f drag = toPiece.transform(new Vector3f((float) drift.x, (float) drift.y, (float) drift.z)).mul(-1.0F, -1.0F, 1.0F);
         float ground = Float.isNaN(piece.ground()) ? Float.NaN
-                : down.dot(center) + (piece.height() - piece.ground()) / (Limb.PIXEL * piece.scale());
+                : down.dot(place) + piece.ground() / (Limb.PIXEL * piece.scale());
         return new StrandRenderer.Sway(down, drag, piece.time(), ground);
     }
 
@@ -121,25 +153,21 @@ public final class SeveredLimbDrawing {
         return LIFT + Math.floorMod(entityId, LIFT_STEPS) * LIFT_STEP;
     }
 
-    /** The middle of the piece {@code severed} is (its limb's own space, model pixels): what is drawn at its place. */
-    public static Vector3fc center(SeveredLimb severed) {
-        return TornMesh.of(severed.limb(), BodyLooks.of(severed.owner()).shape(), severed.owner().hashCode(), TornMesh.Part.SEVERED,
-                ClientConfig.gore() && severed.bodyKind().bleeds()).center();
+    /** The point of the piece {@code severed} is that is drawn at its place (its limb's own space, model pixels). */
+    public static Vector3fc drawnPoint(SeveredLimb severed) {
+        return place(TornMesh.of(severed.limb(), BodyLooks.of(severed.owner()).shape(), severed.owner().hashCode(), TornMesh.Part.SEVERED,
+                ClientConfig.gore() && severed.bodyKind().bleeds()));
     }
 
-    /** {@code severed}, just thrown, goes on from where the client drew the limb last: its middle at {@code middle}, turned by {@code turn}. */
-    public static void goOnFrom(SeveredLimb severed, Vec3 middle, Quaternionfc turn) {
-        severed.goOnFrom(middle.subtract(0.0, lift(severed.getId()) - severed.sink(1.0F), 0.0), turn,
-                halfSize(severed.limb(), BodyLooks.of(severed.owner()).shape()).mul(Limb.PIXEL * severed.scale()));
+    /** The middle of its joint, or its own. */
+    private static Vector3fc place(TornMesh mesh) {
+        Vector3fc center = mesh.center();
+        return Float.isNaN(mesh.jointY()) ? center : new Vector3f(center.x(), mesh.jointY(), center.z());
     }
 
-    /** Half the piece's box (model pixels), the head's with its hat. */
-    private static Vector3f halfSize(Limb limb, BodyShape shape) {
-        if (limb.isHead()) {
-            SkinMap head = shape.head();
-            return new Vector3f((Math.max(head.maxX() - head.minX(), head.maxZ() - head.minZ()) / 2.0F + HAT_THICKNESS));
-        }
-        BodyShape.LimbBox box = shape.limb(limb);
-        return new Vector3f((box.x1() - box.x0()) / 2.0F, (box.bottom() - box.tearY(limb)) / 2.0F, (box.z1() - box.z0()) / 2.0F);
+    /** {@code severed}, just thrown, goes on from where the client drew the limb last: its {@link #drawnPoint} at {@code at}, turned by {@code turn}. */
+    public static void goOnFrom(SeveredLimb severed, Vec3 at, Quaternionfc turn, float partialTick) {
+        severed.goOnFrom(at, turn, partialTick);
+        severed.goOnFrom(at.add(at.subtract(place(severed, partialTick))), turn, partialTick);
     }
 }

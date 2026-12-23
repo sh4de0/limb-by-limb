@@ -1,9 +1,11 @@
-"""Checks the ragdolls (fr.limbbylimb.ragdoll) without the game, in a few seconds.
+"""Checks the ragdolls without the game: they must not need it (only fr.limbbylimb.ragdoll.level may).
 
-Compiles that package with nothing but JOML (it must not need the game: only its `level` package may), and runs
-tools/ragdoll/RagdollChecks.java on it, then HalfChecks.java, the halves of a split body (client.gore.HalfRagdoll). Needs a JDK 17 or later and JOML in Gradle's cache (any build puts it there).
+Compiles them with nothing but JOML and runs, of tools/ragdoll: RagdollChecks (whole bodies, the engine), HalfChecks (the
+halves of a split body) and LimbChecks (torn-off limbs and heads). Needs a JDK 17 or later and JOML in Gradle's
+cache (any build puts it there).
 
-    python tools/ragdoll_checks.py [part of a scene's name | halves]
+    python tools/ragdoll_checks.py                        all of them
+    python tools/ragdoll_checks.py bodies [scene]         one of them: bodies (only the scenes named so), halves or limbs
 """
 import os
 import pathlib
@@ -12,28 +14,29 @@ import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+MOD = ROOT / "src/main/java/fr/limbbylimb"
 GRADLE = pathlib.Path(os.environ.get("GRADLE_USER_HOME", pathlib.Path.home() / ".gradle"))
+LIMB = ("Limb", "LimbBuild", "LimbPrediction", "LimbRagdoll", "LimbState", "LimbTuning")
+CHECKS = {"bodies": "RagdollChecks", "halves": "fr.limbbylimb.client.gore.HalfChecks", "limbs": "LimbChecks"}
 
 
 def main():
     jars = [jar for jar in GRADLE.glob("caches/modules-2/files-2.1/org.joml/joml/*/*/joml-*.jar") if "sources" not in jar.name]
     if not jars:
         sys.exit("JOML is not in Gradle's cache: build the mod once")
+    wanted = sys.argv[1:2] or list(CHECKS)
+    if wanted[0] not in CHECKS:
+        sys.exit(__doc__)
     home = os.environ.get("JAVA_HOME")
     tool = lambda name: str(pathlib.Path(home, "bin", name)) if home else name
-    sources = [str(path) for path in (ROOT / "src/main/java/fr/limbbylimb/ragdoll").glob("*.java")]
-    gore = ROOT / "src/main/java/fr/limbbylimb/client/gore"
-    sources += [str(gore / "HalfRagdoll.java"), str(gore / "HalfTuning.java"), str(ROOT / "tools/ragdoll/HalfChecks.java")]
+    sources = [*(MOD / "ragdoll").glob("*.java"), *(MOD / f"client/gore/{name}.java" for name in ("HalfRagdoll", "HalfTuning")),
+               *(MOD / f"limb/{name}.java" for name in LIMB), *(ROOT / "tools/ragdoll").glob("*Checks.java")]
     with tempfile.TemporaryDirectory() as out:
-        compiled = subprocess.run([tool("javac"), "-encoding", "UTF-8", "--release", "17", "-Xlint:all", "-cp", str(jars[0]), "-d", out, *sources,
-                                   str(ROOT / "tools/ragdoll/RagdollChecks.java")])
+        compiled = subprocess.run([tool("javac"), "-encoding", "UTF-8", "--release", "17", "-Xlint:all", "-cp", str(jars[0]), "-d", out, *map(str, sources)])
         if compiled.returncode:
             sys.exit(compiled.returncode)
         java = [tool("java"), "-cp", os.pathsep.join([str(jars[0]), out])]
-        checks = [[*java, "RagdollChecks", *sys.argv[1:]]] if sys.argv[1:] != ["halves"] else []
-        if sys.argv[1:] in ([], ["halves"]):
-            checks.append([*java, *os.environ.get("HALVES_JAVA", "").split(), "fr.limbbylimb.client.gore.HalfChecks"])
-        sys.exit(max(subprocess.run(check).returncode for check in checks))
+        sys.exit(max(subprocess.run([*java, CHECKS[name], *sys.argv[2:]]).returncode for name in wanted))
 
 
 main()
