@@ -20,12 +20,24 @@ public final class GrabTuning {
      */
     public static final double LONG_ARMS_HOLD_FORWARD = 1.5;
     public static final double LONG_ARMS_HOLD_HEIGHT = 0.7;
+    /** The same for a creeper, whose body is shorter: with long arms its face is before the grabber's eyes, else its chin just above them. */
+    public static final double CREEPER_HOLD_FORWARD = 0.7;
+    public static final double CREEPER_HOLD_HEIGHT = 0.75;
+    public static final double CREEPER_LONG_ARMS_HOLD_HEIGHT = 0.42;
     /** With long arms, how long the grabber's arms grow while holding someone (multiplier of each segment). */
     public static final float ARM_LENGTH_FACTOR = 3.1F;
     /** The grabber's movement speed while holding someone (multiplier). */
     public static final double HOLDING_SPEED = 0.55;
     /** The grabber's jump strength while holding someone (multiplier). */
     public static final double HOLDING_JUMP = 0.65;
+
+    // --- A creeper's fuse in a grabber's hands ({@link HeldFuse}; vanilla's: 30 ticks) ---
+
+    /** From the grab to the explosion, its fuse not lit yet; and at the very least, about to explode already: time to open the wheel. */
+    public static final float FUSE_TICKS = 140.0F;
+    public static final float LIT_FUSE_TICKS = 60.0F;
+    /** Put out, how fast it goes back down (vanilla: 1 per tick). */
+    public static final float FUSE_OUT_SPEED = 1.5F;
 
     // --- Tearing a limb off, ticks from the request ---
 

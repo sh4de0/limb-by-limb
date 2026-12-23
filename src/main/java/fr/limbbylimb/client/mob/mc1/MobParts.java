@@ -3,6 +3,7 @@ package fr.limbbylimb.client.mob.mc1;
 import fr.limbbylimb.client.pose.mc1.BentLimbs;
 import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.mixin.client.IllagerModelAccessor;
+import net.minecraft.client.model.CreeperModel;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.IllagerModel;
@@ -32,6 +33,12 @@ public record MobParts(@Nullable ModelPart root, ModelPart head, ModelPart body,
             IllagerModelAccessor parts = (IllagerModelAccessor) illager;
             return new MobParts(illager.root(), illager.getHead(), illager.root().getChild("body"), parts.limbbylimb$rightArm(),
                     parts.limbbylimb$leftArm(), parts.limbbylimb$rightLeg(), parts.limbbylimb$leftLeg(), parts.limbbylimb$crossedArms(), null);
+        }
+        if (model instanceof CreeperModel<?> creeper) {
+            // Its feet stand for limbs: the front ones for arms.
+            ModelPart root = creeper.root();
+            return new MobParts(root, root.getChild("head"), root.getChild("body"), root.getChild("right_front_leg"), root.getChild("left_front_leg"),
+                    root.getChild("right_hind_leg"), root.getChild("left_hind_leg"), null, null);
         }
         return null;
     }

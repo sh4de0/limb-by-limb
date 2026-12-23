@@ -27,7 +27,7 @@ public abstract class EntityMixin {
             at = @At("HEAD"), cancellable = true)
     private void limbbylimb$holdInFront(Entity passenger, Entity.MoveFunction move, CallbackInfo ci) {
         if (!((Object) this instanceof Player grabber) || !LimbBodies.canLoseLimbs(passenger)) return;
-        Vec3 feet = GrabGeometry.heldFeet(grabber.position(), grabber.getYRot(), grabber.getScale());
+        Vec3 feet = GrabGeometry.heldFeet(grabber.position(), grabber.getYRot(), grabber.getScale(), LimbBodies.plan(passenger));
         move.accept(passenger, feet.x, feet.y, feet.z);
         ci.cancel();
     }

@@ -116,6 +116,12 @@ public final class Grabs {
         return HELD.contains(entity.getUUID());
     }
 
+    /** Whether the head of {@code entity}, held, is being torn off, or gone: a creeper's fuse is out ({@code mixin.CreeperMixin}). */
+    public static boolean isDefused(LivingEntity entity) {
+        for (Hold hold : HOLDS.values()) if (hold.held == entity && hold.tearing == Limb.HEAD) return true;
+        return EntityLimbs.isMissing(entity, Limb.HEAD);
+    }
+
     public static void request(ServerPlayer player, GrabActionPayload action) {
         Hold hold = HOLDS.get(player.getUUID());
         switch (action.action()) {

@@ -15,6 +15,7 @@ import fr.limbbylimb.grab.GrabGeometry;
 import fr.limbbylimb.grab.GrabTuning;
 import fr.limbbylimb.limb.BodyFrame;
 import fr.limbbylimb.limb.BodyKind;
+import fr.limbbylimb.limb.BodyPlan;
 import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.limb.LimbBodies;
 import fr.limbbylimb.limb.SeveredLimb;
@@ -32,6 +33,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -196,7 +198,7 @@ public final class GrabClient {
                 current.phaseSeed = (held.getUUID().hashCode() & 0xFFFF) / 997.0F;
                 current.liftFromYaw = held instanceof LivingEntity living ? living.yBodyRot : held.getYRot();
                 if (grabber instanceof Player grabbing && state.fresh()) {
-                    current.liftFrom = held.position().subtract(GrabGeometry.heldFeet(grabbing.position(), grabbing.getYRot(), grabbing.getScale()));
+                    current.liftFrom = held.position().subtract(GrabGeometry.heldFeet(grabbing.position(), grabbing.getYRot(), grabbing.getScale(), planOf(held)));
                 }
             }
             HOLDS.put(state.grabber(), current);
@@ -245,7 +247,7 @@ public final class GrabClient {
                 hold.releasedHands[arm.ordinal()] = last.handWeight(arm) > 0.0F ? last.handModel[arm.ordinal()] : null;
             }
             hold.releasedYaw = last.heldFrame().bodyYaw();
-            hold.releasedOffset = last.heldFrame().feet().subtract(GrabGeometry.heldFeet(grabbing.position(), grabbing.getYRot(), grabbing.getScale()));
+            hold.releasedOffset = last.heldFrame().feet().subtract(GrabGeometry.heldFeet(grabbing.position(), grabbing.getYRot(), grabbing.getScale(), planOf(held)));
             if (held instanceof LivingEntity living) {
                 living.yBodyRot = living.yBodyRotO = hold.releasedYaw;
             }
@@ -354,6 +356,7 @@ public final class GrabClient {
                     }
                 }
             }
+            if (mc.level.getEntity(hold.heldId) instanceof Creeper creeper) CreeperFuse.tick(creeper, GrabScene.compute(hold, grabbing, creeper, 1.0F));
         }
         tellHeld(mc);
     }
@@ -560,6 +563,10 @@ public final class GrabClient {
         toldHeld = riding;
     }
 
+    private static BodyPlan planOf(@Nullable Entity held) {
+        return held == null ? BodyPlan.HUMANOID : LimbBodies.plan(held);
+    }
+
     // --- Questions ---
 
     /** The grab {@code grabber} is holding someone in (not let go), or null. */
@@ -711,6 +718,7 @@ public final class GrabClient {
     /** Leaving the world. */
     public static void clear() {
         HOLDS.clear();
+        CreeperFuse.clear();
         level = null;
         toldHeld = false;
     }

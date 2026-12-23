@@ -52,6 +52,10 @@ TILES = {
     "brain": (0, 64, 16, 16),
     "gut": (16, 64, 16, 16),
     "lung": (32, 64, 16, 16),
+    # A creeper, torn: nothing red.
+    "powder": (112, 112, 16, 16),
+    "leaf": (96, 112, 16, 16),
+    "stalk": (112, 80, 16, 32),
 }
 
 # Pictures of blood_splatter.png: name -> (u, v, width, height), in texels.
@@ -366,6 +370,34 @@ def lung_tile(rng, size):
     return img
 
 
+def powder_tile(rng, size):
+    """Gunpowder: dark grey grains, a few pale, black between them."""
+    tone = 0.35 * smooth_noise(rng, size, size, 4) + 0.65 * rng.random((size, size))
+    img = palette(["#1b1b1d", "#29292c", "#38383b", "#474749", "#58585a"], np.clip(tone, 0, 0.999))
+    sprinkle(img, rng, 0.07, "#7d7d7c")
+    sprinkle(img, rng, 0.03, "#a5a39c")
+    sprinkle(img, rng, 0.08, "#101012")
+    return img
+
+
+def leaf_tile(rng, size):
+    """The thickness of a creeper's leafy skin: pale green pith, veins, moss."""
+    tone = 0.6 * smooth_noise(rng, size, size, 2) + 0.4 * rng.random((size, size))
+    img = palette(["#4f7a34", "#6b9a45", "#8ab75a", "#a9cf74"], np.clip(tone, 0, 0.999))
+    sprinkle(img, rng, 0.10, "#c9e29a", tone > 0.45)
+    sprinkle(img, rng, 0.12, "#33541f", tone < 0.5)
+    return img
+
+
+def stalk_tile(rng, width, height):
+    """A green stalk down the tile, stringy, paler where it is torn (down)."""
+    img = bundles(rng, height, width, ["#2c4a1c", "#3d6627", "#527f35", "#6c9a48", "#8bb560"], "#223a16", "#b4d08a", 1, 3).transpose(1, 0, 2)
+    torn = smooth_noise(rng, height, width, 3) + np.linspace(-0.7, 0.55, height)[:, None]
+    img[torn > 0.75] = hexrgb("#a9c67e")
+    img[torn > 0.95] = hexrgb("#d3e2ae")
+    return img
+
+
 def marrow_core_tile(rng, size):
     """Marrow inside a broken bone: dark red jelly, spongy bone showing through."""
     tone = smooth_noise(rng, size, size, 2)
@@ -478,6 +510,11 @@ def write_gore():
     put("brain", brain_tile(rng, 16))
     put("gut", gut_tile(rng, 16))
     put("lung", lung_tile(rng, 16))
+    # Their own numbers: tiles added before or after change nothing in them.
+    rng = np.random.default_rng(7001)
+    put("powder", powder_tile(rng, 16))
+    put("leaf", leaf_tile(rng, 16))
+    put("stalk", stalk_tile(rng, 16, 32))
     Image.fromarray(atlas, "RGBA").save(os.path.join(OUT, "gore.png"))
 
 

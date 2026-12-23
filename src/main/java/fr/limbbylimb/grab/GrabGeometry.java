@@ -1,6 +1,7 @@
 package fr.limbbylimb.grab;
 
 import fr.limbbylimb.limb.BodyFrame;
+import fr.limbbylimb.limb.BodyPlan;
 import fr.limbbylimb.limb.Limb;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
@@ -41,12 +42,19 @@ public final class GrabGeometry {
         longArms = on;
     }
 
-    /** The held player's feet for a grabber whose feet are at {@code grabberFeet}, facing {@code grabberYaw}. */
-    public static Vec3 heldFeet(Vec3 grabberFeet, float grabberYaw, float scale) {
+    /** The feet of a held body built as {@code plan} for a grabber whose feet are at {@code grabberFeet}, facing {@code grabberYaw}. */
+    public static Vec3 heldFeet(Vec3 grabberFeet, float grabberYaw, float scale, BodyPlan plan) {
         double yaw = Math.toRadians(grabberYaw);
-        double forward = (longArms ? GrabTuning.LONG_ARMS_HOLD_FORWARD : GrabTuning.HOLD_FORWARD) * scale;
-        double height = (longArms ? GrabTuning.LONG_ARMS_HOLD_HEIGHT : GrabTuning.HOLD_HEIGHT) * scale;
+        double shortForward = plan == BodyPlan.CREEPER ? GrabTuning.CREEPER_HOLD_FORWARD : GrabTuning.HOLD_FORWARD;
+        double forward = (longArms ? GrabTuning.LONG_ARMS_HOLD_FORWARD : shortForward) * scale;
+        double height = holdHeight(plan) * scale;
         return grabberFeet.add(-Math.sin(yaw) * forward, height, Math.cos(yaw) * forward);
+    }
+
+    /** How far off the ground a body built as {@code plan} is held (blocks, at scale 1). */
+    public static double holdHeight(BodyPlan plan) {
+        if (plan == BodyPlan.CREEPER) return longArms ? GrabTuning.CREEPER_LONG_ARMS_HOLD_HEIGHT : GrabTuning.CREEPER_HOLD_HEIGHT;
+        return longArms ? GrabTuning.LONG_ARMS_HOLD_HEIGHT : GrabTuning.HOLD_HEIGHT;
     }
 
     //? if <1.20.5 {

@@ -5,6 +5,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.monster.AbstractIllager;
 import net.minecraft.world.entity.monster.AbstractSkeleton;
+import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.monster.Giant;
 import net.minecraft.world.entity.monster.Zombie;
@@ -18,7 +19,7 @@ import org.jetbrains.annotations.Nullable;
  * (zombie, husk, drowned, zombie villager, zombified piglin) and the giant; the skeletons (skeleton,
  * stray, wither skeleton, bogged, parched); piglins and piglin brutes; the illagers (vindicator,
  * pillager, evoker, illusioner), whose crossed arms come apart when one is lost; endermen; armour
- * stands. Not villagers, wandering traders and witches: their arms are one crossed block, no shoulder to
+ * stands; and creepers, which only have a head to lose ({@link BodyPlan}). Not villagers, wandering traders and witches: their arms are one crossed block, no shoulder to
  * tear from. Common: the server keeps their limbs, the clients draw them.
  */
 public final class LimbBodies {
@@ -29,6 +30,7 @@ public final class LimbBodies {
     private static final float PLAYER_MODEL_SCALE = 0.9375F;
 
     private static final float ENDERMAN_TORSO_TOP = -14.0F;
+    private static final float CREEPER_TORSO_TOP = 6.0F;
 
     private LimbBodies() {}
 
@@ -45,11 +47,13 @@ public final class LimbBodies {
                 || entity instanceof EnderMan) {
             return BodyKind.FLESH;
         }
+        if (entity instanceof Creeper) return BodyKind.POWDER;
         return null;
     }
 
     /** How {@code entity}, which can lose its limbs, is built. */
     public static BodyPlan plan(Entity entity) {
+        if (entity instanceof Creeper) return BodyPlan.CREEPER;
         return BodyPlan.HUMANOID;
     }
 
@@ -69,8 +73,9 @@ public final class LimbBodies {
         return canLoseLimbs(entity) && !(entity instanceof Giant);
     }
 
-    /** Where the top of {@code entity}'s torso is in its model (pixels, y down): 0, but for the endermen, taller. */
+    /** Where the top of {@code entity}'s torso is in its model (pixels, y down): 0, but for the endermen, taller, and the creepers, shorter. */
     public static float torsoTop(Entity entity) {
+        if (entity instanceof Creeper) return CREEPER_TORSO_TOP;
         return (entity instanceof EnderMan) ? ENDERMAN_TORSO_TOP : 0.0F;
     }
 

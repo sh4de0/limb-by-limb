@@ -22,6 +22,8 @@
     "client.mc26.dev.CameraMixin",
     "client.mc26.gore.LivingEntityRendererMixin",
     "client.mc26.gore.ModelFeatureRendererMixin",
+    "client.mc26.mob.CreeperRendererMixin",
+    "client.mc26.mob.CreeperRenderStateMixin",
     "client.mc26.mob.EntityRendererMixin",
     "client.mc26.mob.LivingEntityRenderStateMixin",
     "client.mc26.mob.ModelFeatureRendererMixin"

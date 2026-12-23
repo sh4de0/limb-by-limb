@@ -14,6 +14,8 @@
     "client.mc1.camera.CameraMixin",
     "client.mc1.dev.CameraMixin",
     "client.mc1.gore.AgeableListModelAccessor",
+    "client.mc1.mob.CreeperRendererMixin",
+    "client.mc1.mob.EnergySwirlLayerMixin",
     "client.mc1.mob.HierarchicalModelMixin",
     "client.mc1.mob.HumanoidModelMixin",
     "client.mc1.mob.RenderLayerMixin",

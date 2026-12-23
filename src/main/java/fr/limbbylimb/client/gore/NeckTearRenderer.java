@@ -55,6 +55,10 @@ public final class NeckTearRenderer {
     private static final float WINDPIPE_BREAKS = 0.42F;
     private static final int SPLINTERS = 5;
     private static final float SPLINTER = 0.4F;
+    /** The stalks in a creeper's neck. */
+    private static final int STALKS = 9;
+    private static final float STALK = 0.75F;
+    private static final float THIN_STALK = 0.4F;
     /** Snaps with the head only. */
     private static final float LAST = 2.0F;
     /** The strands take hold this deep in each end (pixels). */
@@ -99,7 +103,7 @@ public final class NeckTearRenderer {
 
     private static void whole(StumpRenderer.Body body, HeadTear tear, Matrix4f head, PoseStack poseStack, DrawTarget target) {
         float half = body.shape().neckWidth() / 2.0F;
-        float strain = tear.kind() == BodyKind.FLESH ? tear.strain() : 0.0F;
+        float strain = tear.kind().isSoft() ? tear.strain() : 0.0F;
         SkinMap skin = new NeckSkin(body.shape().head(), half);
         List<TornMesh.Quad> quads = new ArrayList<>();
         Vector3f[][] rings = new Vector3f[RINGS.length][];
@@ -209,13 +213,13 @@ public final class NeckTearRenderer {
                         LimbTearRenderer.hanging(tear.opening()), GoreQuads.UNTINTED, body.light(), body.overlay());
             }
             poseStack.popPose();
-            if (flesh) {
+            if (tear.kind().isSoft()) {
                 float gap = -head.m31() - HeadTear.NECK_LENGTH;
                 new SkinStrips(onBody, skin, 0.0F, above, below, gap, body.gore(), null).add(SKIN_FROM, SKIN_TO, seed * 31 + 11, tear::brokenFor);
             }
-            if (tear.kind().isAlive()) spine(body, head, poseStack, target);
+            if (tear.kind().hasSpine()) spine(body, head, poseStack, target);
         }
-        // Bone and wood splinter in their own dry colours, whatever the gore setting.
+        // Bone, wood and stalks have their own colours, nothing red, whatever the gore setting.
         List<TornMesh.Quad> strands = body.gore() || !flesh ? new ArrayList<>() : onBody;
         TissueStrands.add(strands, strands(half, seed, tear.kind(), false), below, above, tear.maxGap(), tear::brokenFor, tear.remains(), present, paint(body.gore(), skin, tear.kind()));
         GoreQuads.draw(target, poseStack, texture, onBody, body.light(), body.overlay());
@@ -252,6 +256,14 @@ public final class NeckTearRenderer {
     private static List<Strand> strands(float half, int seed, BodyKind kind, boolean fromHead) {
         RandomSource random = RandomSource.create(seed * 31L + 5L);
         List<Strand> strands = new ArrayList<>(MUSCLES + CORDS + 1);
+        if (kind == BodyKind.POWDER) {
+            for (int i = 0; i < STALKS; i++) {
+                boolean thick = i % 2 == 0;
+                float snaps = i == STALKS - 1 ? LAST : Mth.lerp((i + random.nextFloat()) / (STALKS - 1), MUSCLE_SNAPS_FROM, CORD_SNAPS_TO);
+                strands.add(strand(half, random, thick ? STALK : THIN_STALK, Mth.lerp(random.nextFloat(), 1.8F, 3.2F), snaps, GoreMaterial.STALK, fromHead));
+            }
+            return strands;
+        }
         if (kind != BodyKind.FLESH) {
             for (int i = 0; i < SPLINTERS; i++) {
                 float snaps = i == SPLINTERS - 1 ? LAST : 0.7F + 0.3F * (i + random.nextFloat()) / (SPLINTERS - 1);

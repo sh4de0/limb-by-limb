@@ -58,6 +58,7 @@ final class HeadTearEvents {
         }
         float pitch = 0.94F + 0.12F * random;
         if (tear.kind() == BodyKind.FLESH) flesh(held, at, event, blood, pitch);
+        else if (tear.kind() == BodyKind.POWDER) leafy(held, at, event, pitch);
         else brittle(held, at, event, tear.kind(), pitch);
         SoundEvent cry = TearEffects.cry(held);
         switch (event) {
@@ -155,6 +156,26 @@ final class HeadTearEvents {
         }
     }
 
+    /** A creeper's husk: moss and stalks stretching and tearing, the powder in it running. */
+    private static void leafy(LivingEntity held, Vec3 at, HeadTear.Event event, float pitch) {
+        switch (event) {
+            case SLACK -> play(held, at, SoundEvents.MOSS_STEP, 1.0F, 0.7F * pitch);
+            case NECK_HOLDS -> play(held, at, SoundEvents.VINE_STEP, 1.0F, 0.55F * pitch);
+            case NECK_CRACKS -> {
+                play(held, at, SoundEvents.ROOTS_BREAK, 1.0F, 0.7F * pitch);
+                play(held, at, SoundEvents.SAND_BREAK, 0.6F, 0.9F * pitch);
+            }
+            case SKIN_SPLITS -> play(held, at, SoundEvents.CAVE_VINES_BREAK, 1.0F, 0.7F * pitch);
+            case MUSCLES_RIP -> {
+                play(held, at, SoundEvents.ROOTS_BREAK, 1.0F, 0.55F * pitch);
+                play(held, at, SoundEvents.GRASS_BREAK, 1.0F, 0.6F * pitch);
+                play(held, at, SoundEvents.SAND_BREAK, 0.8F, 0.75F * pitch);
+            }
+            case CORDS_HOLD -> play(held, at, SoundEvents.VINE_STEP, 1.0F, 0.9F * pitch);
+            case LAST_GIVES -> play(held, at, SoundEvents.ROOTS_BREAK, 0.9F, 1.2F * pitch);
+        }
+    }
+
     private static void drip(Vec3 at, float random) {
         Blood.drip(at, new Vec3((random - 0.5) * 0.06, -0.01, (0.5 - random) * 0.05));
     }
@@ -168,7 +189,8 @@ final class HeadTearEvents {
         }
     }
 
-    private static Vec3 tear(GrabScene scene, LivingEntity held) {
+    /** Where the neck of {@code held} tears (world). */
+    static Vec3 tear(GrabScene scene, LivingEntity held) {
         return scene.heldFrame().toWorld(new Vector3f(TEAR).add(0.0F, NeckPlaces.of(held).y(), 0.0F));
     }
 

@@ -383,6 +383,7 @@ public class SeveredLimb extends Entity {
             case FLESH -> SoundEvents.SLIME_SQUISH_SMALL;
             case BONE -> SoundEvents.BONE_BLOCK_HIT;
             case WOOD -> SoundEvents.WOOD_HIT;
+            case POWDER -> SoundEvents.MOSS_STEP;
         };
         level().playLocalSound(getX(), getY(), getZ(), sound, SoundSource.NEUTRAL, (float) Math.min(1.0, speed * 2.5), 0.7F + random.nextFloat() * 0.3F, false);
     }
