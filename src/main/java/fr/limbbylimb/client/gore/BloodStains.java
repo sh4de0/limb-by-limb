@@ -28,11 +28,11 @@ public final class BloodStains {
      * along the picture's width and {@code width} across it (blocks), turned by {@code angle} (radians), and
      * the block it is on.
      */
-    public record Splatter(BloodPicture picture, int variant, Vec3 center, Direction face, float length, float width, float angle, long born,
+    public record Splatter(BloodLook blood, BloodPicture picture, int variant, Vec3 center, Direction face, float length, float width, float angle, long born,
                            BlockPos on) {}
 
     /** A drip down a wall from {@code top}, going down to {@code length} at most, over the blocks {@code on} to {@code lowest}. */
-    public record Run(int variant, Vec3 top, Direction face, float length, float width, long born, BlockPos on, BlockPos lowest) {
+    public record Run(BloodLook blood, int variant, Vec3 top, Direction face, float length, float width, long born, BlockPos on, BlockPos lowest) {
 
         /** How far down it is, {@code age} ticks after it started: quick, then slower and slower. */
         public float reach(float age) {
@@ -46,6 +46,7 @@ public final class BloodStains {
         /** Blocks looked at on each side of the pool's own. */
         static final int AROUND = 1;
 
+        final BloodLook blood;
         public final Vec3 center;
         public final int variant;
         /** Turned by this many quarters: its sides stay along the blocks', which cut it. */
@@ -58,7 +59,8 @@ public final class BloodStains {
         /** Which blocks around (x then z) hold it. */
         private final boolean[][] held = new boolean[2 * AROUND + 1][2 * AROUND + 1];
 
-        private Pool(Vec3 center, BlockPos on) {
+        private Pool(BloodLook blood, Vec3 center, BlockPos on) {
+            this.blood = blood;
             this.center = center;
             this.on = on;
             variant = RANDOM.nextInt(2);
@@ -119,7 +121,7 @@ public final class BloodStains {
     // --- Landing ---
 
     /** A drop {@code size} (blocks) landed at {@code velocity}: its splatter, and on a wall, maybe a drip running down from it. */
-    static void land(ClientLevel level, BlockHitResult hit, Vec3 velocity, float size) {
+    static void land(ClientLevel level, BloodLook blood, BlockHitResult hit, Vec3 velocity, float size) {
         Direction face = hit.getDirection();
         Vec3 normal = new Vec3(face.getStepX(), face.getStepY(), face.getStepZ());
         Vec3 along = velocity.subtract(normal.scale(velocity.dot(normal)));
@@ -128,19 +130,19 @@ public final class BloodStains {
         if (slant > GoreTuning.STREAK_SLANT && along.length() > GoreTuning.STREAK_SPEED) {
             float width = size * 0.62F;
             float length = Math.min(GoreTuning.SPLAT_MAX * 1.3F, width * (1.6F + 1.2F * (float) slant));
-            splat(hit, RANDOM.nextBoolean() ? BloodPicture.STREAK : BloodPicture.STREAK_LOW, length, width, angle(face, along));
+            splat(blood, hit, RANDOM.nextBoolean() ? BloodPicture.STREAK : BloodPicture.STREAK_LOW, length, width, angle(face, along));
         } else {
             boolean fine = speed > GoreTuning.SPRAY_SPEED && RANDOM.nextFloat() < 0.25F;
             if (fine) size *= 0.75F;
-            splat(hit, fine ? BloodPicture.SPRAY : RANDOM.nextInt(3) == 0 ? BloodPicture.SMEAR : BloodPicture.SPLAT, size, size, RANDOM.nextFloat() * Mth.TWO_PI);
+            splat(blood, hit, fine ? BloodPicture.SPRAY : RANDOM.nextInt(3) == 0 ? BloodPicture.SMEAR : BloodPicture.SPLAT, size, size, RANDOM.nextFloat() * Mth.TWO_PI);
         }
-        if (face.getAxis() != Direction.Axis.Y && size > GoreTuning.RUN_FROM && RANDOM.nextFloat() < GoreTuning.RUN_CHANCE) run(level, hit, size);
+        if (face.getAxis() != Direction.Axis.Y && size > GoreTuning.RUN_FROM && RANDOM.nextFloat() < GoreTuning.RUN_CHANCE) run(level, blood, hit, size);
     }
 
     /** Blood dragged over the ground from {@code from} to {@code hit}. */
-    static void drag(BlockHitResult hit, Vec3 from, float width) {
+    static void drag(BloodLook blood, BlockHitResult hit, Vec3 from, float width) {
         Vec3 along = hit.getLocation().subtract(from);
-        splat(hit, RANDOM.nextBoolean() ? BloodPicture.STREAK : BloodPicture.STREAK_LOW, (float) along.horizontalDistance() + width * 1.5F, width,
+        splat(blood, hit, RANDOM.nextBoolean() ? BloodPicture.STREAK : BloodPicture.STREAK_LOW, (float) along.horizontalDistance() + width * 1.5F, width,
                 angle(Direction.UP, along));
     }
 
@@ -161,7 +163,7 @@ public final class BloodStains {
     }
 
     /** A splatter where a drop hit, kept within the face of the block it hit. */
-    static void splat(BlockHitResult hit, BloodPicture picture, float length, float width, float angle) {
+    static void splat(BloodLook blood, BlockHitResult hit, BloodPicture picture, float length, float width, float angle) {
         Direction face = hit.getDirection();
         Vec3 at = hit.getLocation();
         BlockPos on = hit.getBlockPos();
@@ -177,7 +179,7 @@ public final class BloodStains {
             case Y -> new Vec3(x, at.y, z);
             case Z -> new Vec3(x, y, at.z);
         };
-        SPLATTERS.addLast(new Splatter(picture, RANDOM.nextInt(16), center, face, length, width, angle, Blood.now(), on));
+        SPLATTERS.addLast(new Splatter(blood, picture, RANDOM.nextInt(16), center, face, length, width, angle, Blood.now(), on));
     }
 
     private static double keepInside(double value, int block, double margin) {
@@ -186,7 +188,7 @@ public final class BloodStains {
     }
 
     /** A drip from the splatter at {@code hit}, as far down as the wall goes (this block and the one below at most). */
-    private static void run(ClientLevel level, BlockHitResult hit, float size) {
+    private static void run(ClientLevel level, BloodLook blood, BlockHitResult hit, float size) {
         BlockPos on = hit.getBlockPos();
         BlockPos below = on.below();
         BlockPos free = below.relative(hit.getDirection());
@@ -196,22 +198,22 @@ public final class BloodStains {
         double room = at.y - (goesOn ? below.getY() : on.getY());
         float length = (float) Math.min(room, Mth.lerp(RANDOM.nextFloat(), GoreTuning.RUN_MIN, GoreTuning.RUN_MAX) * (0.6F + size));
         if (length < GoreTuning.RUN_MIN / 2.0F) return;
-        RUNS.addLast(new Run(RANDOM.nextInt(4), at, hit.getDirection(), length, GoreTuning.RUN_DRIP_WIDTH * (0.75F + 0.5F * RANDOM.nextFloat()), Blood.now(), on,
+        RUNS.addLast(new Run(blood, RANDOM.nextInt(4), at, hit.getDirection(), length, GoreTuning.RUN_DRIP_WIDTH * (0.75F + 0.5F * RANDOM.nextFloat()), Blood.now(), on,
                 goesOn && length > at.y - on.getY() ? below : on));
         if (RUNS.size() > GoreTuning.MAX_RUNS) RUNS.removeFirst();
     }
 
     /** {@code volume} drops' worth of blood falls at {@code hit}, on top of a block: into the pool there, or a new one. */
-    static void feed(ClientLevel level, BlockHitResult hit, float volume) {
+    static void feed(ClientLevel level, BloodLook blood, BlockHitResult hit, float volume) {
         Vec3 at = hit.getLocation();
         Pool pool = null;
         for (Pool other : POOLS) {
             double reach = GoreTuning.POOL_JOIN + other.size / 2.0F;
-            if (Math.abs(other.center.y - at.y) < 0.02 && other.center.distanceToSqr(at) < reach * reach) pool = other;
+            if (other.blood == blood && Math.abs(other.center.y - at.y) < 0.02 && other.center.distanceToSqr(at) < reach * reach) pool = other;
         }
         if (pool == null) {
             if (POOLS.size() >= GoreTuning.MAX_POOLS) POOLS.remove(0);
-            pool = new Pool(at, hit.getBlockPos());
+            pool = new Pool(blood, at, hit.getBlockPos());
             pool.look(level);
             POOLS.add(pool);
         }
@@ -253,7 +255,7 @@ public final class BloodStains {
             if (Blood.holds(level, pool.on)) continue;
             it.remove();
             float size = Math.min(GoreTuning.SPLAT_MAX, pool.size);
-            falls.accept(new Splatter(BloodPicture.SPLAT, 0, pool.center, Direction.UP, size, size, 0.0F, pool.fed, pool.on));
+            falls.accept(new Splatter(pool.blood, BloodPicture.SPLAT, 0, pool.center, Direction.UP, size, size, 0.0F, pool.fed, pool.on));
         }
     }
 

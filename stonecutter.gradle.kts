@@ -51,6 +51,9 @@ stonecutter parameters {
         string(mc26) { replace("import net.minecraft.world.entity.monster.Zombie;", "import net.minecraft.world.entity.monster.zombie.Zombie;") }
         string(mc26) { replace("import net.minecraft.world.entity.monster.AbstractSkeleton;", "import net.minecraft.world.entity.monster.skeleton.AbstractSkeleton;") }
         string(mc26) { replace("import net.minecraft.world.entity.monster.AbstractIllager;", "import net.minecraft.world.entity.monster.illager.AbstractIllager;") }
+        string(mc26) { replace("import net.minecraft.world.entity.monster.Spider;", "import net.minecraft.world.entity.monster.spider.Spider;") }
+        string(mc26) { replace("import net.minecraft.world.entity.monster.CaveSpider;", "import net.minecraft.world.entity.monster.spider.CaveSpider;") }
+        string(mc26) { replace("import net.minecraft.client.model.SpiderModel;", "import net.minecraft.client.model.monster.spider.SpiderModel;") }
         // Projectiles moved into packages of their own; effects renamed.
         string(mc26) { replace("import net.minecraft.world.entity.projectile.SmallFireball;", "import net.minecraft.world.entity.projectile.hurtingprojectile.SmallFireball;") }
         string(mc26) { replace("import net.minecraft.world.entity.projectile.LargeFireball;", "import net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball;") }

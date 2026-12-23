@@ -30,6 +30,9 @@ public final class GoreTuning {
     /** What soaked skin and cloth are multiplied by (RGB): near the tear, and at the soak's front. */
     public static final int STAIN_DEEP = 0xA83A34;
     public static final int STAIN_LIGHT = 0xD28A80;
+    /** The same for a body under a shell ({@link BloodLook#ICHOR}). */
+    public static final int ICHOR_DEEP = 0x6A9C78;
+    public static final int ICHOR_LIGHT = 0xA6CCAE;
     /** How much of the skin's inside has no fat (-1: none, 1: all). */
     public static final float FAT_GAPS = 0.05F;
     /** What lies deep in the wound is darker: per pixel its neighbours stand over it, at most this much; and the foot of what stands out. */
@@ -132,6 +135,8 @@ public final class GoreTuning {
 
     /** Drops in the first burst, and their speed out of the wound. */
     public static final int BURST_DROPS = 70;
+    /** Out of a spider's leg. */
+    public static final int THIN_BURST_DROPS = 34;
     public static final double BURST_SPEED_MIN = 0.12;
     public static final double BURST_SPEED_MAX = 0.42;
     /** Spread of the burst around its direction (radians). */

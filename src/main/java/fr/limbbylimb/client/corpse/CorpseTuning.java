@@ -14,6 +14,9 @@ final class CorpseTuning {
     static final double LEAN_ASIDE = 1.2;
     /** A trunk on legs turns about its feet as it goes over: this much for a speed of one (radians per block, for a player's size). */
     static final double TIP = 1.2;
+    /** A long trunk steeper than this (the sine) is on end; how often it goes over onto its back. */
+    static final double ON_END = 0.42;
+    static final float ON_BACK_CHANCE = 0.65F;
     /** Its trunk's boxes give this much against each other (radians), and its joints slow their turning by so much (share per tick). */
     static final double TRUNK_GIVE = 0.12;
     static final double TRUNK_DAMPING = 0.5;

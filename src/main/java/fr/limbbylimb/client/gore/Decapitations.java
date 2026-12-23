@@ -111,7 +111,7 @@ public final class Decapitations {
 
     /**
      * The server tore {@code lost} off {@code player} (or a mob): if the head is among them, it is followed
-     * from now on (a creeper's without a spine), but not one off what does not live (an armour stand's: its head is a severed limb like any).
+     * from now on (a creeper's or a spider's without a spine), but not one off what does not live (an armour stand's: its head is a severed limb like any).
      */
     public static void onTorn(UUID player, Set<Limb> lost) {
         ClientLevel level = Minecraft.getInstance().level;

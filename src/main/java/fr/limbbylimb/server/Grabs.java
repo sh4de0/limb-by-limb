@@ -5,8 +5,10 @@ import fr.limbbylimb.api.LimbRules;
 import fr.limbbylimb.grab.GrabGeometry;
 import fr.limbbylimb.grab.GrabTuning;
 import fr.limbbylimb.limb.BodyFrame;
+import fr.limbbylimb.limb.BodyPlan;
 import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.limb.LimbBodies;
+import fr.limbbylimb.limb.SpiderBody;
 import fr.limbbylimb.network.GrabActionPayload;
 import fr.limbbylimb.network.GrabStatePayload;
 import fr.limbbylimb.network.ModNetwork;
@@ -74,6 +76,8 @@ public final class Grabs {
         Limb tearing;
         Limb hand = Limb.RIGHT_ARM;
         int tearTicks;
+        /** The first of a spider's two legs torn off, the second still to go ({@link GrabTuning#SPIDER_SECOND_SNAP_TICK}). */
+        boolean secondLeg;
         /** A head torn off, still in the grabber's hand (thrown at {@link GrabTuning#HEAD_THROW_TICK}). */
         boolean headInHand;
         boolean splitting;
@@ -179,7 +183,7 @@ public final class Grabs {
     private static void tear(Hold hold, Limb limb) {
         if (hold.tearing != null || hold.splitting || !LimbBodies.plan(hold.held).canTear(limb) || EntityLimbs.missing(hold.held).contains(limb)) return;
         Set<Limb> grabberMissing = EntityLimbs.missing(hold.grabber);
-        Limb hand = GrabGeometry.nearestHand(grabberFrame(hold), heldFrame(hold), limb);
+        Limb hand = LimbBodies.plan(hold.held) == BodyPlan.SPIDER ? SpiderBody.hand(limb) : GrabGeometry.nearestHand(grabberFrame(hold), heldFrame(hold), limb);
         if (grabberMissing.contains(hand)) hand = hand == Limb.RIGHT_ARM ? Limb.LEFT_ARM : Limb.RIGHT_ARM;
         if (grabberMissing.contains(hand)) return;
         hold.tearing = limb;
@@ -220,13 +224,19 @@ public final class Grabs {
             if (hold.tearing == null) continue;
             hold.tearTicks++;
             boolean head = hold.tearing.isHead();
-            if (hold.tearTicks == GrabTuning.snapTick(hold.tearing)) {
+            BodyPlan plan = LimbBodies.plan(hold.held);
+            if (hold.tearTicks == GrabTuning.snapTick(plan, hold.tearing)) {
                 boolean torn = EntityLimbs.pullOff(hold.held, hold.tearing, heldFrame(hold), carried(hold), hold.grabber);
                 hold.headInHand = head && torn;
                 if (torn && !head) VillagerRules.maimed(hold.held, hold.grabber);
+                hold.secondLeg = torn && GrabTuning.tearsLegs(plan, hold.tearing);
+            }
+            if (hold.secondLeg && hold.tearTicks == GrabTuning.SPIDER_SECOND_SNAP_TICK) {
+                hold.secondLeg = false;
+                SpiderLimbs.pulledOff(hold.held, SpiderBody.leg(hold.tearing, true), heldFrame(hold), carried(hold));
             }
             if (head && hold.tearTicks == GrabTuning.HEAD_THROW_TICK) throwHead(hold);
-            if (hold.tearTicks >= GrabTuning.totalTicks(hold.tearing)) {
+            if (hold.tearTicks >= GrabTuning.totalTicks(plan, hold.tearing)) {
                 hold.tearing = null;
                 // The scene is over: a victim the head's loss kills is let down, and dies then.
                 if (head && DecapitationDeaths.isPending(hold.held)) release(hold);
@@ -284,8 +294,10 @@ public final class Grabs {
     }
 
     private static void release(Hold hold) {
-        // A head still in hand falls from it.
+        // A head still in hand falls from it, and so does the leg being pulled after the first of its pair.
         throwHead(hold);
+        if (hold.secondLeg) SpiderLimbs.dropSecond(hold.held, hold.tearing, heldFrame(hold), carried(hold));
+        hold.secondLeg = false;
         HOLDS.remove(hold.grabber.getUUID());
         HELD.remove(hold.held.getUUID());
         slow(hold.grabber, false);

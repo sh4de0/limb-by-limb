@@ -29,4 +29,7 @@ public final class HandicapTuning {
      * (about a quarter on both arms), the way a player crawls at a quarter of their walk.
      */
     public static final double WALK_SPEED = 0.2159;
+    /** Part of its speed a spider keeps on so many pairs of legs, none to all four; and how many it takes to leap. */
+    static final double[] SPIDER_SPEED = {0.0, 0.18, 0.42, 0.7, 1.0};
+    static final int SPIDER_LEAP_PAIRS = 3;
 }

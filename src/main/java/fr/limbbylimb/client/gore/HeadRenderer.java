@@ -55,12 +55,13 @@ public final class HeadRenderer {
             view.translate(-center.x() / 16.0F, -center.y() / 16.0F, -center.z() / 16.0F);
             GoreQuads.draw(target, view, RenderType.entityTranslucent(skin), mesh.quads(TornMesh.Layer.SKIN), light, overlay);
             GoreQuads.draw(target, view, RenderType.entityTranslucent(skin), mesh.quads(TornMesh.Layer.SLEEVE), light, overlay);
-            RenderType wound = RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE);
-            RenderType inside = gore || head.kind() != BodyKind.FLESH ? wound : RenderType.entityTranslucent(skin);
+            if (head.kind() == BodyKind.CHITIN) SpiderGore.eyes(look.shape(), view, target, light, overlay);
+            RenderType wound = RenderType.entityCutoutNoCull(BloodLook.of(head.kind()).gore());
+            RenderType inside = gore || !head.kind().isSoft() ? wound : RenderType.entityTranslucent(skin);
             RenderType bones = SpineMesh.isInGoreTexture(gore, look.shape()) ? wound : RenderType.entityTranslucent(skin);
             if (gore) GoreQuads.drawClosed(target, view, wound, mesh.quads(TornMesh.Layer.GORE), light, overlay);
             GoreQuads.drawClosed(target, view, wound, mesh.quads(TornMesh.Layer.BREAK), light, overlay);
-            if (gore) StrandRenderer.draw(target, view, mesh.strands(), sway(head.placement().rotation(), StumpRenderer.time(level)), GoreQuads.UNTINTED, light, overlay);
+            if (gore) StrandRenderer.draw(target, view, BloodLook.of(head.kind()), mesh.strands(), sway(head.placement().rotation(), StumpRenderer.time(level)), GoreQuads.UNTINTED, light, overlay);
             HeadGear.draw(target, view, head.gear(), light, overlay);
             if (head.tear() != null) GoreQuads.draw(target, view, inside, NeckTearRenderer.shredsUnderHead(head.tear(), look.shape(), seed, gore), light, overlay);
             view.popPose();

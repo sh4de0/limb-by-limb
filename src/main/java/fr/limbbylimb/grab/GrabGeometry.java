@@ -3,8 +3,13 @@ package fr.limbbylimb.grab;
 import fr.limbbylimb.limb.BodyFrame;
 import fr.limbbylimb.limb.BodyPlan;
 import fr.limbbylimb.limb.Limb;
+import fr.limbbylimb.limb.LimbBodies;
+import fr.limbbylimb.limb.SpiderBody;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
@@ -42,19 +47,43 @@ public final class GrabGeometry {
         longArms = on;
     }
 
-    /** The feet of a held body built as {@code plan} for a grabber whose feet are at {@code grabberFeet}, facing {@code grabberYaw}. */
-    public static Vec3 heldFeet(Vec3 grabberFeet, float grabberYaw, float scale, BodyPlan plan) {
+    /** The feet of {@code held} (null: a body like a player's) for a grabber whose feet are at {@code grabberFeet}, facing {@code grabberYaw}. */
+    public static Vec3 heldFeet(Vec3 grabberFeet, float grabberYaw, float scale, @Nullable Entity held) {
+        BodyPlan plan = held == null ? BodyPlan.HUMANOID : LimbBodies.plan(held);
         double yaw = Math.toRadians(grabberYaw);
-        double shortForward = plan == BodyPlan.CREEPER ? GrabTuning.CREEPER_HOLD_FORWARD : GrabTuning.HOLD_FORWARD;
-        double forward = (longArms ? GrabTuning.LONG_ARMS_HOLD_FORWARD : shortForward) * scale;
+        double forward = holdForward(plan) * scale;
         double height = holdHeight(plan) * scale;
+        // A spider, wide and flat, is held up by its thorax.
+        if (plan == BodyPlan.SPIDER && held instanceof LivingEntity living) height -= new BodyFrame(Vec3.ZERO, 0.0F, LimbBodies.frameScale(living)).toWorld(SpiderBody.THORAX).y;
         return grabberFeet.add(-Math.sin(yaw) * forward, height, Math.cos(yaw) * forward);
     }
 
-    /** How far off the ground a body built as {@code plan} is held (blocks, at scale 1). */
+    /** How far ahead of the grabber a body built as {@code plan} is held (blocks, at scale 1). */
+    private static double holdForward(BodyPlan plan) {
+        return switch (plan) {
+            case SPIDER -> longArms ? GrabTuning.LONG_ARMS_SPIDER_FORWARD : GrabTuning.SPIDER_FORWARD;
+            case CREEPER -> longArms ? GrabTuning.LONG_ARMS_HOLD_FORWARD : GrabTuning.CREEPER_HOLD_FORWARD;
+            default -> longArms ? GrabTuning.LONG_ARMS_HOLD_FORWARD : GrabTuning.HOLD_FORWARD;
+        };
+    }
+
+    /** How far off the ground, its feet or, of a spider, its thorax (blocks, at scale 1). */
     public static double holdHeight(BodyPlan plan) {
-        if (plan == BodyPlan.CREEPER) return longArms ? GrabTuning.CREEPER_LONG_ARMS_HOLD_HEIGHT : GrabTuning.CREEPER_HOLD_HEIGHT;
-        return longArms ? GrabTuning.LONG_ARMS_HOLD_HEIGHT : GrabTuning.HOLD_HEIGHT;
+        return switch (plan) {
+            case SPIDER -> longArms ? GrabTuning.LONG_ARMS_SPIDER_HEIGHT : GrabTuning.SPIDER_HEIGHT;
+            case CREEPER -> longArms ? GrabTuning.CREEPER_LONG_ARMS_HOLD_HEIGHT : GrabTuning.CREEPER_HOLD_HEIGHT;
+            default -> longArms ? GrabTuning.LONG_ARMS_HOLD_HEIGHT : GrabTuning.HOLD_HEIGHT;
+        };
+    }
+
+    /** How far a held spider's face is turned up (degrees). */
+    public static float spiderPitch() {
+        return longArms ? GrabTuning.LONG_ARMS_SPIDER_PITCH : GrabTuning.SPIDER_PITCH;
+    }
+
+    /** The way {@code leg} of a held spider ({@link SpiderBody}) is pulled to be torn off (model space, unit). */
+    public static Vector3f spiderPull(int leg) {
+        return SpiderBody.pull(leg, !longArms);
     }
 
     //? if <1.20.5 {

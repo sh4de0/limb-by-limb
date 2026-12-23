@@ -88,6 +88,13 @@ public final class ModelShapes {
         return quads;
     }
 
+    /** The same, turned by {@code matrix}. */
+    static List<TornMesh.Quad> quads(ModelPart part, Matrix4f matrix) {
+        List<TornMesh.Quad> quads = new ArrayList<>();
+        addQuads(part, matrix, quads);
+        return quads;
+    }
+
     /** The box {@code part} is made of, without what is drawn over it; null if it has none. */
     @Nullable
     public static ModelPart.Cube firstCube(ModelPart part) {

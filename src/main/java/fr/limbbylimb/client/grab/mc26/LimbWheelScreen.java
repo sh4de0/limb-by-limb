@@ -71,7 +71,7 @@ public final class LimbWheelScreen extends Screen {
             float angle = LimbWheel.sectorAngle(i);
             int x = cx + Math.round(Mth.cos(angle) * LimbWheel.LABEL_RADIUS);
             int y = cy + Math.round(Mth.sin(angle) * LimbWheel.LABEL_RADIUS) - font.lineHeight / 2;
-            graphics.centeredText(font, Component.translatable(LimbWheel.labelKey(limb)), x, y,
+            graphics.centeredText(font, Component.translatable(wheel.labelKey(limb)), x, y,
                     wheel.isAvailable(limb) ? LimbWheel.TEXT : LimbWheel.TEXT_MISSING);
         }
         boolean overSplit = LimbWheel.overSplit(mouseX - cx, mouseY - cy);

@@ -2,7 +2,7 @@ package fr.limbbylimb.client.grab;
 
 import fr.limbbylimb.client.ClientConfig;
 import fr.limbbylimb.client.gore.Blood;
-import fr.limbbylimb.client.gore.NeckPlaces;
+import fr.limbbylimb.client.gore.BloodLook;
 import fr.limbbylimb.client.gore.TearEffects;
 import fr.limbbylimb.limb.BodyKind;
 import net.minecraft.sounds.SoundEvent;
@@ -49,15 +49,15 @@ final class HeadTearEvents {
         boolean blood = ClientConfig.gore() && tear.kind().bleeds();
         Vec3 at = tear(scene, held);
         if (event == last) {
-            if (blood && event == HeadTear.Event.SKIN_SPLITS) drip(at, random);
+            if (blood && event == HeadTear.Event.SKIN_SPLITS) drip(tear.kind(), at, random);
             if (blood && event == HeadTear.Event.CORDS_HOLD) {
-                drip(at, random);
+                drip(tear.kind(), at, random);
                 if (random < 0.6F) spit(scene, at, CORD_DROPS);
             }
             return event;
         }
         float pitch = 0.94F + 0.12F * random;
-        if (tear.kind() == BodyKind.FLESH) flesh(held, at, event, blood, pitch);
+        if (tear.kind().isSoft()) flesh(held, at, event, blood, pitch);
         else if (tear.kind() == BodyKind.POWDER) leafy(held, at, event, pitch);
         else brittle(held, at, event, tear.kind(), pitch);
         SoundEvent cry = TearEffects.cry(held);
@@ -97,7 +97,7 @@ final class HeadTearEvents {
             play(held, at, SoundEvents.SLIME_SQUISH, 0.8F, (lastOne ? 0.5F : 0.7F) * pitch);
             play(held, at, SoundEvents.MUD_BREAK, lastOne ? 1.0F : 0.7F, 0.6F * pitch);
             spit(scene, at, lastOne ? LAST_HEAVE_DROPS : HEAVE_DROPS);
-        } else if (tear.kind() == BodyKind.FLESH) {
+        } else if (tear.kind().isSoft()) {
             play(held, at, SoundEvents.WOOL_BREAK, 0.8F, 0.7F * pitch);
         } else {
             TearEffects.chips(held, at, up(scene), CRACK_CHIPS);
@@ -176,8 +176,8 @@ final class HeadTearEvents {
         }
     }
 
-    private static void drip(Vec3 at, float random) {
-        Blood.drip(at, new Vec3((random - 0.5) * 0.06, -0.01, (0.5 - random) * 0.05));
+    private static void drip(BodyKind kind, Vec3 at, float random) {
+        Blood.drip(BloodLook.of(kind), at, new Vec3((random - 0.5) * 0.06, -0.01, (0.5 - random) * 0.05));
     }
 
     /** {@code drops} drops out of the neck, up and around. */
@@ -185,17 +185,17 @@ final class HeadTearEvents {
         Vec3 up = up(scene);
         for (int i = 0; i < drops; i++) {
             Vec3 spread = new Vec3(RANDOM.nextDouble() - 0.5, RANDOM.nextDouble() - 0.5, RANDOM.nextDouble() - 0.5).scale(2.0 * SPIT_SPREAD);
-            Blood.drip(at, up.scale(SPIT_SPEED * (0.3 + RANDOM.nextDouble())).add(spread));
+            Blood.drip(BloodLook.of(scene.headTear().kind()), at, up.scale(SPIT_SPEED * (0.3 + RANDOM.nextDouble())).add(spread));
         }
     }
 
     /** Where the neck of {@code held} tears (world). */
     static Vec3 tear(GrabScene scene, LivingEntity held) {
-        return scene.heldFrame().toWorld(new Vector3f(TEAR).add(0.0F, NeckPlaces.of(held).y(), 0.0F));
+        return scene.atNeck(held, TEAR);
     }
 
     private static Vec3 up(GrabScene scene) {
-        return scene.heldFrame().toWorld(UP).subtract(scene.heldFrame().toWorld(TEAR)).normalize();
+        return scene.atNeck(null, UP).subtract(scene.atNeck(null, TEAR)).normalize();
     }
 
     private static void play(LivingEntity held, Vec3 at, SoundEvent sound, float volume, float pitch) {

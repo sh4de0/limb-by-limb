@@ -2,6 +2,7 @@ package fr.limbbylimb.client.grab;
 
 import fr.limbbylimb.LimbByLimb;
 import fr.limbbylimb.client.limb.LimbPresence;
+import fr.limbbylimb.grab.GrabTuning;
 import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.limb.LimbBodies;
 import net.minecraft.resources.ResourceLocation;
@@ -141,7 +142,8 @@ public final class LimbWheel {
         return !canSplit(local) ? COLOR_MISSING : hovered ? COLOR_HOVERED : COLOR_IDLE;
     }
 
-    public static String labelKey(Limb limb) {
-        return "gui.limbbylimb.wheel." + limb.id();
+    /** What {@code limb} is called on the body held: a spider's are pairs of legs. */
+    public String labelKey(Limb limb) {
+        return "gui.limbbylimb.wheel." + (GrabTuning.tearsLegs(LimbBodies.plan(held), limb) ? "spider." : "") + limb.id();
     }
 }

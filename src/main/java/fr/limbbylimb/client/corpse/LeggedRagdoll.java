@@ -31,6 +31,8 @@ final class LeggedRagdoll {
     /** From each box's own axes, its length along y, to its part's at rest. */
     private final Quaterniond[] lengths;
     private final boolean stands;
+    /** Which way it goes over, on end. */
+    private final boolean onBack;
     private int ticks;
     private final Vector3d lean = new Vector3d();
 
@@ -65,6 +67,7 @@ final class LeggedRagdoll {
         double way = (random.nextDouble() * 2.0 - 1.0) * (pushedBack ? CorpseTuning.LEAN_ASIDE : Math.PI);
         turn.transform(lean.set(Math.sin(way), 0.0, Math.cos(way)).mul(build.lean() * (0.7 + 0.6 * random.nextDouble())));
         lean.y = 0.0;
+        onBack = random.nextFloat() < CorpseTuning.ON_BACK_CHANCE;
     }
 
     /** Which way a leg goes from its hip, at rest (the body's axes): along the axis its box is furthest on. */
@@ -108,6 +111,7 @@ final class LeggedRagdoll {
 
     /** Just before each tick of the {@link #ragdoll}: its legs no longer hold it up, its trunk goes over. */
     void giveWay() {
+        if (build.flat() > 0.0 && !ragdoll.isAsleep()) lieDown();
         if (!stands || ++ticks > CorpseTuning.GIVE_WAY_TICKS) return;
         double size = pixel / Limb.PIXEL;
         for (int i = 0; i < measures.trunk().length; i++) {
@@ -115,6 +119,23 @@ final class LeggedRagdoll {
             // About its feet, not sliding off them.
             double tip = CorpseTuning.TIP / size;
             boxes[i].spin(lean.z * tip, 0.0, -lean.x * tip);
+        }
+    }
+
+    /** On end, it goes over: onto its back mostly, else its belly. */
+    private void lieDown() {
+        Quaternionf turn = boxes[0].turn(1.0, new Quaternionf());
+        if (Math.abs(turn.transform(new Vector3d(0.0, 0.0, 1.0)).y) < CorpseTuning.ON_END) return;
+        Vector3d belly = turn.transform(new Vector3d(0.0, -1.0, 0.0));
+        Vector3d over = belly.cross(0.0, onBack ? 1.0 : -1.0, 0.0).mul(build.flat() * Limb.PIXEL / pixel);
+        // About the end it stands on.
+        int low = 0;
+        for (int i = 1; i < measures.trunk().length; i++) if (boxes[i].position(1.0, new Vector3d()).y < boxes[low].position(1.0, new Vector3d()).y) low = i;
+        Vector3d foot = boxes[low].position(1.0, new Vector3d()).sub(0.0, measures.trunk()[low].half(2) * pixel, 0.0);
+        for (int i = 0; i < measures.trunk().length; i++) {
+            Vector3d along = over.cross(boxes[i].position(1.0, new Vector3d()).sub(foot), new Vector3d());
+            boxes[i].spin(over.x, over.y, over.z);
+            boxes[i].push(along.x, along.y, along.z);
         }
     }
 

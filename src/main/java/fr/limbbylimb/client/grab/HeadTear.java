@@ -97,7 +97,7 @@ public final class HeadTear {
     HeadTear(BodyKind kind, float since, float sinceSnap) {
         this.kind = kind;
         this.sinceSnap = sinceSnap;
-        neckTable = kind.isSoft() ? NECK_FLESH : NECK_BRITTLE;
+        neckTable = kind.stretches() ? NECK_FLESH : NECK_BRITTLE;
         spineTable = kind.hasSpine() ? SPINE : NO_SPINE;
         pulledFor = since - PULL_START;
         neck = neckTable.at(Math.max(0.0F, pulledFor));
@@ -110,7 +110,7 @@ public final class HeadTear {
                 : 1.0F - GrabScene.smooth(pulledFor / GrabAnimationTuning.SLACK_TICKS);
         float strain = neck.strain();
         boolean open = neck.opening() > 0.0F;
-        float whole = kind.isSoft() ? NECK_LENGTH : GrabAnimationTuning.NECK_CREAK;
+        float whole = kind.stretches() ? NECK_LENGTH : GrabAnimationTuning.NECK_CREAK;
         float slip = GrabAnimationTuning.HEAD_SLIP_BACK * dampedSwing(neck.sinceGive(), GrabAnimationTuning.GIVE_RECOIL_PERIOD);
         float up = whole * (open ? 1.0F : strain) + (snapLift(kind) - whole) * neck.opening() - GrabTuning.HEAD_WINDUP_PUSH * push;
         // Slipping back never brings the two ends of the neck into each other.
@@ -159,7 +159,7 @@ public final class HeadTear {
 
     /** How far up the head of a body made of {@code kind} is as it comes off (model pixels). */
     private static float snapLift(BodyKind kind) {
-        return kind.isSoft() ? GrabTuning.HEAD_SNAP_LIFT : GrabAnimationTuning.NECK_CRACK_LIFT;
+        return kind.stretches() ? GrabTuning.HEAD_SNAP_LIFT : GrabAnimationTuning.NECK_CRACK_LIFT;
     }
 
     /** A swing out and back, dying away: 0 at 0, first positive. */

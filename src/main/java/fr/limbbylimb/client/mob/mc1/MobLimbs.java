@@ -3,7 +3,9 @@ package fr.limbbylimb.client.mob.mc1;
 import fr.limbbylimb.client.limb.LimbPresence;
 import fr.limbbylimb.client.mob.SeparateArms;
 import fr.limbbylimb.client.render.mc1.EntityFrame;
+import fr.limbbylimb.client.mob.SpiderStance;
 import fr.limbbylimb.limb.BodyKind;
+import fr.limbbylimb.limb.BodyPlan;
 import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.limb.LimbBodies;
 import net.minecraft.client.Minecraft;
@@ -40,6 +42,9 @@ public final class MobLimbs {
     private boolean crawling;
     private boolean drinking;
     private float drawScale = 1.0F;
+    /** How a spider stands on its legs; null for any other body. */
+    @Nullable
+    private SpiderStance stance;
 
     public MobLimbs() {
         Arrays.fill(present, true);
@@ -67,6 +72,7 @@ public final class MobLimbs {
         limbs.active = kind != null;
         Arrays.fill(limbs.present, true);
         limbs.crawling = false;
+        limbs.stance = null;
         limbs.drinking = entity instanceof Witch witch && witch.isDrinkingPotion() && !witch.getMainHandItem().isEmpty();
         if (kind == null) return;
         limbs.kind = kind;
@@ -75,6 +81,7 @@ public final class MobLimbs {
         limbs.variantSeed = entity.getUUID().hashCode();
         limbs.drawScale = LimbBodies.frameScale(entity) * Limb.PIXEL * 16.0F;
         for (Limb limb : Limb.values()) limbs.present[limb.ordinal()] = LimbPresence.isPresent(entity, limb);
+        if (LimbBodies.plan(entity) == BodyPlan.SPIDER) limbs.stance = SpiderStance.of(entity, frame.partialTick());
         if (!limbs.isPresent(Limb.RIGHT_ARM)) frame.hideItem(HumanoidArm.RIGHT);
         if (!limbs.isPresent(Limb.LEFT_ARM)) frame.hideItem(HumanoidArm.LEFT);
         if (!limbs.isPresent(Limb.HEAD)) withoutHead(frame, limbs.drawScale);
@@ -130,6 +137,11 @@ public final class MobLimbs {
     /** Whether it is drawn crawling, without legs: lying down, its arms paddling. */
     public boolean isCrawling() {
         return crawling;
+    }
+
+    @Nullable
+    public SpiderStance stance() {
+        return stance;
     }
 
     /** Whether it is a witch lifting a potion to her mouth. */

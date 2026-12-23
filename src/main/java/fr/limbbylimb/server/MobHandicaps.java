@@ -1,8 +1,12 @@
 package fr.limbbylimb.server;
 
 import fr.limbbylimb.LimbByLimb;
+import fr.limbbylimb.limb.BodyPlan;
 import fr.limbbylimb.limb.Handicaps;
 import fr.limbbylimb.limb.Limb;
+import fr.limbbylimb.limb.LimbBodies;
+import fr.limbbylimb.limb.SpiderHandicaps;
+import net.minecraft.world.entity.monster.Spider;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
@@ -29,7 +33,9 @@ import java.util.UUID;
  *   <li>a hand whose arm is gone drops what it held, and picks nothing up; a bow or a crossbow needs both
  *       arms, so a skeleton or a pillager with one arm left drops it (a skeleton then fights with its
  *       fists, as vanilla does when it has no bow);</li>
- *   <li>without arms, no melee attack ({@code mixin.MobMixin}).</li>
+ *   <li>without arms, no melee attack ({@code mixin.MobMixin});</li>
+ *   <li>a spider has its own ({@link SpiderHandicaps}): slower, no leap, no climbing ({@code mixin.LeapAtTargetGoalMixin},
+ *       {@code mixin.SpiderMixin}).</li>
  * </ul>
  * Kept up by {@link EntityLimbs}: on each change, and every tick for what a hand picked up since.
  */
@@ -46,6 +52,10 @@ public final class MobHandicaps {
 
     /** {@code mob} is now missing {@code missing}: its speed, its jump and what its hands may hold follow. */
     static void apply(LivingEntity mob, Set<Limb> missing) {
+        if (LimbBodies.plan(mob) == BodyPlan.SPIDER) {
+            applyToSpider(mob, SpiderHandicaps.of(limb -> !missing.contains(limb)));
+            return;
+        }
         Handicaps handicaps = Handicaps.of(limb -> !missing.contains(limb));
         modify(mob.getAttribute(Attributes.MOVEMENT_SPEED), handicaps.mobSpeedFactor());
         //? if >=1.20.5 {
@@ -64,8 +74,16 @@ public final class MobHandicaps {
         VillagerRules.apply(mob, missing);
     }
 
+    private static void applyToSpider(LivingEntity spider, SpiderHandicaps handicaps) {
+        modify(spider.getAttribute(Attributes.MOVEMENT_SPEED), handicaps.speedFactor());
+        //? if >=1.20.5 {
+        modify(spider.getAttribute(Attributes.JUMP_STRENGTH), handicaps.canLeap() ? 1.0 : 0.0);
+        //?}
+    }
+
     /** Every tick: a hand without its arm holds nothing, and a single arm no bow. */
     static void tick(LivingEntity mob, Set<Limb> missing) {
+        if (LimbBodies.plan(mob) != BodyPlan.HUMANOID) return;
         boolean oneArm = missing.contains(Limb.RIGHT_ARM) != missing.contains(Limb.LEFT_ARM);
         for (InteractionHand hand : InteractionHand.values()) {
             ItemStack held = mob.getItemInHand(hand);
@@ -84,6 +102,7 @@ public final class MobHandicaps {
     /*/^* Part of its base jump {@code mob} keeps, on the server ({@code mixin.LivingEntityJumpMixin}); 1 on a client. ^/
     public static float jumpFactor(LivingEntity mob) {
         if (mob.level().isClientSide()) return 1.0F;
+        if (mob instanceof Spider spider) return canLeap(spider) ? 1.0F : 0.0F;
         return (float) jumpFactor(Handicaps.of(limb -> !EntityLimbs.isMissing(mob, limb)));
     }
     *///?}
@@ -92,8 +111,18 @@ public final class MobHandicaps {
         return handicaps.canJump() ? handicaps.jumpFactor() : 0.0;
     }
 
-    /** Whether {@code attacker} has an arm to hit with (players and whole mobs always). */
+    /** Whether {@code mob} has the legs to leap at its prey: only a spider's may be too few. */
+    public static boolean canLeap(LivingEntity mob) {
+        return !(mob instanceof Spider) || SpiderHandicaps.of(limb -> !EntityLimbs.isMissing(mob, limb)).canLeap();
+    }
+
+    public static boolean canClimb(Spider spider) {
+        return SpiderHandicaps.of(limb -> !EntityLimbs.isMissing(spider, limb)).canClimb();
+    }
+
+    /** Whether {@code attacker} has an arm to hit with (players and whole mobs always), or bites. */
     public static boolean canHit(LivingEntity attacker) {
+        if (attacker instanceof Spider) return true;
         return !EntityLimbs.isMissing(attacker, Limb.RIGHT_ARM) || !EntityLimbs.isMissing(attacker, Limb.LEFT_ARM);
     }
 

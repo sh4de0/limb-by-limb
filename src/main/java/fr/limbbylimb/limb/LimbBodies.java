@@ -8,6 +8,8 @@ import net.minecraft.world.entity.monster.AbstractSkeleton;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.monster.Giant;
+import net.minecraft.world.entity.monster.CaveSpider;
+import net.minecraft.world.entity.monster.Spider;
 import net.minecraft.world.entity.monster.Witch;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.monster.piglin.AbstractPiglin;
@@ -21,13 +23,15 @@ import org.jetbrains.annotations.Nullable;
  * (zombie, husk, drowned, zombie villager, zombified piglin) and the giant; the skeletons (skeleton,
  * stray, wither skeleton, bogged, parched); piglins and piglin brutes; the illagers (vindicator,
  * pillager, evoker, illusioner), villagers, wandering traders and witches, whose crossed arms come apart when
- * they are held or one is lost; endermen; armour stands; and creepers, which only have a head to lose
- * ({@link BodyPlan}). Common: the server keeps their limbs, the clients draw them.
+ * they are held or one is lost; endermen; armour stands. And on plans of their own ({@link BodyPlan}),
+ * spiders, and creepers, which only have a head to lose. Common: the server keeps their limbs, the clients draw them.
  */
 public final class LimbBodies {
 
     /** The giant's renderer draws a zombie six times as big. */
     private static final float GIANT_SCALE = 6.0F;
+    /** And the cave spider's, a smaller spider. */
+    private static final float CAVE_SPIDER_SCALE = 0.7F;
     /** The player renderer's own scale, and the illagers' (other mobs are drawn at 1). */
     private static final float PLAYER_MODEL_SCALE = 0.9375F;
 
@@ -45,6 +49,7 @@ public final class LimbBodies {
         *///?}
         if (entity instanceof AbstractSkeleton) return BodyKind.BONE;
         if (entity instanceof ArmorStand) return BodyKind.WOOD;
+        if (entity instanceof Spider) return BodyKind.CHITIN;
         if (entity instanceof Zombie || entity instanceof Giant || entity instanceof AbstractPiglin || entity instanceof AbstractIllager
                 || isVillagerLike(entity) || entity instanceof EnderMan) {
             return BodyKind.FLESH;
@@ -61,6 +66,7 @@ public final class LimbBodies {
     /** How {@code entity}, which can lose its limbs, is built. */
     public static BodyPlan plan(Entity entity) {
         if (entity instanceof Creeper) return BodyPlan.CREEPER;
+        if (entity instanceof Spider) return BodyPlan.SPIDER;
         return BodyPlan.HUMANOID;
     }
 
@@ -68,6 +74,7 @@ public final class LimbBodies {
     public static LimbBuild build(Entity entity) {
         if (entity instanceof AbstractSkeleton) return LimbBuild.SKELETON;
         if (entity instanceof EnderMan) return LimbBuild.ENDERMAN;
+        if (entity instanceof Spider) return LimbBuild.SPIDER;
         return entity instanceof ArmorStand ? LimbBuild.ARMOR_STAND : LimbBuild.PLAYER;
     }
 
@@ -104,7 +111,7 @@ public final class LimbBodies {
         *///?} else {
         if (isVillagerLike(entity)) return entity.getScale() * ageScale(entity);
         //?}
-        float model = entity instanceof Giant ? GIANT_SCALE : 1.0F;
+        float model = entity instanceof Giant ? GIANT_SCALE : entity instanceof CaveSpider ? CAVE_SPIDER_SCALE : 1.0F;
         return entity.getScale() * ageScale(entity) * model / PLAYER_MODEL_SCALE;
     }
 

@@ -2,6 +2,7 @@ package fr.limbbylimb.client.corpse;
 
 import fr.limbbylimb.limb.BodyPlan;
 import fr.limbbylimb.limb.Limb;
+import fr.limbbylimb.limb.SpiderBody;
 import fr.limbbylimb.ragdoll.Joint;
 import fr.limbbylimb.ragdoll.Pusher;
 import fr.limbbylimb.ragdoll.RagdollWorld;
@@ -9,11 +10,13 @@ import fr.limbbylimb.ragdoll.Solid;
 import org.joml.Quaterniond;
 import org.joml.Quaternionf;
 import org.joml.Vector3d;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
+import java.util.stream.IntStream;
 
 /** Checks how a dead trunk on legs falls, without the game ({@code python tools/ragdoll_checks.py legged}). */
 public final class LeggedChecks {
@@ -133,25 +136,32 @@ public final class LeggedChecks {
     /** Two trunk boxes and eight long legs held out sideways, as a spider's: taken over as they were, and at rest in the end. */
     private static void longLegs() {
         LeggedMeasures.Piece[] legs = new LeggedMeasures.Piece[8];
-        LeggedBuild.Leg[] hips = new LeggedBuild.Leg[8];
         for (int i = 0; i < 8; i++) {
-            int out = i % 2 == 0 ? -1 : 1;
-            legs[i] = piece(4 * out, 15, 2 - i / 2, out < 0 ? -15 : -1, -1, -1, out < 0 ? 1 : 15, 1, 1);
-            Vector3d down = new Vector3d(-out, -0.9, 0.0).normalize();
-            hips[i] = new LeggedBuild.Leg(0.02, down, 1.3, 1.6, down, 0.12);
+            boolean right = SpiderBody.isRight(i);
+            Vector3f hip = SpiderBody.hip(i);
+            legs[i] = piece(hip.x, hip.y, hip.z, right ? -15 : -1, -1, -1, right ? 1 : 15, 1, 1);
         }
-        LeggedMeasures measures = new LeggedMeasures(new LeggedMeasures.Piece[] {piece(0, 15, 0, -3, -3, -3, 3, 3, 3), piece(0, 15, 9, -5, -4, -6, 5, 4, 6)}, legs, new Limb[8]);
-        LeggedBuild build = new LeggedBuild(new double[] {0.15, 0.3}, hips, new int[][] {{0, 2}, {2, 4}, {4, 6}, {1, 3}, {3, 5}, {5, 7}}, 0.0);
+        LeggedMeasures measures = new LeggedMeasures(new LeggedMeasures.Piece[] {piece(0, 15, 0, -3, -3, -3, 3, 3, 3), piece(0, 15, 9, -5, -4, -6, 5, 4, 6)}, legs,
+                IntStream.range(0, 8).mapToObj(SpiderBody::pair).toArray(Limb[]::new));
+        LeggedBuild build = LeggedBuild.of(BodyPlan.SPIDER);
+        int onBack = 0;
+        int onEnd = 0;
+        double curled = 0.0;
         int longest = 0;
         double off = 0.0;
         for (int seed = 0; seed < RUNS; seed++) {
             CorpseRagdoll.Stance now = stance(measures, 0.7, seed, null);
+            // Half as they are held, face up, some of them without their front legs.
+            if (seed % 2 == 0) now.turn().rotateX(0.87);
+            int lost = seed % 4 == 0 ? 4 : 0;
             for (int i = 0; i < 8; i++) {
-                now.turns()[2 + i][1] = (i % 2 == 0 ? 1.0F : -1.0F) * (0.785F - 0.39F * (i / 2));
-                now.turns()[2 + i][2] = (i % 2 == 0 ? -1.0F : 1.0F) * 0.6F;
+                Vector3f rest = SpiderBody.angles(i, SpiderBody.restBack(i), SpiderBody.restDown(i));
+                now.turns()[2 + i][1] = rest.y;
+                now.turns()[2 + i][2] = rest.z;
             }
-            LeggedRagdoll body = new LeggedRagdoll(measures, build, PIXEL, now, null, 0.0, limb -> true, GAP, false, seed);
+            LeggedRagdoll body = new LeggedRagdoll(measures, build, PIXEL, now, null, 0.0, limb -> limb.ordinal() >= lost / 2, GAP, false, seed);
             for (int i = 0; i < 10; i++) {
+                if (body.boxes[i] == null) continue;
                 float[] t = now.turns()[i];
                 off = Math.max(off, 1.0 - Math.abs(body.partTurn(i, 1.0).dot(new Quaternionf().rotationZYX(t[2], t[1], t[0]))));
             }
@@ -161,10 +171,15 @@ public final class LeggedChecks {
                 body.ragdoll.tick(Blocks.floor(), List.of());
             }
             longest = Math.max(longest, tick);
+            Quaternionf turn = body.boxes[0].turn(1.0, new Quaternionf());
+            if (turn.transform(new Vector3d(0.0, 1.0, 0.0)).y < 0.0) onBack++;
+            if (Math.abs(turn.transform(new Vector3d(0.0, 0.0, 1.0)).y) > 0.6) onEnd++;
+            for (int i = lost; i < 8; i++) curled += body.partTurn(2 + i, 1.0).transform(new Vector3d(SpiderBody.isRight(i) ? -1.0 : 1.0, 0.0, 0.0)).y / 8.0 / RUNS;
         }
-        System.out.printf(Locale.ROOT, "long legs asleep within %d ticks, their turns off by %.6f at first%n", longest, off);
+        System.out.printf(Locale.ROOT, "spider asleep within %d ticks, their turns off by %.6f at first, %d on their backs, %d on end, legs down by %.2f%n", longest, off, onBack, onEnd, curled);
         expect(off < 1.0E-4, "long legs: not taken over as they were");
         expect(longest < 600, "long legs: never rests");
+        expect(onEnd == 0, "long legs: stays on end");
     }
 
     private static void expect(boolean holds, String what) {

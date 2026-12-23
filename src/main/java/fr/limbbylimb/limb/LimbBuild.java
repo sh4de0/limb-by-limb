@@ -10,7 +10,8 @@ public enum LimbBuild {
     PLAYER(4.0F, 12.0F, 12.0F, 8.0F),
     SKELETON(2.0F, 12.0F, 12.0F, 8.0F),
     ENDERMAN(2.0F, 30.0F, 30.0F, 8.0F),
-    ARMOR_STAND(2.0F, 12.0F, 11.0F, 2.0F);
+    ARMOR_STAND(2.0F, 12.0F, 11.0F, 2.0F),
+    SPIDER(2.0F, 16.0F, 16.0F, 8.0F);
 
     /** Length of a player's limb. */
     private static final float PLAYER_LENGTH = 12.0F;

@@ -81,6 +81,8 @@ public class SeveredLimb extends Entity {
     private static final double LEAST_PUSH = 1.0E-7;
     /** Added to {@link #DATA_BUILD} for a baby. */
     private static final int BABY = 16;
+    /** Added to {@link #DATA_LIMB} for the second leg of a spider's pair. */
+    private static final int SECOND = 8;
     private static final UUID NO_OWNER = new UUID(0L, 0L);
 
     /** Null until the first tick or frame that needs it: {@link #body}. */
@@ -111,8 +113,13 @@ public class SeveredLimb extends Entity {
      * {@code turn}, spinning a little askew the way it flies.
      */
     public static SeveredLimb create(Level level, LivingEntity owner, Limb limb, Vec3 place, Quaternionfc turn, Vec3 motion, int lifetimeTicks) {
+        return create(level, owner, limb, false, place, turn, motion, lifetimeTicks);
+    }
+
+    /** The same; {@code second}: the second leg of a spider's pair ({@link SpiderBody}). */
+    public static SeveredLimb create(Level level, LivingEntity owner, Limb limb, boolean second, Vec3 place, Quaternionfc turn, Vec3 motion, int lifetimeTicks) {
         SeveredLimb severed = new SeveredLimb(ModContent.severedLimb(), level);
-        severed.entityData.set(DATA_LIMB, (byte) limb.ordinal());
+        severed.entityData.set(DATA_LIMB, (byte) (limb.ordinal() + (second ? SECOND : 0)));
         severed.entityData.set(DATA_OWNER, owner.getUUID().toString());
         BodyKind kind = LimbBodies.kind(owner);
         severed.entityData.set(DATA_BODY, (byte) (kind == null ? BodyKind.FLESH : kind).ordinal());
@@ -176,7 +183,12 @@ public class SeveredLimb extends Entity {
     }
 
     public Limb limb() {
-        return Limb.values()[Mth.clamp(entityData.get(DATA_LIMB), 0, Limb.values().length - 1)];
+        return Limb.values()[Mth.clamp(entityData.get(DATA_LIMB) % SECOND, 0, Limb.values().length - 1)];
+    }
+
+    /** Whether it is the second leg of a spider's pair, whose {@link #limb} the two are. */
+    public boolean isSecond() {
+        return entityData.get(DATA_LIMB) >= SECOND;
     }
 
     /** What the body it was torn off is made of. */
@@ -271,7 +283,7 @@ public class SeveredLimb extends Entity {
         if (body == null) {
             BodyKind kind = bodyKind();
             int build = entityData.get(DATA_BUILD);
-            body = new LimbRagdoll(limb(), LimbBuild.byId(build % BABY), !limb().isHead() && kind != BodyKind.WOOD, limb().isHead() && kind.isAlive(), build >= BABY, scale());
+            body = new LimbRagdoll(limb(), LimbBuild.byId(build % BABY), !limb().isHead() && kind.bends(), limb().isHead() && kind.isAlive(), build >= BABY, scale());
             LimbState start = told();
             if (start == null) start = new LimbState(new Vector3d(getX(), getY() + body.halfThickness(), getZ()), new Quaterniond(), 0.0, new Vector3d(), new Vector3d(), 0.0, false);
             body.set(start);
@@ -384,6 +396,7 @@ public class SeveredLimb extends Entity {
             case BONE -> SoundEvents.BONE_BLOCK_HIT;
             case WOOD -> SoundEvents.WOOD_HIT;
             case POWDER -> SoundEvents.MOSS_STEP;
+            case CHITIN -> SoundEvents.TURTLE_EGG_CRACK;
         };
         level().playLocalSound(getX(), getY(), getZ(), sound, SoundSource.NEUTRAL, (float) Math.min(1.0, speed * 2.5), 0.7F + random.nextFloat() * 0.3F, false);
     }

@@ -16,6 +16,7 @@ import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.limb.LimbBodies;
 import fr.limbbylimb.limb.LimbTuning;
 import fr.limbbylimb.limb.SeveredLimb;
+import fr.limbbylimb.limb.SpiderBody;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -109,8 +110,13 @@ public final class GrabScene {
     /** How far the grabber braces, feet apart (0 to 1), the foot on their right in front or not. */
     float brace;
     boolean rightFootFirst;
+    /** A spider's legs and head, in place of the limbs above; null for any other body. */
+    @Nullable
+    SpiderPose spider;
+    /** The held model's size where its tilt is applied: {@link HeldFrame}'s pivots are for a player's. */
+    float tiltScale = 1.0F;
 
-    private GrabScene(boolean holdsBody, HeldFrame heldFrame, float heldWeight, float cameraRoll, float armScale) {
+    GrabScene(boolean holdsBody, HeldFrame heldFrame, float heldWeight, float cameraRoll, float armScale) {
         this.holdsBody = holdsBody;
         this.heldFrame = heldFrame;
         this.heldWeight = heldWeight;
@@ -123,7 +129,7 @@ public final class GrabScene {
     }
 
     /** The grabber's arms grown by {@code growth} (0 to 1), if the server lets them grow. */
-    private static float armScale(float growth) {
+    static float armScale(float growth) {
         return GrabGeometry.longArms() ? 1.0F + (GrabTuning.ARM_LENGTH_FACTOR - 1.0F) * growth : 1.0F;
     }
 
@@ -225,6 +231,22 @@ public final class GrabScene {
         return grabberTurn;
     }
 
+    /** How a spider's legs and head are held; null for any other body. */
+    @Nullable
+    public SpiderPose spider() {
+        return spider;
+    }
+
+    public float tiltScale() {
+        return tiltScale;
+    }
+
+    /** Where the point {@code at} of the neck (model pixels from it, y down towards the torso) of the body {@code held} is (world). */
+    Vec3 atNeck(@Nullable LivingEntity held, Vector3fc at) {
+        if (spider != null) return heldFrame.toWorld(SpiderBody.hanging(Limb.HEAD).transform(new Vector3f(at)).add(SpiderBody.NECK));
+        return heldFrame.toWorld(new Vector3f(at).add(0.0F, NeckPlaces.of(held).y(), 0.0F));
+    }
+
     /** Where the joint of {@link #limbTear} opens (world). */
     @Nullable
     public Vec3 limbTearPoint() {
@@ -267,6 +289,7 @@ public final class GrabScene {
 
     /** The grab of {@code hold} at {@code partialTick}; {@code held} may be null once let go (or not seen yet). */
     static GrabScene compute(GrabClient.Hold hold, Player grabber, @Nullable LivingEntity held, float partialTick) {
+        if (held != null && hold.plan == BodyPlan.SPIDER) return SpiderScene.compute(hold, grabber, held, partialTick);
         float now = GrabClient.time(partialTick);
         Vec3 grabberFeet = drawnFeet(grabber, partialTick);
         float grabberYaw = viewYaw(grabber, partialTick);
@@ -309,7 +332,7 @@ public final class GrabScene {
         // Lifted from where they stood, turned to face the grabber.
         float lift = hold.fresh ? smooth((now - hold.start) / GrabAnimationTuning.LIFT_TICKS) : 1.0F;
         Vec3 liftOffset = hold.liftFrom.scale(1.0F - lift);
-        Vec3 feet = GrabGeometry.heldFeet(grabberFeet, grabberYaw, grabberScale, held == null ? BodyPlan.HUMANOID : LimbBodies.plan(held));
+        Vec3 feet = GrabGeometry.heldFeet(grabberFeet, grabberYaw, grabberScale, held);
         float yaw = Mth.rotLerp(lift, hold.liftFromYaw, GrabGeometry.heldYaw(grabberYaw));
 
         if (hold.splitting) {
@@ -633,7 +656,7 @@ public final class GrabScene {
     }
 
     /** The view's kick {@code since} ticks after a shock (0 before): a damped swing. */
-    private static float kick(float since) {
+    static float kick(float since) {
         if (since < 0.0F || since > GrabAnimationTuning.CAMERA_SNAP_TICKS) return 0.0F;
         return smooth(2.0F * since) * (float) Math.exp(-3.0F * since / GrabAnimationTuning.CAMERA_SNAP_TICKS) * Mth.sin(Mth.PI * since / 2.5F + 0.6F);
     }
@@ -644,7 +667,7 @@ public final class GrabScene {
      * function of the hold, unlike correcting arm by arm: once the arms grow long and the body hangs far
      * out, the corrections are large and a step-by-step fix jumped from one frame to the next.
      */
-    private static Vec3 pullIn(HeldFrame frame, BodyFrame grabberFrame, Vector3f[] handHeld, float armScale, float grabberScale) {
+    static Vec3 pullIn(HeldFrame frame, BodyFrame grabberFrame, Vector3f[] handHeld, float armScale, float grabberScale) {
         Limb[] arms = {Limb.RIGHT_ARM, Limb.LEFT_ARM};
         Vec3[] shoulders = new Vec3[arms.length];
         Vec3[] targets = new Vec3[arms.length];
@@ -709,7 +732,7 @@ public final class GrabScene {
         posed[i] = true;
     }
 
-    private static boolean headless(@Nullable LivingEntity held) {
+    static boolean headless(@Nullable LivingEntity held) {
         return held != null && !LimbPresence.isPresent(held, Limb.HEAD);
     }
 
@@ -746,7 +769,7 @@ public final class GrabScene {
     }
 
     /** How far the first-person body of {@code player} is drawn from their place (zero for anyone else, or in third person). */
-    private static Vec3 viewShift(Player player) {
+    static Vec3 viewShift(Player player) {
         return player == Minecraft.getInstance().player ? BodyView.shift() : Vec3.ZERO;
     }
 
@@ -757,7 +780,7 @@ public final class GrabScene {
     }
 
     /** Where the renderer puts {@code player}'s feet this frame (from {@code xOld}, which is not always {@code xo}). */
-    private static Vec3 drawnFeet(Entity player, float partialTick) {
+    static Vec3 drawnFeet(Entity player, float partialTick) {
         return new Vec3(Mth.lerp(partialTick, player.xOld, player.getX()), Mth.lerp(partialTick, player.yOld, player.getY()),
                 Mth.lerp(partialTick, player.zOld, player.getZ()));
     }
@@ -774,7 +797,7 @@ public final class GrabScene {
         return x * x * (3.0F - 2.0F * x);
     }
 
-    private static float easeOut(float t) {
+    static float easeOut(float t) {
         float x = Mth.clamp(t, 0.0F, 1.0F);
         return 1.0F - (1.0F - x) * (1.0F - x);
     }

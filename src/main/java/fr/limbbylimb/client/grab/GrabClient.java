@@ -74,6 +74,8 @@ public final class GrabClient {
     static final class Hold {
         final int grabberId;
         final int heldId;
+        /** How the held body is built. */
+        BodyPlan plan = BodyPlan.HUMANOID;
         /** Whether this client saw it begin (else it caught up with one under way: no lift). */
         final boolean fresh;
         final float start;
@@ -97,7 +99,9 @@ public final class GrabClient {
         @Nullable
         private LimbTear.Event tearEvent;
         /** Whether the limb torn off goes on from where the hand had it ({@link #handOver}). */
-        private boolean limbHandedOver;
+        boolean limbHandedOver;
+        /** The second of a spider's two legs torn off: when it gave way ({@link SpiderHandOver}). */
+        float secondSnapAt = Float.NaN;
         /** Let go with a limb half torn off: which one, and how far into its tear (ticks). */
         @Nullable
         Limb releasedTear;
@@ -106,6 +110,8 @@ public final class GrabClient {
         float snapAt = Float.NaN;
         float releasedAt = Float.NaN;
         float releasedYaw;
+        /** How the held body was tilted (degrees, roll then pitch). */
+        float[] releasedTilt = new float[2];
         /** From the held body's own place to where it was drawn when let go (world). */
         Vec3 releasedOffset = Vec3.ZERO;
         /** The head's tear, as it was at the last tick, to play each of its events once. */
@@ -195,10 +201,11 @@ public final class GrabClient {
         if (current == null || current.isReleased() || current.heldId != state.held()) {
             current = new Hold(state.grabber(), state.held(), state.fresh(), received());
             if (held != null) {
+                if (LimbBodies.canLoseLimbs(held)) current.plan = LimbBodies.plan(held);
                 current.phaseSeed = (held.getUUID().hashCode() & 0xFFFF) / 997.0F;
                 current.liftFromYaw = held instanceof LivingEntity living ? living.yBodyRot : held.getYRot();
                 if (grabber instanceof Player grabbing && state.fresh()) {
-                    current.liftFrom = held.position().subtract(GrabGeometry.heldFeet(grabbing.position(), grabbing.getYRot(), grabbing.getScale(), planOf(held)));
+                    current.liftFrom = held.position().subtract(GrabGeometry.heldFeet(grabbing.position(), grabbing.getYRot(), grabbing.getScale(), held));
                 }
             }
             HOLDS.put(state.grabber(), current);
@@ -221,6 +228,7 @@ public final class GrabClient {
             if (current.tearing.isHead() && held != null) HeadGear.forget(held.getUUID());
             current.heave = -1;
             current.limbHandedOver = false;
+            current.secondSnapAt = Float.NaN;
         }
     }
 
@@ -247,14 +255,15 @@ public final class GrabClient {
                 hold.releasedHands[arm.ordinal()] = last.handWeight(arm) > 0.0F ? last.handModel[arm.ordinal()] : null;
             }
             hold.releasedYaw = last.heldFrame().bodyYaw();
-            hold.releasedOffset = last.heldFrame().feet().subtract(GrabGeometry.heldFeet(grabbing.position(), grabbing.getYRot(), grabbing.getScale(), planOf(held)));
+            hold.releasedTilt = last.heldFrame().tiltRollPitch();
+            hold.releasedOffset = last.heldFrame().feet().subtract(GrabGeometry.heldFeet(grabbing.position(), grabbing.getYRot(), grabbing.getScale(), held));
             if (held instanceof LivingEntity living) {
                 living.yBodyRot = living.yBodyRotO = hold.releasedYaw;
             }
         }
         if (hold.tearing != null && Float.isNaN(hold.snapAt)) {
             hold.releasedTear = hold.tearing;
-            hold.releasedTearFor = Math.min(received() - hold.tearStart, GrabTuning.snapTick(hold.tearing));
+            hold.releasedTearFor = Math.min(received() - hold.tearStart, GrabTuning.snapTick(hold.plan, hold.tearing));
         }
         hold.tearing = null;
         hold.releasedAt = received();
@@ -341,8 +350,8 @@ public final class GrabClient {
             if (mc.level.getEntity(hold.heldId) instanceof LivingEntity held) held.yBodyRot = GrabGeometry.heldYaw(grabbing.getYRot());
             if (hold.splitting) splitting(mc, hold, grabbing, now - hold.splitStart);
             if (hold.tearing != null) {
-                int snapTick = GrabTuning.snapTick(hold.tearing);
-                int afterSnap = GrabTuning.totalTicks(hold.tearing) - snapTick;
+                int snapTick = GrabTuning.snapTick(hold.plan, hold.tearing);
+                int afterSnap = GrabTuning.totalTicks(hold.plan, hold.tearing) - snapTick;
                 boolean snapDone = !Float.isNaN(hold.snapAt) && now - hold.snapAt >= afterSnap;
                 boolean snapMissed = Float.isNaN(hold.snapAt) && now - hold.tearStart > snapTick + GrabAnimationTuning.SNAP_WAIT_TICKS;
                 if (snapDone || snapMissed) hold.tearing = null;
@@ -535,6 +544,10 @@ public final class GrabClient {
      */
     public static void handOver(float partialTick) {
         for (Hold hold : HOLDS.values()) {
+            if (hold.plan == BodyPlan.SPIDER) {
+                SpiderHandOver.beginFrame(hold, level, partialTick);
+                continue;
+            }
             if (hold.tearing == null || hold.tearing.isHead() || Float.isNaN(hold.snapAt) || hold.limbHandedOver) continue;
             if (time(partialTick) - hold.snapAt > GrabAnimationTuning.HAND_OVER_TICKS) {
                 hold.limbHandedOver = true;
@@ -561,10 +574,6 @@ public final class GrabClient {
             Hud.actionBar(player, Component.translatable("message.limbbylimb.grab.held", player.getVehicle().getDisplayName()));
         }
         toldHeld = riding;
-    }
-
-    private static BodyPlan planOf(@Nullable Entity held) {
-        return held == null ? BodyPlan.HUMANOID : LimbBodies.plan(held);
     }
 
     // --- Questions ---
