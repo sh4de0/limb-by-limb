@@ -8,7 +8,9 @@
     ${jump_attribute ? '' : '"LivingEntityJumpMixin",'}
     "MobMixin",
     "MinecraftServerMixin",
-    "PlayerMixin"
+    "PlayerMixin",
+    "VillagerTradeMixin",
+    "WitchMixin"
   ],
   "client": [
     ${vertex_ended_by_next ? '"client.BufferBuilderMixin",' : ''}
@@ -19,7 +21,9 @@
     "client.LivingEntityInvoker",
     "client.LivingEntityMixin",
     "client.ModelPartAccessor",
-    "client.MouseHandlerMixin"
+    "client.MouseHandlerMixin",
+    "client.VillagerModelMixin",
+    "client.WanderingTraderRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1

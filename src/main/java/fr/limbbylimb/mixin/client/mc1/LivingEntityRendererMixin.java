@@ -16,10 +16,12 @@ import fr.limbbylimb.client.mob.mc1.MobModels;
 import fr.limbbylimb.client.pose.BodyBends;
 import fr.limbbylimb.client.render.Poses;
 import fr.limbbylimb.client.render.mc1.EntityFrame;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.layers.CapeLayer;
+import net.minecraft.client.renderer.entity.layers.CrossedArmsItemLayer;
 import net.minecraft.client.renderer.entity.layers.CustomHeadLayer;
 import net.minecraft.client.renderer.entity.layers.Deadmau5EarsLayer;
 import net.minecraft.client.renderer.entity.layers.ElytraLayer;
@@ -29,6 +31,7 @@ import net.minecraft.client.renderer.entity.layers.StuckInBodyLayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemDisplayContext;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -170,6 +173,7 @@ public abstract class LivingEntityRendererMixin {
             if (GrabPose.split(frame) != null && (layer instanceof CapeLayer || layer instanceof ElytraLayer<?, ?>)) return;
             buffers = GrabPose.layerBuffers(frame, buffers);
         }
+        if (frame != null && layer instanceof CrossedArmsItemLayer<?, ?> && limbbylimb$itemInHand(frame, poseStack, buffers, light)) return;
         BodyBends bends = frame == null ? null : frame.body().bends();
         boolean fromShoulders = bends != null && (layer instanceof CapeLayer || layer instanceof ElytraLayer<?, ?>);
         if (fromShoulders) {
@@ -178,5 +182,19 @@ public abstract class LivingEntityRendererMixin {
         }
         original.call(layer, poseStack, buffers, light, entity, limbSwing, limbSwingAmount, partialTick, ageInTicks, netHeadYaw, headPitch);
         if (fromShoulders) poseStack.popPose();
+    }
+
+    /** What a villager or a witch whose arms are not crossed holds hangs from its hand; false: they are crossed, vanilla draws it. */
+    @Unique
+    private boolean limbbylimb$itemInHand(EntityFrame frame, PoseStack poseStack, MultiBufferSource buffers, int light) {
+        poseStack.pushPose();
+        boolean apart = MobModels.toHand(frame, ((LivingEntityRenderer<?, ?>) (Object) this).getModel(), poseStack);
+        if (apart) {
+            LivingEntity entity = frame.entity();
+            Minecraft.getInstance().getEntityRenderDispatcher().getItemInHandRenderer()
+                    .renderItem(entity, entity.getMainHandItem(), ItemDisplayContext.GROUND, false, poseStack, buffers, light);
+        }
+        poseStack.popPose();
+        return apart;
     }
 }

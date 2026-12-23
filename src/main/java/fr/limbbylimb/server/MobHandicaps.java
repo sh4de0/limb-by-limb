@@ -61,6 +61,7 @@ public final class MobHandicaps {
             }
         }
         tick(mob, missing);
+        VillagerRules.apply(mob, missing);
     }
 
     /** Every tick: a hand without its arm holds nothing, and a single arm no bow. */
@@ -103,6 +104,7 @@ public final class MobHandicaps {
 
     private static void drop(LivingEntity mob, InteractionHand hand, ItemStack held) {
         mob.setItemInHand(hand, ItemStack.EMPTY);
+        if (VillagerRules.vanishes(mob)) return;
         //? if >=26.1 {
         /*if (mob.level() instanceof net.minecraft.server.level.ServerLevel level) mob.spawnAtLocation(level, held);
         *///?} else {

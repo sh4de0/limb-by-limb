@@ -7,6 +7,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.limbbylimb.client.corpse.mc26.CorpseStates;
 import fr.limbbylimb.client.mob.ModelChanges;
+import fr.limbbylimb.client.mob.SeparateArms;
 import fr.limbbylimb.client.mob.mc26.MobModels;
 import fr.limbbylimb.client.mob.mc26.MobParts;
 import fr.limbbylimb.client.pose.BentBody;
@@ -35,6 +36,7 @@ public abstract class ModelFeatureRendererMixin {
         BentBody corpse = parts == null ? null : BentBody.hide(CorpseStates.of(mob).bends(), parts::part, parts::part, parts.body());
         try {
             original.call(model, poseStack, buffer, light, overlay, color);
+            if (mob != null && model instanceof SeparateArms.Holder arms) arms.limbbylimb$separateArms().draw(model.root(), poseStack, buffer, light, overlay, color);
         } finally {
             if (corpse != null) corpse.draw(parts.root(), poseStack, buffer, light, overlay, color);
             if (changes != null) {
