@@ -42,7 +42,9 @@ final class CreeperSteps {
 
     @Nullable
     private static Creeper creeper;
-    private static int heldTicks;
+    /** The server's time as it was grabbed, and as it last was in the hands: this client may lag behind. */
+    private static long grabbedAt;
+    private static long heldUntil;
     private static float atGrab;
     private static float last;
     private static float jump;
@@ -91,7 +93,6 @@ final class CreeperSteps {
         steps.add(new Step("creeper-dropped-burns", 0, () -> {
             float left = 1.0F - creeper.getSwelling(1.0F);
             if (left < 0.4F) DevAutoTest.fail("let go, it has burnt too far: " + (1.0F - left));
-            heldTicks = 0;
             wait("the creeper let go exploding", 40, () -> creeper.isRemoved());
         }));
 
@@ -211,8 +212,11 @@ final class CreeperSteps {
     private static void watch() {
         if (creeper == null || creeper.isRemoved() || GrabClient.timing(Minecraft.getInstance().player) == null) return;
         float swelling = creeper.getSwelling(1.0F);
-        if (heldTicks++ > 0 && creeper.getSwellDir() > 0) jump = Math.max(jump, Math.abs(swelling - last));
+        long now = Minecraft.getInstance().level.getGameTime();
+        if (grabbedAt == 0L) grabbedAt = now;
+        else if (creeper.getSwellDir() > 0) jump = Math.max(jump, Math.abs(swelling - last));
         last = swelling;
+        heldUntil = now;
     }
 
     /** A creeper of its own ({@code data}: more of it), grabbed with the key once its fuse has burnt so far ({@code from}, 0 to 1). */
@@ -231,7 +235,7 @@ final class CreeperSteps {
             creeper = mine(mc);
             DevAutoTest.press(KeyBindings.GRAB);
             wait("the creeper held", 40, () -> GrabClient.timing(mc.player) != null);
-            heldTicks = 0;
+            grabbedAt = 0L;
             jump = 0.0F;
         }));
         steps.add(new Step(name + "-held", 12, () -> atGrab = creeper.getSwelling(0.0F)));
@@ -245,16 +249,24 @@ final class CreeperSteps {
     /** Left in the grabber's hands: it explodes, when it should, having swollen little by little. */
     private static void exploded(List<Step> steps, Minecraft mc, String name, int timeout) {
         steps.add(new Step(name + "-explode", 0, () -> wait("the creeper exploding", timeout, () -> creeper.isRemoved())));
-        steps.add(new Step(name + "-exploded", 25, () -> {
+        steps.add(new Step(name + "-explode-wait", 10, () -> {}));
+        steps.add(new Step(name + "-exploded", 4, () -> {
             float share = Mth.clamp(atGrab * 28.0F / 30.0F, 0.0F, 1.0F);
             float expected = Mth.lerp(share, GrabTuning.FUSE_TICKS, GrabTuning.LIT_FUSE_TICKS);
+            long heldTicks = heldUntil - grabbedAt;
             DevAutoTest.log(format("%s: grabbed %.2f burnt, exploded after %d ticks (%.0f expected), swelling by at most %.4f a tick", name, atGrab, heldTicks, expected, jump));
             if (Math.abs(heldTicks - expected) > TOLERANCE) DevAutoTest.fail(name + ": exploded after " + heldTicks + " ticks instead of " + expected);
             if (jump > 0.03F) DevAutoTest.fail(name + ": swells in jumps of " + jump);
             if (creeper.isAlive() && !creeper.isRemoved()) DevAutoTest.fail(name + ": still there");
-            if (mc.level.getBlockState(BlockPos.containing(x, Y - 1.0, Z + 1.5)).isAir()) DevAutoTest.log(name + ": the ground is blown away");
-            else DevAutoTest.fail(name + ": no hole where it exploded");
+            int blown = 0;
+            for (BlockPos at : BlockPos.betweenClosed(BlockPos.containing(x - 2.0, Y - 1.0, Z - 0.5), BlockPos.containing(x + 2.0, Y - 1.0, Z + 3.5))) {
+                if (mc.level.getBlockState(at).isAir()) blown++;
+            }
+            DevAutoTest.log(name + ": " + blown + " blocks of the ground blown away");
+            if (blown < 5) DevAutoTest.fail(name + ": no hole where it exploded");
+            look(mc, new Vec3(x, Y, Z + 1.5), 30.0, 6.0, 4.0);
         }));
+        shot(steps, mc, name + "-hole", 5);
     }
 
     private static void shot(List<Step> steps, Minecraft mc, String name, int waitAfter) {
