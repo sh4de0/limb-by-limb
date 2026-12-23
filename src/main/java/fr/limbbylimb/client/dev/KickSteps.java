@@ -55,6 +55,7 @@ final class KickSteps {
         List<Step> steps = new ArrayList<>();
         steps.add(new Step("kick", 30, () -> {
             prepare(mc);
+            DevGame.command(mc, "difficulty easy");
             place(mc, X + 20.0, Z, 0.0F);
             // Steps, a ledge (a hole in a floor one block up), a wall.
             fill(mc, LANE - 1.0, 0, 1.0, LANE + 1.0, 0, 9.0, "stone_bricks");
@@ -65,16 +66,18 @@ final class KickSteps {
             for (int i = 0; i < OWNERS.length; i++) summon(mc, OWNERS[i], i * 1.5, 20.0);
             for (int i = 0; i < OTHERS.length; i++) summon(mc, OTHERS[i], (i + OWNERS.length) * 1.5, 20.0);
             summon(mc, "giant", 6.0, 32.0);
-            film(mc, new Vec3(5.0, 3.0, 9.0), new Vec3(5.0, 1.5, 20.0));
+            film(mc, new Vec3(5.0, 3.0, 10.5), new Vec3(5.0, 2.0, 20.0));
         }));
+        steps.add(new Step("kick-owners-safe", 10, () -> DevGame.command(mc, "effect give @e[tag=" + TAG + "] minecraft:fire_resistance infinite 1 true")));
         steps.add(new Step("kick-owners", 5, () -> DevAutoTest.shot(mc, "kick-owners")));
         steps.add(new Step("kick-throw", 0, () -> {
             film(mc, new Vec3(4.6, 5.2, -5.2), new Vec3(4.6, 0.4, 1.2));
             for (int lane = 0; lane < OWNERS.length; lane++) {
-                double high = lane == 2 ? 3.4 : 1.5;
-                spawn(mc, OWNERS[lane], Limb.RIGHT_ARM, new Vec3(lane * LANE - 0.6, high, -1.6), new Vec3(0.0, 0.2, 0.2));
-                spawn(mc, OWNERS[lane], Limb.LEFT_LEG, new Vec3(lane * LANE, high - 0.3, -1.6), new Vec3(0.0, 0.2, 0.22));
-                spawn(mc, OWNERS[lane], Limb.HEAD, new Vec3(lane * LANE + 0.6, high, -1.6), new Vec3(0.0, 0.22, 0.24));
+                double high = lane == 2 ? 3.4 : lane == 1 ? 3.0 : 1.5;
+                double far = lane == 1 || lane == 2 ? 0.1 : 0.0;
+                spawn(mc, OWNERS[lane], Limb.RIGHT_ARM, new Vec3(lane * LANE - 0.6, high, -1.6), new Vec3(0.0, 0.2, 0.2 + far));
+                spawn(mc, OWNERS[lane], Limb.LEFT_LEG, new Vec3(lane * LANE, high - 0.3, -1.6), new Vec3(0.0, 0.2, 0.22 + far));
+                spawn(mc, OWNERS[lane], Limb.HEAD, new Vec3(lane * LANE + 0.6, high, -1.6), new Vec3(0.0, 0.22, 0.24 + far));
             }
             DevAutoTest.waitUntil("the limbs thrown", 20, () -> limbs(mc).size() == 3 * OWNERS.length);
         }));
@@ -84,14 +87,16 @@ final class KickSteps {
         for (int lane = 0; lane < OWNERS.length; lane++) {
             double x = lane * LANE;
             String name = "kick-lies-" + new String[] {"flat", "steps", "ledge", "wall"}[lane];
-            double z = lane == 0 ? 0.6 : lane == 3 ? 0.4 : 1.6;
-            steps.add(new Step(name + "-look", 4, () -> film(mc, new Vec3(x + 1.2, x == LANE ? 3.6 : 2.3, z - 3.0), new Vec3(x, x == LANE ? 0.9 : 0.2, z))));
+            // Seen from where nothing hides them: the ledge from its foot.
+            Vec3 from = lane == 1 ? new Vec3(x + 0.8, 3.6, -0.9) : lane == 2 ? new Vec3(x + 0.6, 2.2, 5.2) : new Vec3(x - 1.4, 1.9, -1.9);
+            Vec3 to = lane == 1 ? new Vec3(x, 1.0, 2.0) : lane == 2 ? new Vec3(x, 0.8, 1.6) : new Vec3(x, 0.2, 1.0);
+            steps.add(new Step(name + "-look", 4, () -> film(mc, from, to)));
             steps.add(new Step(name, 0, () -> DevAutoTest.shot(mc, name)));
         }
 
-        steps.add(new Step("kick-others", 0, () -> {
+        steps.add(new Step("kick-others", 5, () -> {
             clear(mc);
-            film(mc, new Vec3(0.0, 4.2, -14.5), new Vec3(0.0, 0.2, -9.0));
+            film(mc, new Vec3(0.0, 3.6, -13.2), new Vec3(0.0, 0.2, -8.6));
         }));
         steps.add(new Step("kick-others-throw", 0, () -> {
             spawn(mc, "enderman", Limb.LEFT_ARM, new Vec3(-2.4, 1.8, -9.0), new Vec3(0.0, 0.2, 0.05));
@@ -107,8 +112,9 @@ final class KickSteps {
 
         for (boolean sprint : new boolean[] {false, true}) {
             String name = sprint ? "kick-sprinting" : "kick-walking";
+            // Cleared some ticks before new ones come: the command would take those too.
+            steps.add(new Step(name + "-clear", 10, () -> clear(mc)));
             steps.add(new Step(name, 0, () -> {
-                clear(mc);
                 place(mc, X - 6.0, Z - 4.0, 0.0F);
                 film(mc, new Vec3(-10.5, 2.6, 1.0), new Vec3(-6.0, 0.3, 1.4));
                 lay(mc);
@@ -130,6 +136,7 @@ final class KickSteps {
         steps.add(new Step("kick-end", 5, () -> {
             end(mc);
             DevGame.command(mc, "kill @e[tag=" + TAG + "]");
+            DevGame.command(mc, "difficulty peaceful");
         }));
         return steps;
     }
@@ -152,8 +159,8 @@ final class KickSteps {
         }));
         for (int round = 0; round < 2; round++) {
             String name = "kick-host-" + round;
+            steps.add(new Step(name + "-clear", 10, () -> clear(mc)));
             steps.add(new Step(name, 0, () -> {
-                clear(mc);
                 DevGame.command(mc, format("tp %s %.2f %.2f %.2f 0 25", GUEST, X - 6.0, Y, Z - 5.0));
                 lay(mc);
                 // The guest goes once they lie still.

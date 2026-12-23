@@ -4,6 +4,7 @@ import fr.limbbylimb.ModContent;
 import fr.limbbylimb.ragdoll.Pusher;
 import fr.limbbylimb.ragdoll.level.LevelWorld;
 import fr.limbbylimb.ragdoll.level.Pushers;
+import fr.limbbylimb.server.PlayerSteps;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -344,21 +345,13 @@ public class SeveredLimb extends Entity {
     private List<Pusher> pushers() {
         if ((prediction == null ? ticks : prediction.age()) < LimbTuning.PUSH_GRACE || ticksLeft(0.0F) < LimbTuning.SINK_TICKS) return List.of();
         AABB around = getBoundingBox().inflate(body.reach());
-        if (!level().isClientSide()) return Pushers.in(level(), around).stream().map(SeveredLimb::believable).toList();
+        if (!level().isClientSide()) return PlayerSteps.in(level(), around);
         for (Player player : level().players()) {
             AABB box = player.getBoundingBox();
             if (!player.isLocalPlayer() || !box.intersects(around)) continue;
             return Pushers.in(level(), box).stream().filter(pusher -> pusher.minX() == box.minX && pusher.minZ() == box.minZ).toList();
         }
         return List.of();
-    }
-
-    /** {@code pusher}, no faster than a player can be; one moved from afar in a tick pushes nothing. */
-    private static Pusher believable(Pusher pusher) {
-        double speed = Math.sqrt(pusher.speedX() * pusher.speedX() + pusher.speedZ() * pusher.speedZ());
-        if (speed <= LimbTuning.MAX_PUSH_SPEED) return pusher;
-        double kept = speed > LimbTuning.MOVED_AFAR ? 0.0 : LimbTuning.MAX_PUSH_SPEED / speed;
-        return new Pusher(pusher.minX(), pusher.minY(), pusher.minZ(), pusher.maxX(), pusher.maxY(), pusher.maxZ(), pusher.speedX() * kept, pusher.speedY() * kept, pusher.speedZ() * kept);
     }
 
     private int syncTicks() {
