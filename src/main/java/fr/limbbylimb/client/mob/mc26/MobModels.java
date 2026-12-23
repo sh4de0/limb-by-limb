@@ -3,6 +3,7 @@ package fr.limbbylimb.client.mob.mc26;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import fr.limbbylimb.client.corpse.LeggedParts;
 import fr.limbbylimb.client.corpse.mc26.CorpseStates;
 import fr.limbbylimb.client.gore.BodyLooks;
 import fr.limbbylimb.client.gore.BodyShape;
@@ -78,8 +79,14 @@ public final class MobModels {
         if (parts == null) return;
         float neck = parts.head().y;
         GrabPose.poseHeld(parts::part, state);
-        CorpseStates.pose(parts::part, parts.body(), state);
-        CorpseStates.of(state).posed(parts::part, parts.body());
+        LeggedParts legged = LeggedModels.of(model);
+        if (legged != null) {
+            CorpseStates.pose(legged, state);
+            CorpseStates.of(state).posed(legged);
+        } else {
+            CorpseStates.pose(parts::part, parts.body(), state);
+            CorpseStates.of(state).posed(parts::part, parts.body());
+        }
         GrabPose.cut(state, model);
         BodyShape shape = ModelShapes.of(parts.body(), parts::part);
         if (shape == null) return;
@@ -105,7 +112,9 @@ public final class MobModels {
         MobParts parts = MobParts.of(model);
         if (parts == null) return null;
         GrabPose.poseHeld(parts::part, state);
-        CorpseStates.pose(parts::part, parts.body(), state);
+        LeggedParts legged = LeggedModels.of(model);
+        if (legged != null) CorpseStates.pose(legged, state);
+        else CorpseStates.pose(parts::part, parts.body(), state);
         // Split in half, the head and torso are drawn cut apart by the mod.
         ModelChanges changes = GrabPose.hideSplit(state, parts.head(), parts.body());
         // Held, an illager's arms thrash like anyone's: not crossed. Nor dead.

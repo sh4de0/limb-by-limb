@@ -30,6 +30,7 @@ public final class BodyPose {
     /** The torso, after the parts of {@link Limb}. */
     static final int TORSO = Limb.values().length;
     private static final int PARTS = TORSO + 1;
+    /** Those of a trunk on legs are its own: {@link LeggedParts#part}. */
 
     /** Where the game places the entity's model (world): what its shadow, light and culling go by. */
     Vec3 place = Vec3.ZERO;
@@ -37,12 +38,12 @@ public final class BodyPose {
     final Vector3f feet = new Vector3f();
     final Quaternionf turn = new Quaternionf();
     /** Each part's turn: xRot, yRot, zRot. */
-    final float[][] turns = new float[PARTS][3];
+    float[][] turns = new float[PARTS][3];
     /** Each part's place (model pixels), as taken; and how far from it to the model's own rest place it is (0 to 1). */
-    final float[][] pivots = new float[PARTS][3];
+    float[][] pivots = new float[PARTS][3];
     float settled;
     /** How far each part is moved from there along the body's depth, towards its back (model pixels). */
-    final float[] depths = new float[PARTS];
+    float[] depths = new float[PARTS];
     /** How far each elbow and knee is bent (radians, by {@link Limb#LIMBS}): 0 straight, positive the way it goes, an elbow forwards, a knee backwards. */
     final float[] bend = new float[Limb.LIMBS.size()];
     /**
@@ -56,6 +57,9 @@ public final class BodyPose {
     /** The boxes of the model it was taken from; null if none was. */
     @Nullable
     BodyMeasures measures;
+    /** The same of a trunk on legs. */
+    @Nullable
+    LeggedMeasures legged;
 
     /** A body standing at {@code place}, facing {@code bodyYaw}, its limbs straight. */
     static BodyPose standing(Vec3 place, float bodyYaw) {
@@ -64,6 +68,32 @@ public final class BodyPose {
         pose.turn.rotationY((float) Math.toRadians(180.0F - bodyYaw));
         pose.settled = 1.0F;
         return pose;
+    }
+
+    /** Whether a model has been read. */
+    boolean isMeasured() {
+        return measures != null || legged != null;
+    }
+
+    /** Has it hold {@code parts} parts. */
+    void fit(int parts) {
+        if (turns.length == parts) return;
+        turns = new float[parts][3];
+        pivots = new float[parts][3];
+        depths = new float[parts];
+    }
+
+    /** Part {@code i} is turned by {@code turn} (made a unit). */
+    void turnPart(int i, Quaternionf turn) {
+        Vector3f angles = turn.normalize().getEulerAnglesZYX(new Vector3f());
+        turns[i][0] = angles.x;
+        turns[i][1] = angles.y;
+        turns[i][2] = angles.z;
+    }
+
+    /** Part {@code i} goes back to rest from how it is in {@code start}: {@code loose} from 1 to 0. */
+    void loosen(int i, BodyPose start, float loose) {
+        for (int axis = 0; axis < 3; axis++) turns[i][axis] = i < start.turns.length ? (float) Math.IEEEremainder(start.turns[i][axis], Mth.TWO_PI) * loose : 0.0F;
     }
 
     // --- For the automatic test, which lays bodies in poses of its own ({@link DrawnBody#setTestPose}) ---
@@ -94,7 +124,8 @@ public final class BodyPose {
         place = other.place;
         feet.set(other.feet);
         turn.set(other.turn);
-        for (int i = 0; i < PARTS; i++) {
+        fit(other.turns.length);
+        for (int i = 0; i < turns.length; i++) {
             System.arraycopy(other.turns[i], 0, turns[i], 0, 3);
             System.arraycopy(other.pivots[i], 0, pivots[i], 0, 3);
         }
@@ -113,6 +144,22 @@ public final class BodyPose {
             allTurns[i] = turns[part].clone();
             for (int axis = 0; axis < 3; axis++) allPivots[i][axis] = Mth.lerp(settled, pivots[part][axis], rest[axis]);
         }
+        return stance(allTurns, allPivots, scale);
+    }
+
+    /** The same of a trunk on legs. */
+    CorpseRagdoll.Stance stance(LeggedMeasures measures, float scale) {
+        float[][] allTurns = new float[measures.parts()][3];
+        float[][] allPivots = new float[measures.parts()][];
+        for (int i = 0; i < allTurns.length; i++) {
+            // Never drawn as it stands: at rest.
+            if (i < turns.length) allTurns[i] = turns[i].clone();
+            allPivots[i] = measures.part(i).pivot().clone();
+        }
+        return stance(allTurns, allPivots, scale);
+    }
+
+    private CorpseRagdoll.Stance stance(float[][] allTurns, float[][] allPivots, float scale) {
         return new CorpseRagdoll.Stance(new Vector3d(place.x + feet.x * scale, place.y + feet.y * scale, place.z + feet.z * scale),
                 new Quaterniond(turn), allTurns, allPivots);
     }
@@ -131,17 +178,25 @@ public final class BodyPose {
 
     /** The model has just been posed. */
     void takeParts(Function<Limb, ModelPart> parts, ModelPart torso) {
-        for (int i = 0; i < PARTS; i++) {
-            ModelPart part = i == TORSO ? torso : parts.apply(Limb.values()[i]);
-            turns[i][0] = part.xRot;
-            turns[i][1] = part.yRot;
-            turns[i][2] = part.zRot;
-            pivots[i][0] = part.x;
-            pivots[i][1] = part.y;
-            pivots[i][2] = part.z;
-        }
+        for (int i = 0; i < PARTS; i++) takePart(i, i == TORSO ? torso : parts.apply(Limb.values()[i]));
         settled = 0.0F;
         if (measures == null) measures = measure(parts, torso);
+    }
+
+    void takeParts(LeggedParts parts) {
+        fit(parts.count());
+        for (int i = 0; i < parts.count(); i++) takePart(i, parts.part(i));
+        settled = 0.0F;
+        if (legged == null) legged = parts.measure();
+    }
+
+    private void takePart(int i, ModelPart part) {
+        turns[i][0] = part.xRot;
+        turns[i][1] = part.yRot;
+        turns[i][2] = part.zRot;
+        pivots[i][0] = part.x;
+        pivots[i][1] = part.y;
+        pivots[i][2] = part.z;
     }
 
     /** The boxes of the model whose parts these are; null if a part has none. */
@@ -169,13 +224,18 @@ public final class BodyPose {
 
     /** Poses a model's parts, each handed to {@code remember} before it is changed (1.x models are shared, and not reset). */
     void applyParts(Function<Limb, ModelPart> parts, ModelPart torso, Consumer<ModelPart> remember) {
-        for (int i = 0; i < PARTS; i++) {
-            ModelPart part = i == TORSO ? torso : parts.apply(Limb.values()[i]);
-            remember.accept(part);
-            part.setRotation(turns[i][0], turns[i][1], turns[i][2]);
-            Vector3f rest = ModelShapes.pivot(part);
-            part.setPos(Mth.lerp(settled, pivots[i][0], rest.x), Mth.lerp(settled, pivots[i][1], rest.y), 
-                    Mth.lerp(settled, pivots[i][2], rest.z) + depths[i]);
-        }
+        for (int i = 0; i < PARTS; i++) applyPart(i, i == TORSO ? torso : parts.apply(Limb.values()[i]), remember);
+    }
+
+    void applyParts(LeggedParts parts, Consumer<ModelPart> remember) {
+        for (int i = 0; i < parts.count(); i++) applyPart(i, parts.part(i), remember);
+    }
+
+    private void applyPart(int i, ModelPart part, Consumer<ModelPart> remember) {
+        remember.accept(part);
+        part.setRotation(turns[i][0], turns[i][1], turns[i][2]);
+        Vector3f rest = ModelShapes.pivot(part);
+        part.setPos(Mth.lerp(settled, pivots[i][0], rest.x), Mth.lerp(settled, pivots[i][1], rest.y),
+                Mth.lerp(settled, pivots[i][2], rest.z) + depths[i]);
     }
 }

@@ -1,11 +1,12 @@
 """Checks the ragdolls without the game: they must not need it (only fr.limbbylimb.ragdoll.level may).
 
-Compiles them with nothing but JOML and runs, of tools/ragdoll: RagdollChecks (whole bodies, the engine), HalfChecks (the
+Compiles them with nothing but JOML and runs, of tools/ragdoll: RagdollChecks (whole bodies, the engine), LeggedChecks (trunks on
+legs), HalfChecks (the
 halves of a split body) and LimbChecks (torn-off limbs and heads). Needs a JDK 17 or later and JOML in Gradle's
 cache (any build puts it there).
 
     python tools/ragdoll_checks.py                        all of them
-    python tools/ragdoll_checks.py bodies [scene]         one of them: bodies (only the scenes named so), halves or limbs
+    python tools/ragdoll_checks.py bodies [scene]         one of them: bodies (only the scenes named so), legged, halves or limbs
 """
 import os
 import pathlib
@@ -16,8 +17,9 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MOD = ROOT / "src/main/java/fr/limbbylimb"
 GRADLE = pathlib.Path(os.environ.get("GRADLE_USER_HOME", pathlib.Path.home() / ".gradle"))
-LIMB = ("Limb", "LimbBuild", "LimbPrediction", "LimbRagdoll", "LimbState", "LimbTuning")
-CHECKS = {"bodies": "RagdollChecks", "halves": "fr.limbbylimb.client.gore.HalfChecks", "limbs": "LimbChecks"}
+LIMB = ("BodyPlan", "Limb", "LimbBuild", "LimbPrediction", "LimbRagdoll", "LimbState", "LimbTuning")
+CORPSE = ("CorpseRagdoll", "CorpseTuning", "BodyMeasures", "LeggedBuild", "LeggedMeasures", "LeggedRagdoll")
+CHECKS = {"bodies": "RagdollChecks", "legged": "fr.limbbylimb.client.corpse.LeggedChecks", "halves": "fr.limbbylimb.client.gore.HalfChecks", "limbs": "LimbChecks"}
 
 
 def main():
@@ -30,7 +32,7 @@ def main():
     home = os.environ.get("JAVA_HOME")
     tool = lambda name: str(pathlib.Path(home, "bin", name)) if home else name
     sources = [*(MOD / "ragdoll").glob("*.java"), *(MOD / f"client/gore/{name}.java" for name in ("HalfRagdoll", "HalfTuning")),
-               *(MOD / f"limb/{name}.java" for name in LIMB), *(ROOT / "tools/ragdoll").glob("*Checks.java")]
+               *(MOD / f"client/corpse/{name}.java" for name in CORPSE), *(MOD / f"limb/{name}.java" for name in LIMB), *(ROOT / "tools/ragdoll").glob("*Checks.java")]
     with tempfile.TemporaryDirectory() as out:
         compiled = subprocess.run([tool("javac"), "-encoding", "UTF-8", "--release", "17", "-Xlint:all", "-cp", str(jars[0]), "-d", out, *map(str, sources)])
         if compiled.returncode:

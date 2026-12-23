@@ -2,6 +2,7 @@ package fr.limbbylimb.client.mob.mc1;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import fr.limbbylimb.client.corpse.LeggedParts;
 import fr.limbbylimb.client.gore.BodyLooks;
 import fr.limbbylimb.client.gore.BodyShape;
 import fr.limbbylimb.client.gore.ModelShapes;
@@ -64,9 +65,12 @@ public final class MobModels {
         if (parts == null) return;
         float neck = parts.humanoid() != null && parts.humanoid().young ? 0.0F : parts.head().y;
         GrabPose.poseHeld(parts::part, frame);
-        GrabPose.poseCorpse(parts::part, parts.body(), frame);
+        LeggedParts legged = LeggedModels.of(renderer.getModel());
+        if (legged != null) GrabPose.poseCorpse(legged, frame);
+        else GrabPose.poseCorpse(parts::part, parts.body(), frame);
         parts.copyOuterLayers();
-        frame.body().posed(parts::part, parts.body());
+        if (legged != null) frame.body().posed(legged);
+        else frame.body().posed(parts::part, parts.body());
         GrabPose.cut(frame, renderer.getModel());
         BodyShape shape = ModelShapes.of(parts.body(), parts::part);
         if (shape == null) return;
@@ -84,7 +88,9 @@ public final class MobModels {
         MobParts parts = MobParts.of(model);
         if (parts == null) return;
         GrabPose.poseHeld(parts::part, frame);
-        GrabPose.poseCorpse(parts::part, parts.body(), frame);
+        LeggedParts legged = LeggedModels.of(model);
+        if (legged != null) GrabPose.poseCorpse(legged, frame);
+        else GrabPose.poseCorpse(parts::part, parts.body(), frame);
         parts.copyOuterLayers();
     }
 

@@ -94,6 +94,11 @@ public final class DrawnBody {
         for (Limb part : UPPER) bends.carry(parts.apply(part));
     }
 
+    /** The same for a model that is a trunk on legs, which bends nowhere. */
+    public void pose(LeggedParts parts, Consumer<ModelPart> remember) {
+        if (corpse != null) pose().applyParts(parts, remember);
+    }
+
     /** Where a corpse is bent, its model posed; null for any other body. */
     @Nullable
     public BodyBends bends() {
@@ -114,6 +119,10 @@ public final class DrawnBody {
     /** The body's own model is posed, as it will be drawn. */
     public void posed(Function<Limb, ModelPart> parts, ModelPart torso) {
         if (noted != null) noted.takeParts(parts, torso);
+    }
+
+    public void posed(LeggedParts parts) {
+        if (noted != null) noted.takeParts(parts);
     }
 
     /** How a corpse lies this frame, for what hangs from its stumps; null for any other body. */
