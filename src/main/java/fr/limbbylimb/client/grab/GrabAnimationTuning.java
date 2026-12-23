@@ -125,6 +125,9 @@ final class GrabAnimationTuning {
 
     // --- Tearing the head off ---
 
+    /** The scene over and the body not let go (word of it late, or it lives on headless), it comes back up in this long. */
+    static final int HEAD_RISE_TICKS = 8;
+
     /** Where the tearing hand's end grips the head (the head's own pixels, the neck at 0): this far over its top. */
     static final float HEAD_GRIP_OVER = 0.8F;
     static final float HEAD_GRIP_Z = 0.0F;

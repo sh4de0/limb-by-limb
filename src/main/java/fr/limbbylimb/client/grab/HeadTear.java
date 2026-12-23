@@ -156,7 +156,8 @@ public final class HeadTear {
         float heave = GrabAnimationTuning.SPINE_HEAVE * spine.strain()
                 - GrabAnimationTuning.SPINE_RECOIL * dampedSwing(spine.sinceGive(), GrabAnimationTuning.GIVE_RECOIL_PERIOD);
         bodyDrag = drag * (1.0F - settled) + heave;
-        bodyDrop = Mth.lerp(out, GrabGeometry.headSnapDrop(), GrabGeometry.headHeldDrop());
+        float over = sinceSnap - thrown - GrabTuning.HEAD_FOLLOW_TICKS - GrabTuning.HEAD_RETURN_TICKS;
+        bodyDrop = Mth.lerp(out, GrabGeometry.headSnapDrop(), GrabGeometry.headHeldDrop()) * (1.0F - GrabScene.smooth(over / GrabAnimationTuning.HEAD_RISE_TICKS));
         tension = Math.max(strain * (1.0F - settled), 0.8F * spine.strain());
         brace = 1.0F - GrabScene.smooth((sinceSnap - thrown) / (GrabTuning.HEAD_FOLLOW_TICKS + GrabTuning.HEAD_RETURN_TICKS));
         limp = GrabScene.smooth(sinceSnap / GrabAnimationTuning.LIMP_TICKS);

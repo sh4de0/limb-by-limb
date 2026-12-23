@@ -389,7 +389,7 @@ public final class GrabClient {
             if (hold.splitting) splitting(mc, hold, grabbing, now - hold.splitStart);
             if (hold.tearing != null) {
                 int snapTick = hold.times.snap(hold.tearing);
-                int afterSnap = hold.times.total(hold.tearing) - snapTick;
+                int afterSnap = hold.times.total(hold.tearing) - snapTick + (hold.tearing.isHead() && hold.climb == null ? GrabAnimationTuning.HEAD_RISE_TICKS : 0);
                 boolean snapDone = !Float.isNaN(hold.snapAt) && now - hold.snapAt >= afterSnap;
                 boolean snapMissed = Float.isNaN(hold.snapAt) && now - hold.tearStart > snapTick + GrabAnimationTuning.SNAP_WAIT_TICKS;
                 if (snapDone || snapMissed) {
