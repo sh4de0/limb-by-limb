@@ -69,6 +69,7 @@ fun Project.modCommon(platform: String, property: (String) -> String?) {
         "generation" to generation,
         // Before 1.20.5 a mob's jump has no attribute to modify: the mixin config adds a mixin of its own.
         "jump_attribute" to !isBefore(name.substringBefore('-'), "1.20.5"),
+        "vertex_ended_by_next" to !isBefore(name.substringBefore('-'), "1.21"),
     )
     tasks.named("processResources", ProcessResources::class.java) {
         inputs.properties(placeholders)
