@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.limbbylimb.client.mob.ModelChanges;
+import fr.limbbylimb.client.mob.SeparateArms;
 import fr.limbbylimb.client.mob.mc1.MobModels;
 import fr.limbbylimb.client.mob.mc1.MobParts;
 import fr.limbbylimb.client.pose.BentBody;
@@ -44,6 +45,7 @@ public abstract class HierarchicalModelMixin {
         BentBody corpse = parts == null ? null : BentBody.hide(frame.body().bends(), parts::part, parts::outerLayer, parts.body());
         try {
             vanilla.run();
+            if (frame != null && model instanceof SeparateArms.Holder arms) arms.limbbylimb$separateArms().draw(model.root(), poseStack, buffer, light, overlay, color);
         } finally {
             if (corpse != null) corpse.draw(parts.root(), poseStack, buffer, light, overlay, color);
             if (changes != null) changes.undo();

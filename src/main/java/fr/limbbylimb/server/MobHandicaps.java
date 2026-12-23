@@ -71,6 +71,7 @@ public final class MobHandicaps {
             }
         }
         tick(mob, missing);
+        VillagerRules.apply(mob, missing);
     }
 
     private static void applyToSpider(LivingEntity spider, SpiderHandicaps handicaps) {
@@ -132,6 +133,7 @@ public final class MobHandicaps {
 
     private static void drop(LivingEntity mob, InteractionHand hand, ItemStack held) {
         mob.setItemInHand(hand, ItemStack.EMPTY);
+        if (VillagerRules.vanishes(mob)) return;
         //? if >=26.1 {
         /*if (mob.level() instanceof net.minecraft.server.level.ServerLevel level) mob.spawnAtLocation(level, held);
         *///?} else {

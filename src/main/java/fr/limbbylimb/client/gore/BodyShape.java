@@ -101,6 +101,16 @@ public final class BodyShape {
         public float[] uv(Direction direction, float x, float y, float z) {
             return skin.uv(direction, x / factor, y / factor, z / factor);
         }
+
+        @Override
+        public float seam() {
+            return skin.seam() * factor;
+        }
+
+        @Override
+        public float[] uv(Direction direction, float x, float y, float z, float within) {
+            return skin.uv(direction, x / factor, y / factor, z / factor, within / factor);
+        }
     }
 
     /**

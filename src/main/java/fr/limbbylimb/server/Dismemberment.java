@@ -141,6 +141,7 @@ final class Dismemberment {
         }
         BodyKind kind = LimbBodies.kind(entity);
         if (kind == null || !kind.isAlive() || !entity.isAlive() || !(entity.level() instanceof ServerLevel level)) return;
+        if (grabber != null) VillagerRules.murdered(entity, grabber);
         //? if >=26.1 {
         /*if (grabber != null) entity.setLastHurtByPlayer(grabber, LAST_HURT_TICKS);
         entity.kill(level);
@@ -161,6 +162,7 @@ final class Dismemberment {
             return;
         }
         if (!entity.isAlive() || !(entity.level() instanceof ServerLevel level)) return;
+        VillagerRules.murdered(entity, grabber);
         //? if >=26.1 {
         /*entity.setLastHurtByPlayer(grabber, LAST_HURT_TICKS);
         entity.kill(level);

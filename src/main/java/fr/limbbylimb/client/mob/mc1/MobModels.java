@@ -11,15 +11,19 @@ import fr.limbbylimb.client.gore.mc1.Stumps;
 import fr.limbbylimb.client.grab.mc1.GrabPose;
 import fr.limbbylimb.client.mob.ModelChanges;
 import fr.limbbylimb.client.mob.SpiderParts;
+import fr.limbbylimb.client.mob.VillagerClothes;
+import fr.limbbylimb.client.pose.BodyBends;
 import fr.limbbylimb.client.render.Poses;
 import fr.limbbylimb.client.render.mc1.EntityFrame;
 import fr.limbbylimb.limb.Limb;
+import fr.limbbylimb.limb.LimbBodies;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.npc.Villager;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -34,6 +38,13 @@ import org.jetbrains.annotations.Nullable;
  * drawn. Twin of {@code mc26.MobModels}.
  */
 public final class MobModels {
+
+    /** How high a body lies that crawls, face down (model blocks); a robed one is thicker, its nose longer. */
+    private static final float CRAWL_LIFT = 0.3F;
+    private static final float ROBE_LIFT = 0.1F;
+    /** From an arm's pivot to its hand, where an item is held (model pixels). */
+    private static final float HAND_DOWN = 9.0F;
+    private static final float HAND_FORWARD = -3.0F;
 
     private MobModels() {}
 
@@ -52,7 +63,8 @@ public final class MobModels {
         MobLimbs limbs = MobLimbs.of(frame);
         if (!limbs.isCrawling()) return;
         Poses.rotateDegrees(poseStack, Axis.XP, -90.0F);
-        poseStack.translate(0.0F, -1.0F * limbs.drawScale(), 0.3F * limbs.drawScale());
+        float lift = LimbBodies.isVillagerLike(frame.entity()) ? CRAWL_LIFT + ROBE_LIFT : CRAWL_LIFT;
+        poseStack.translate(0.0F, -1.0F * limbs.drawScale(), lift * limbs.drawScale());
     }
 
     /**
@@ -81,6 +93,7 @@ public final class MobModels {
         shape = shape.of(limbs.kind());
         shape = Stumps.babyShape(parts, shape);
         ResourceLocation texture = renderer.getTextureLocation(frame.entity());
+        if (frame.entity() instanceof Villager villager) texture = VillagerClothes.over(texture, villager.getVillagerData(), villager.isBaby(), renderer);
         BodyLooks.record(limbs.owner(), texture, shape);
         NeckPlaces.record(limbs.owner(), neck, shape.head().minY());
         Stumps.submitMob(frame, limbs, renderer.getModel(), parts, shape, texture, poseStack, buffers, light);
@@ -112,8 +125,7 @@ public final class MobModels {
         if (parts == null) return null;
         // Split in half, the head and torso are drawn cut apart by the mod.
         ModelChanges changes = GrabPose.hideSplit(frame, parts.head(), parts.outerLayer(Limb.HEAD), parts.body());
-        // Held, an illager's arms thrash like anyone's: not crossed. Nor dead.
-        if (GrabPose.heldFrame(frame) != null || frame.body().isCorpse()) changes = uncross(limbs, parts, changes);
+        if (uncrossesArms(frame)) changes = uncross(limbs, parts, changes);
         changes = GrabPose.hideTorn(frame, model, parts::part, parts::outerLayer, changes);
         if (!limbs.changesModel()) return changes;
         if (changes == null) changes = new ModelChanges();
@@ -122,8 +134,34 @@ public final class MobModels {
             changes.hide(parts.part(limb));
             changes.hide(parts.outerLayer(limb));
         }
-        boolean armMissing = !limbs.isPresent(Limb.RIGHT_ARM) || !limbs.isPresent(Limb.LEFT_ARM);
-        return armMissing ? uncross(limbs, parts, changes) : changes;
+        return changes;
+    }
+
+    /**
+     * Whether the body of {@code frame} has its arms apart, if it crosses them: held, they thrash like anyone's; dead, they lie as they
+     * fell; crawling, they drag it along; and one alone cannot be crossed.
+     */
+    private static boolean uncrossesArms(EntityFrame frame) {
+        MobLimbs limbs = MobLimbs.of(frame);
+        return GrabPose.heldFrame(frame) != null || frame.body().isCorpse() || limbs.isCrawling() || !limbs.isPresent(Limb.RIGHT_ARM) || !limbs.isPresent(Limb.LEFT_ARM);
+    }
+
+    /**
+     * What a body that crosses its arms holds is drawn between them. With its arms apart, moves {@code poseStack}, in the space of
+     * {@code model}'s body, to the hand of its right arm, or of the left one if that is gone, the item upright there as on the ground.
+     * Returns whether the arms are apart.
+     */
+    public static boolean toHand(EntityFrame frame, EntityModel<?> model, PoseStack poseStack) {
+        MobParts parts = uncrossesArms(frame) ? MobParts.of(model) : null;
+        if (parts == null || parts.crossedArms() == null) return false;
+        Limb arm = MobLimbs.of(frame).isPresent(Limb.RIGHT_ARM) ? Limb.RIGHT_ARM : Limb.LEFT_ARM;
+        if (parts.root() != null) parts.root().translateAndRotate(poseStack);
+        parts.part(arm).translateAndRotate(poseStack);
+        BodyBends bends = frame.body().bends();
+        if (bends != null) bends.toForearm(arm, poseStack);
+        poseStack.translate((arm.isRight() ? -1.0F : 1.0F) / 16.0F, HAND_DOWN / 16.0F, HAND_FORWARD / 16.0F);
+        Poses.rotateDegrees(poseStack, Axis.XP, 180.0F);
+        return true;
     }
 
     /** Shows an illager's own two arms in place of its crossed ones, if they are, adding to {@code changes}. */

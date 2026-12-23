@@ -2,6 +2,7 @@ package fr.limbbylimb.client.render.mc1;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import fr.limbbylimb.client.render.ComposedCube;
 import fr.limbbylimb.client.render.ModelFace;
 import fr.limbbylimb.mixin.client.ModelPartAccessor;
 import net.minecraft.client.model.geom.ModelPart;
@@ -35,7 +36,7 @@ public final class ModelGeometry {
 
     /** {@code cube}'s faces, in the order it draws them. */
     public static List<ModelFace> faces(ModelPart.Cube cube) {
-        return FACES.computeIfAbsent(cube, ModelGeometry::read);
+        return cube instanceof ComposedCube composed ? composed.faces() : FACES.computeIfAbsent(cube, ModelGeometry::read);
     }
 
     private static List<ModelFace> read(ModelPart.Cube cube) {

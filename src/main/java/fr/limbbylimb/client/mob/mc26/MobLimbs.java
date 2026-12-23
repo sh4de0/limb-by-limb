@@ -8,9 +8,13 @@ import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.limb.LimbBodies;
 import net.minecraft.client.renderer.entity.state.ArmedEntityRenderState;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.renderer.entity.state.HoldingEntityRenderState;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.entity.state.VillagerRenderState;
+import net.minecraft.client.renderer.entity.state.WitchRenderState;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Witch;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
@@ -41,6 +45,7 @@ public final class MobLimbs {
     private int entityId;
     private int variantSeed;
     private boolean crawling;
+    private boolean drinking;
     private float drawScale = 1.0F;
     /** How a spider stands on its legs; null for any other body. */
     @Nullable
@@ -66,6 +71,7 @@ public final class MobLimbs {
         Arrays.fill(limbs.present, true);
         limbs.crawling = false;
         limbs.stance = null;
+        limbs.drinking = entity instanceof Witch witch && witch.isDrinkingPotion() && !witch.getMainHandItem().isEmpty();
         if (kind == null) return;
         limbs.kind = kind;
         limbs.owner = entity.getUUID();
@@ -78,6 +84,7 @@ public final class MobLimbs {
             if (!limbs.isPresent(Limb.RIGHT_ARM)) armed.rightHandItemState.clear();
             if (!limbs.isPresent(Limb.LEFT_ARM)) armed.leftHandItemState.clear();
         }
+        if (state instanceof HoldingEntityRenderState holding && !limbs.isPresent(Limb.RIGHT_ARM) && !limbs.isPresent(Limb.LEFT_ARM)) holding.heldItem.clear();
         if (!limbs.isPresent(Limb.HEAD)) withoutHead(state, limbs.drawScale);
         boolean legless = !limbs.isPresent(Limb.RIGHT_LEG) && !limbs.isPresent(Limb.LEFT_LEG);
         if (legless && kind.isAlive() && state instanceof HumanoidRenderState humanoid && !humanoid.isInWater && !entity.isPassenger()) {
@@ -85,6 +92,7 @@ public final class MobLimbs {
             humanoid.isVisuallySwimming = true;
             humanoid.swimAmount = 1.0F;
         }
+        if (legless && (state instanceof VillagerRenderState || state instanceof WitchRenderState) && !state.isInWater && !entity.isPassenger()) limbs.crawling = true;
     }
 
     private static void withoutHead(LivingEntityRenderState state, float drawScale) {
@@ -138,6 +146,11 @@ public final class MobLimbs {
     @Nullable
     public SpiderStance stance() {
         return stance;
+    }
+
+    /** Whether it is a witch lifting a potion to her mouth. */
+    public boolean isDrinking() {
+        return drinking;
     }
 
     /** How big its model is drawn (blocks a model block is: the giant's six). */

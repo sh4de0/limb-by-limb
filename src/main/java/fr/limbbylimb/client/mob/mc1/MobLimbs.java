@@ -1,6 +1,7 @@
 package fr.limbbylimb.client.mob.mc1;
 
 import fr.limbbylimb.client.limb.LimbPresence;
+import fr.limbbylimb.client.mob.SeparateArms;
 import fr.limbbylimb.client.render.mc1.EntityFrame;
 import fr.limbbylimb.client.mob.SpiderStance;
 import fr.limbbylimb.limb.BodyKind;
@@ -10,8 +11,10 @@ import fr.limbbylimb.limb.LimbBodies;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Witch;
 import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.Nullable;
 
@@ -37,6 +40,7 @@ public final class MobLimbs {
     private int entityId;
     private int variantSeed;
     private boolean crawling;
+    private boolean drinking;
     private float drawScale = 1.0F;
     /** How a spider stands on its legs; null for any other body. */
     @Nullable
@@ -48,6 +52,13 @@ public final class MobLimbs {
 
     public static MobLimbs of(EntityFrame frame) {
         return frame.mob();
+    }
+
+    /** The limbs of {@code entity} as this frame draws it, or null if it does not. */
+    @Nullable
+    public static MobLimbs of(Entity entity) {
+        EntityFrame frame = EntityFrame.of(entity);
+        return frame == null ? null : of(frame);
     }
 
     /**
@@ -62,6 +73,7 @@ public final class MobLimbs {
         Arrays.fill(limbs.present, true);
         limbs.crawling = false;
         limbs.stance = null;
+        limbs.drinking = entity instanceof Witch witch && witch.isDrinkingPotion() && !witch.getMainHandItem().isEmpty();
         if (kind == null) return;
         limbs.kind = kind;
         limbs.owner = entity.getUUID();
@@ -74,13 +86,13 @@ public final class MobLimbs {
         if (!limbs.isPresent(Limb.LEFT_ARM)) frame.hideItem(HumanoidArm.LEFT);
         if (!limbs.isPresent(Limb.HEAD)) withoutHead(frame, limbs.drawScale);
         boolean legless = !limbs.isPresent(Limb.RIGHT_LEG) && !limbs.isPresent(Limb.LEFT_LEG);
-        if (legless && kind.isAlive() && !entity.isInWater() && !entity.isPassenger() && isHumanoid(entity)) limbs.crawling = true;
+        if (legless && kind.isAlive() && !entity.isInWater() && !entity.isPassenger() && canLie(entity)) limbs.crawling = true;
     }
 
-    /** Whether {@code entity} is drawn with a humanoid model, which has the swimming pose to crawl with (not an illager's). */
-    private static boolean isHumanoid(LivingEntity entity) {
+    /** Whether {@code entity}'s model can be posed crawling: a humanoid one, which has the swimming pose, or one whose arms are the mod's (not an illager's). */
+    private static boolean canLie(LivingEntity entity) {
         return Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(entity) instanceof LivingEntityRenderer<?, ?> renderer
-                && renderer.getModel() instanceof HumanoidModel<?>;
+                && (renderer.getModel() instanceof HumanoidModel<?> || renderer.getModel() instanceof SeparateArms.Holder);
     }
 
     /** The helmet goes with the head part ({@link MobModels#draw}); the worn skull and the name are the frame's. */
@@ -130,6 +142,11 @@ public final class MobLimbs {
     @Nullable
     public SpiderStance stance() {
         return stance;
+    }
+
+    /** Whether it is a witch lifting a potion to her mouth. */
+    public boolean isDrinking() {
+        return drinking;
     }
 
     /** How big its model is drawn (blocks a model block is: the giant's six). */
