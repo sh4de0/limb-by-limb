@@ -2,13 +2,14 @@ package fr.limbbylimb.client.gore;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import fr.limbbylimb.client.pose.Fold;
 import fr.limbbylimb.client.render.DrawTarget;
 import fr.limbbylimb.client.render.Vertices;
 import net.minecraft.client.renderer.RenderType;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
-import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.joml.Vector3fc;
 
 import java.util.List;
 
@@ -20,19 +21,20 @@ final class GoreQuads {
 
     /** Drawn bigger than this (blocks a unit), it is not in the world but on a screen, seen from another place than the camera's. */
     static final float ON_SCREEN = 12.0F;
-    private static final float ON_JOINT = 1.0E-3F;
 
     /**
-     * An elbow or a knee: what is below {@code jointY} turned by {@code angle} (radians, about x), the two
-     * halves meeting on the plane halfway, as {@code client.pose.LimbJoint} bends a limb. The mesh has its
-     * faces cut there.
+     * An elbow or a knee ({@link Fold}): the mesh, with its faces cut there already, bends at {@code fold}, cut
+     * along {@code seam}; both null: it is straight.
      */
-    record Bend(float jointY, float angle) {
+    record Bend(@Nullable Fold fold, @Nullable Fold.Seam seam) {
 
-        static final Bend NONE = new Bend(Float.NaN, 0.0F);
+        static final Bend NONE = new Bend(null, null);
 
-        boolean isBent() {
-            return angle != 0.0F && !Float.isNaN(jointY);
+        /** The joint of a limb whose box is {@code box}, at {@code jointY} (not a number: it has none), bent by {@code angle} (radians, about x). */
+        static Bend at(float jointY, float angle, BodyShape.LimbBox box) {
+            if (angle == 0.0F || Float.isNaN(jointY)) return NONE;
+            Fold fold = Fold.hinge(jointY, angle, 1.0F);
+            return new Bend(fold, fold.seam(box.x0(), box.top(), box.z0(), box.x1(), box.bottom(), box.z1()));
         }
     }
 
@@ -92,44 +94,26 @@ final class GoreQuads {
     /** {@code eye}: where they are seen from, those facing away left out; null: all are drawn. */
     private static void emit(List<TornMesh.Quad> quads, Bend bend, int tint, @Nullable Vector3f eye, PoseStack.Pose pose, VertexConsumer buffer,
                              int light, int overlay) {
-        Matrix4f matrix = pose.pose();
+        Vector3f turned = new Vector3f();
         Vector3f position = new Vector3f();
-        Vector3f normal = new Vector3f();
-        boolean bent = bend.isBent();
-        Quaternionf turn = new Quaternionf().rotationX(bend.angle());
-        float miter = (float) Math.tan(bend.angle() / 2.0F);
-        float[][] moved = new float[4][5];
         for (TornMesh.Quad quad : quads) {
-            float[][] corners = quad.corners();
-            normal.set(quad.normal());
-            if (bent) {
-                boolean below = false;
-                for (int i = 0; i < corners.length; i++) {
-                    float[] corner = corners[i];
-                    position.set(corner[0], corner[1], corner[2]);
-                    float past = corner[1] - bend.jointY();
-                    if (past > ON_JOINT) {
-                        turn.transform(position.sub(0.0F, bend.jointY(), 0.0F)).add(0.0F, bend.jointY(), 0.0F);
-                        below = true;
-                    } else if (past > -ON_JOINT) {
-                        position.y -= corner[2] * miter;
-                    }
-                    moved[i][0] = position.x;
-                    moved[i][1] = position.y;
-                    moved[i][2] = position.z;
-                    moved[i][3] = corner[3];
-                    moved[i][4] = corner[4];
-                }
-                corners = moved;
-                if (below) turn.transform(normal);
-            }
-            if (eye != null && !faces(corners, eye)) continue;
-            Vertices.normal(pose, normal, normal);
             int color = multiply(quad.color(), tint);
-            for (float[] corner : corners) {
-                matrix.transformPosition(corner[0] / 16.0F, corner[1] / 16.0F, corner[2] / 16.0F, position);
-                Vertices.put(buffer, position.x, position.y, position.z, color, corner[3], corner[4], overlay, light, normal.x, normal.y, normal.z);
+            if (bend.fold() == null) {
+                emit(quad.corners(), quad.normal(), color, eye, pose, buffer, light, overlay, turned, position);
+            } else {
+                bend.fold().cut(quad.corners(), quad.normal(), bend.seam(), (corners, normal) -> emit(corners, normal, color, eye, pose, buffer, light, overlay, turned, position));
             }
+        }
+    }
+
+    private static void emit(float[][] corners, Vector3fc faceNormal, int color, @Nullable Vector3f eye, PoseStack.Pose pose, VertexConsumer buffer,
+                             int light, int overlay, Vector3f turned, Vector3f position) {
+        if (eye != null && !faces(corners, eye)) return;
+        Matrix4f matrix = pose.pose();
+        Vector3f normal = Vertices.normal(pose, faceNormal, turned);
+        for (float[] corner : corners) {
+            matrix.transformPosition(corner[0] / 16.0F, corner[1] / 16.0F, corner[2] / 16.0F, position);
+            Vertices.put(buffer, position.x, position.y, position.z, color, corner[3], corner[4], overlay, light, normal.x, normal.y, normal.z);
         }
     }
 

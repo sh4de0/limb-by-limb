@@ -1,7 +1,9 @@
 package fr.limbbylimb.mixin.client.mc1.pose;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import fr.limbbylimb.client.pose.BodyBends;
 import fr.limbbylimb.client.render.mc1.EntityFrame;
+import fr.limbbylimb.limb.Limb;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.layers.ItemInHandLayer;
 import net.minecraft.world.entity.HumanoidArm;
@@ -26,5 +28,16 @@ public abstract class ItemInHandLayerMixin {
                                        MultiBufferSource buffers, int light, CallbackInfo ci) {
         EntityFrame frame = EntityFrame.of(entity);
         if (frame != null && frame.hidesItem(arm)) ci.cancel();
+    }
+
+    /** What a corpse holds goes with its bent forearm. */
+    @Inject(method = "renderArmWithItem", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/model/ArmedModel;translateToHand(Lnet/minecraft/world/entity/HumanoidArm;Lcom/mojang/blaze3d/vertex/PoseStack;)V",
+            shift = At.Shift.AFTER))
+    private void limbbylimb$handOnForearm(LivingEntity entity, ItemStack stack, ItemDisplayContext context, HumanoidArm arm, PoseStack poseStack,
+                                          MultiBufferSource buffers, int light, CallbackInfo ci) {
+        EntityFrame frame = EntityFrame.of(entity);
+        BodyBends bends = frame == null ? null : frame.body().bends();
+        if (bends != null) bends.toForearm(arm == HumanoidArm.RIGHT ? Limb.RIGHT_ARM : Limb.LEFT_ARM, poseStack);
     }
 }

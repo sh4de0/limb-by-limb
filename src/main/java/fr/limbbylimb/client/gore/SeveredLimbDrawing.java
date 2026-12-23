@@ -84,7 +84,7 @@ public final class SeveredLimbDrawing {
         mesh = mesh.seenFrom(poseStack.last().pose());
         int overlay = OverlayTexture.NO_OVERLAY;
         int tint = decayed(piece.gone());
-        GoreQuads.Bend bend = new GoreQuads.Bend(mesh.jointY(), piece.bend());
+        GoreQuads.Bend bend = piece.limb().isHead() ? GoreQuads.Bend.NONE : GoreQuads.Bend.at(mesh.jointY(), piece.bend(), piece.shape().limb(piece.limb()));
         RenderType body = RenderType.entityTranslucent(piece.texture());
         GoreQuads.drawClosed(target, poseStack, body, mesh.quads(TornMesh.Layer.SKIN), bend, tint, light, overlay);
         GoreQuads.draw(target, poseStack, body, mesh.quads(TornMesh.Layer.SLEEVE), bend, tint, light, overlay);

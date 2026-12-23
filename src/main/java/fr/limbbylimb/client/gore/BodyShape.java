@@ -3,6 +3,7 @@ package fr.limbbylimb.client.gore;
 import fr.limbbylimb.client.gore.GoreFaces.SkinBox;
 import fr.limbbylimb.limb.BodyKind;
 import fr.limbbylimb.limb.Limb;
+import fr.limbbylimb.limb.LimbTuning;
 import net.minecraft.core.Direction;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3fc;
@@ -40,7 +41,7 @@ public final class BodyShape {
 
         /** Where {@code limb} bends: as far down as a player's elbow or knee, in proportion. */
         public float jointY(Limb limb) {
-            return top + (limb.jointY() - limb.topY()) * (bottom - top) / PLAYER_LIMB_LENGTH;
+            return BodyShape.jointY(limb, top, bottom);
         }
 
         private LimbBox scaled(float factor) {
@@ -284,6 +285,16 @@ public final class BodyShape {
     @Nullable
     public List<TornMesh.Quad> headModel() {
         return headModel;
+    }
+
+    /** Where {@code limb}, its box from {@code top} down to {@code bottom}, bends: as far down as a player's elbow or knee, in proportion. */
+    public static float jointY(Limb limb, float top, float bottom) {
+        return top + (limb.jointY() - limb.topY()) * (bottom - top) / PLAYER_LIMB_LENGTH;
+    }
+
+    /** Where a torso, its box from {@code top} down to {@code bottom}, bends. */
+    public static float waistY(float top, float bottom) {
+        return top + LimbTuning.WAIST * (bottom - top);
     }
 
     /** Half the torso's width (model pixels): where blood runs down its sides. */

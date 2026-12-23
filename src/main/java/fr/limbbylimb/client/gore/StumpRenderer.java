@@ -3,11 +3,15 @@ package fr.limbbylimb.client.gore;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.limbbylimb.client.corpse.DrawnBody;
+import fr.limbbylimb.client.pose.BodyBends;
+import fr.limbbylimb.client.pose.Fold;
+import fr.limbbylimb.client.pose.LimbJoint;
 import fr.limbbylimb.client.render.ClientTime;
 import fr.limbbylimb.client.render.DrawTarget;
 import fr.limbbylimb.client.render.Poses;
 import fr.limbbylimb.client.render.Vertices;
 import fr.limbbylimb.limb.Limb;
+import fr.limbbylimb.limb.LimbTuning;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -65,10 +69,12 @@ public final class StumpRenderer {
             // A shoulder moves with the body; both keep a little of the limb's own swing.
             float swing = GoreTuning.STUMP_SWING;
             ModelPart torso = limb.isArm() ? body.torso() : null;
-            Quaternionf turn = new Quaternionf().rotationZYX(
-                    (torso != null ? torso.zRot : 0) + swing * part.zRot,
-                    (torso != null ? torso.yRot : 0) + swing * part.yRot,
-                    (torso != null ? torso.xRot : 0) + swing * part.xRot);
+            BodyBends bends = body.lying() == null || !limb.isArm() ? BodyBends.NONE : body.lying().bends();
+            Vector3f own = bends.ownTurn(part);
+            Quaternionf turn = new Quaternionf(bends.upperTurn()).mul(new Quaternionf().rotationZYX(
+                    (torso != null ? torso.zRot : 0) + swing * own.z,
+                    (torso != null ? torso.yRot : 0) + swing * own.y,
+                    (torso != null ? torso.xRot : 0) + swing * own.x));
             Poses.rotate(poseStack, turn);
             scale(body, poseStack);
             mesh = seen(body, mesh, poseStack);
@@ -133,58 +139,82 @@ public final class StumpRenderer {
         poseStack.popPose();
     }
 
-    /** Blood run down the side of the torso, under the stump of an arm. */
+    /** Blood run down the side of the torso, under the stump of an arm, over the waist if the body is folded there. */
     private static void bloodRun(Body body, Limb limb, PoseStack poseStack, DrawTarget target) {
         poseStack.pushPose();
-        torsoTop(body, poseStack);
+        torso(body, poseStack);
+        scale(body, poseStack);
         // Just off the torso's side (and its outer layer), from under the stump down.
         float side = limb.isRight() ? -1.0F : 1.0F;
         float x = side * (body.shape().torsoHalfWidth() + GoreTuning.RUN_LIFT);
-        float top = limb.pivot().y() + limb.tearY() - 1.0F;
+        float top = body.shape().torsoTop() + limb.pivot().y() + limb.tearY() - 1.0F;
         float bottom = top + GoreTuning.RUN_LENGTH;
         int picture = body.seed() + limb.ordinal();
         float u0 = BloodPicture.BODY_RUN.u(picture, 0.0F);
         float u1 = BloodPicture.BODY_RUN.u(picture, 1.0F);
         float v0 = BloodPicture.BODY_RUN.v(0.0F);
         float v1 = BloodPicture.BODY_RUN.v(1.0F);
-        int light = body.light();
-        int overlay = body.overlay();
+        // Its corners turn the same way seen from outside on both sides: 26.x lights by it.
+        float half = side * GoreTuning.RUN_WIDTH / 2.0F;
+        float[][] corners = {{x, top, -half, u0, v0}, {x, bottom, -half, u0, v1}, {x, bottom, half, u1, v1}, {x, top, half, u1, v0}};
+        Vector3f normal = new Vector3f(side, 0.0F, 0.0F);
+        Fold waist = waist(body);
         target.draw(poseStack, RenderType.entityTranslucent(BloodPicture.TEXTURE), (pose, buffer) -> {
-            Matrix4f matrix = pose.pose();
-            Vector3f normal = Vertices.normal(pose, side, 0, 0, new Vector3f());
-            // Its corners turn the same way seen from outside on both sides: 26.x lights by it.
-            float half = side * GoreTuning.RUN_WIDTH / 2.0F;
-            vertex(buffer, matrix, normal, x, top, -half, u0, v0, light, overlay);
-            vertex(buffer, matrix, normal, x, bottom, -half, u0, v1, light, overlay);
-            vertex(buffer, matrix, normal, x, bottom, half, u1, v1, light, overlay);
-            vertex(buffer, matrix, normal, x, top, half, u1, v0, light, overlay);
+            Fold.Sink sink = (face, faceNormal) -> run(face, Vertices.normal(pose, faceNormal, new Vector3f()), pose.pose(), buffer, body);
+            if (waist == null) sink.quad(corners, normal);
+            else waist.cut(corners, normal, torsoSeam(body, waist), sink);
         });
         poseStack.popPose();
     }
 
+    private static void run(float[][] face, Vector3f normal, Matrix4f matrix, VertexConsumer buffer, Body body) {
+        Vector3f position = new Vector3f();
+        for (float[] corner : face) {
+            matrix.transformPosition(corner[0] / 16.0F, corner[1] / 16.0F, corner[2] / 16.0F, position);
+            Vertices.put(buffer, position.x, position.y, position.z, -1, corner[3], corner[4], body.overlay(), body.light(), normal.x, normal.y, normal.z);
+        }
+    }
+
+    /** The torso's waist, folded, at its gore's scale; null: it is straight. */
+    @Nullable
+    private static Fold waist(Body body) {
+        BodyBends bends = body.lying() == null ? BodyBends.NONE : body.lying().bends();
+        return bends.waist() == null ? null : bends.waist().scaled(body.torso().xScale / body.scale());
+    }
+
+    /** Where the torso's box, and what clings to it, is cut at its {@code waist}. */
+    private static Fold.Seam torsoSeam(Body body, Fold waist) {
+        BodyShape shape = body.shape();
+        float bottom = shape.torsoTop() + (waist.joint().y() - shape.torsoTop()) / LimbTuning.WAIST;
+        return waist.seam(-shape.torsoHalfWidth(), shape.torsoTop(), waist.joint().z() - shape.torsoHalfDepth(),
+                shape.torsoHalfWidth(), bottom, waist.joint().z() + shape.torsoHalfDepth());
+    }
+
     /**
      * Into the torso's space, from the top of its box (where a player's torso has its pivot), at its gore's
-     * scale: in place of the torso's own scale (a small armour stand's), as for the limbs.
+     * scale: in place of the torso's own scale (a small armour stand's), as for the limbs. With the upper
+     * torso, if the body is folded at its waist.
      */
     static void torsoTop(Body body, PoseStack poseStack) {
+        torso(body, poseStack);
+        scale(body, poseStack);
+        Fold waist = waist(body);
+        if (waist != null) LimbJoint.turnAt(waist, Float.NEGATIVE_INFINITY, poseStack);
+        float top = body.shape().torsoTop();
+        if (top != 0.0F) poseStack.translate(0.0F, top / 16.0F, 0.0F);
+    }
+
+    /** Into the torso's space, but for its scale. */
+    private static void torso(Body body, PoseStack poseStack) {
         if (body.root() != null) body.root().translateAndRotate(poseStack);
         ModelPart torso = body.torso();
         poseStack.translate(torso.x / 16.0F, torso.y / 16.0F, torso.z / 16.0F);
         if (torso.xRot != 0.0F || torso.yRot != 0.0F || torso.zRot != 0.0F) {
             Poses.rotate(poseStack, new Quaternionf().rotationZYX(torso.zRot, torso.yRot, torso.xRot));
         }
-        scale(body, poseStack);
-        float top = body.shape().torsoTop();
-        if (top != 0.0F) poseStack.translate(0.0F, top / 16.0F, 0.0F);
     }
 
     private static void scale(Body body, PoseStack poseStack) {
         if (body.scale() != 1.0F) poseStack.scale(body.scale(), body.scale(), body.scale());
-    }
-
-    private static void vertex(VertexConsumer buffer, Matrix4f matrix, Vector3f normal, float x, float y, float z, float u, float v,
-                               int light, int overlay) {
-        Vector3f position = matrix.transformPosition(x / 16.0F, y / 16.0F, z / 16.0F, new Vector3f());
-        Vertices.put(buffer, position.x, position.y, position.z, -1, u, v, overlay, light, normal.x, normal.y, normal.z);
     }
 }

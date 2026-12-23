@@ -88,8 +88,9 @@ public final class ModelShapes {
         return quads;
     }
 
+    /** The box {@code part} is made of, without what is drawn over it; null if it has none. */
     @Nullable
-    private static ModelPart.Cube firstCube(ModelPart part) {
+    public static ModelPart.Cube firstCube(ModelPart part) {
         List<ModelPart.Cube> cubes = ModelGeometry.cubes(part);
         return cubes.isEmpty() ? null : cubes.get(0);
     }

@@ -168,8 +168,8 @@ public final class Stumps {
         return shape.scaled(1.0F, head * baby.limbbylimb$babyBodyScale());
     }
 
-    /** A young model's body is drawn smaller and lower ({@code AgeableListModel.renderToBuffer}): its stumps with it. */
-    private static void babyBody(HumanoidModel<?> model, PoseStack poseStack) {
+    /** A young model's body is drawn smaller and lower ({@code AgeableListModel.renderToBuffer}): its stumps, and what the mod draws of it, with it. */
+    public static void babyBody(HumanoidModel<?> model, PoseStack poseStack) {
         AgeableListModelAccessor baby = (AgeableListModelAccessor) model;
         float scale = 1.0F / baby.limbbylimb$babyBodyScale();
         poseStack.scale(scale, scale, scale);

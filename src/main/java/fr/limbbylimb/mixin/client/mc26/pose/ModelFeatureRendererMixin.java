@@ -5,9 +5,11 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import fr.limbbylimb.client.corpse.mc26.CorpseStates;
 import fr.limbbylimb.client.gore.mc26.Stumps;
 import fr.limbbylimb.client.grab.mc26.GrabPose;
 import fr.limbbylimb.client.mob.ModelChanges;
+import fr.limbbylimb.client.pose.BentBody;
 import fr.limbbylimb.client.pose.mc26.BentLimbs;
 import fr.limbbylimb.client.pose.LimbPose;
 import fr.limbbylimb.client.pose.mc26.LimbPoses;
@@ -22,7 +24,7 @@ import org.spongepowered.asm.mixin.injection.At;
 
 /**
  * Client side, every loader (26.x): a player model with posed limbs is drawn by vanilla without them,
- * then they are drawn bent at the elbow or knee ({@link BentLimbs}); a player being split in half is drawn
+ * then they are drawn bent at the elbow or knee ({@link BentLimbs}), a corpse's too, and folded at its waist ({@link BentBody}); a player being split in half is drawn
  * without the head and torso the mod draws cut apart ({@link GrabPose#hideSplit}). Where every entity model is drawn,
  * right after it was posed.
  */
@@ -41,8 +43,10 @@ public abstract class ModelFeatureRendererMixin {
         ModelChanges split = GrabPose.hideSplit(state, player.head, player.body);
         // Half torn off, a limb too.
         split = GrabPose.hideTorn(state, player, limb -> BentLimbs.part(player, limb), split);
+        // A corpse, folded where it lies so.
+        BentBody corpse = BentBody.hide(CorpseStates.of(state).bends(), limb -> BentLimbs.part(player, limb), limb -> BentLimbs.part(player, limb), player.body);
         LimbPose pose = LimbPoses.of(state);
-        if (!pose.changesModel()) {
+        if (!pose.changesModel() && corpse == null) {
             try {
                 original.call(model, poseStack, buffer, light, overlay, color);
             } finally {
@@ -56,6 +60,7 @@ public abstract class ModelFeatureRendererMixin {
             original.call(model, poseStack, buffer, light, overlay, color);
         } finally {
             if (bent) BentLimbs.drawBent(player, pose, hidden, poseStack, buffer, light, overlay, color);
+            if (corpse != null) corpse.draw(player.root(), poseStack, buffer, light, overlay, color);
             if (split != null) limbbylimb$worn(split, player, state, submit, poseStack, buffer, light, overlay, color);
         }
     }
