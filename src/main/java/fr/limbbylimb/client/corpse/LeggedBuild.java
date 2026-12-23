@@ -39,7 +39,7 @@ record LeggedBuild(double[] trunk, Leg[] legs, int[][] apart, double flat, doubl
     }
 
     /** How far down (radians) its legs point, curled in. */
-    private static final double SPIDER_CURL = Math.toRadians(100.0);
+    private static final double SPIDER_CURL = Math.toRadians(125.0);
     /**
      * Eight long legs, light, that curl in under it, as {@link SpiderBody} has them: a dead spider's do. Those next to each other start
      * out in each other, at the hip: they are let through.
@@ -49,7 +49,7 @@ record LeggedBuild(double[] trunk, Leg[] legs, int[][] apart, double flat, doubl
     private static Leg[] spiderLegs() {
         Leg[] legs = new Leg[SpiderBody.LEGS];
         for (int leg = 0; leg < legs.length; leg++) {
-            legs[leg] = new Leg(0.018, pointing(leg, SpiderBody.restDown(leg)), 1.35, 0.5, pointing(leg, SPIDER_CURL), 0.2);
+            legs[leg] = new Leg(0.018, pointing(leg, SpiderBody.restDown(leg)), 1.5, 0.5, pointing(leg, SPIDER_CURL), 0.2);
         }
         return legs;
     }
