@@ -4,6 +4,7 @@
   "package": "fr.limbbylimb.mixin",
   "compatibilityLevel": "JAVA_${java}",
   "mixins": [
+    "CreeperMixin",
     "EntityMixin",
     ${jump_attribute ? '' : '"LivingEntityJumpMixin",'}
     "IronGolemMixin",

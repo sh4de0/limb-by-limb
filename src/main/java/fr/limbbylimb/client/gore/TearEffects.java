@@ -94,6 +94,7 @@ public final class TearEffects {
             Blood.bleed(entity, limb, second);
         } else if (!kind.isSoft()) {
             shards(entity, at, new Vec3(direction), kind, GoreTuning.SHARDS);
+            if (kind == BodyKind.POWDER) PowderSpill.begin(entity);
         }
     }
 
@@ -139,6 +140,11 @@ public final class TearEffects {
                 play(entity, at, SoundEvents.IRON_GOLEM_DAMAGE, 1.0F, 0.8F);
                 play(entity, at, SoundEvents.NETHERITE_BLOCK_BREAK, 1.0F, 0.6F);
             }
+            case POWDER -> {
+                play(entity, at, SoundEvents.ROOTS_BREAK, 1.0F, 0.6F);
+                play(entity, at, SoundEvents.SAND_BREAK, 1.0F, 0.7F);
+                play(entity, at, SoundEvents.FIRE_EXTINGUISH, 0.35F, 1.7F);
+            }
         }
     }
 
@@ -148,8 +154,12 @@ public final class TearEffects {
         if (!kind.isSoft()) shards(entity, at, direction, kind, count);
     }
 
-    /** Bits of bone or splinters of wood out of the break, around {@code direction}. */
+    /** Bits of bone, splinters of wood, or powder and moss out of the break, around {@code direction}. */
     private static void shards(LivingEntity entity, Vec3 at, Vec3 direction, BodyKind kind, int count) {
+        if (kind == BodyKind.POWDER) {
+            PowderSpill.burst(at, direction, count);
+            return;
+        }
         BlockParticleOption shard = new BlockParticleOption(ParticleTypes.BLOCK,
                 shardBlock(kind).defaultBlockState());
         if (kind == BodyKind.IRON) sparks(entity, at, direction, count);

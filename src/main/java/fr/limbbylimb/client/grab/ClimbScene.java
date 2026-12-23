@@ -1,6 +1,7 @@
 package fr.limbbylimb.client.grab;
 
 import fr.limbbylimb.client.gore.GoreTuning;
+import fr.limbbylimb.client.gore.HeadPlacement;
 import fr.limbbylimb.client.limb.LimbPresence;
 import fr.limbbylimb.client.mob.GolemStance;
 import fr.limbbylimb.client.pose.TwoBoneIk;
@@ -84,7 +85,7 @@ final class ClimbScene {
         float limp = tear.limp;
         if (!LimbPresence.isPresent(golem, Limb.HEAD) && tear.limb == null) limp = 1.0F;
         for (Limb arm : ARMS) swat(scene, arm, now + hold.phaseSeed, limp);
-        Vector3f grip = tear.apply(scene, frame, hold.headHandedOver);
+        Vector3f grip = tear.apply(scene, frame);
 
         for (Limb arm : ARMS) {
             Vector3f hand = hand(arm, tear, grip, place);
@@ -225,6 +226,7 @@ final class ClimbScene {
         private final Quaternionf headTurn = new Quaternionf();
         /** After the throw: how far the hands have gone on with it, and come back (0 to 1). */
         private float follow;
+        private float sinceThrow;
         private float back;
 
         State(GrabClient.Hold hold, float now, float letGo) {
@@ -259,10 +261,10 @@ final class ClimbScene {
                 float up = GrabScene.smooth(sinceSnap / times.lift());
                 neck.set(along).mul(ClimbAnimationTuning.NECK_SNAP_LIFT).lerp(ClimbGeometry.HEAD_HELD, up);
                 headTurn.slerp(new Quaternionf().rotationX(-0.25F * off.swingBack), up);
-                float thrown = sinceSnap - times.lift() - times.show();
-                if (thrown > 0.0F) {
-                    follow = 1.0F - (float) Math.exp(-thrown / 1.5F);
-                    back = GrabScene.smooth((thrown - GrabTuning.HEAD_FOLLOW_TICKS) / GrabTuning.HEAD_RETURN_TICKS);
+                sinceThrow = sinceSnap - times.lift() - times.show();
+                if (sinceThrow > 0.0F) {
+                    follow = 1.0F - (float) Math.exp(-sinceThrow / 1.5F);
+                    back = GrabScene.smooth((sinceThrow - GrabTuning.HEAD_FOLLOW_TICKS) / GrabTuning.HEAD_RETURN_TICKS);
                 }
             }
             neck.add(own);
@@ -270,7 +272,7 @@ final class ClimbScene {
 
         /** Puts what is torn in {@code scene}, on the golem placed as {@code frame}; returns where the hand grips a limb. */
         @Nullable
-        Vector3f apply(GrabScene scene, HeldFrame frame, boolean headGone) {
+        Vector3f apply(GrabScene scene, HeldFrame frame) {
             if (limb == null) return null;
             scene.tearingHand = hand;
             Vector3fc own = GolemBody.pivot(limb);
@@ -280,11 +282,9 @@ final class ClimbScene {
                     scene.headOffset = new Vector3f(neck).sub(own);
                     scene.headTurn = headTurn;
                     scene.headWeight = headTear.grip;
-                } else if (follow == 0.0F || !headGone) {
-                    if (!headGone) scene.offHead = new GrabScene.OffHead(neck, headTurn);
-                    scene.snappedPivot = own;
-                    scene.snappedTurn = headTurn;
-                    scene.snappedOffset = new Vector3f(neck).sub(own);
+                } else if (sinceThrow <= GrabAnimationTuning.HEAD_HOLD_WAIT) {
+                    Vector3f middle = headTurn.transform(new Vector3f(0.0F, LimbBuild.GOLEM.headMiddle(), 0.0F)).add(neck);
+                    scene.heldHead = new HeadPlacement(frame.toWorld(middle), frame.rotation(new Quaternionf()).mul(GrabScene.FLIP).mul(headTurn).mul(GrabScene.FLIP), frame.scale());
                 }
                 return null;
             }

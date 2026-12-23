@@ -359,7 +359,7 @@ final class GrabSteps {
             DevAutoTest.fail("a player of the grab is missing");
             return;
         }
-        Vec3 expected = GrabGeometry.heldFeet(grabber.position(), grabber.getYRot(), grabber.getScale());
+        Vec3 expected = GrabGeometry.heldFeet(grabber.position(), grabber.getYRot(), grabber.getScale(), held);
         double off = held.position().distanceTo(expected);
         DevAutoTest.log(format("held: the guest at %s, %.4f blocks from where it should hang, riding the host: %s", held.position(), off,
                 held.getVehicle() == grabber));

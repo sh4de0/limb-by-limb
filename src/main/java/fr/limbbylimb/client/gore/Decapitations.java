@@ -111,14 +111,14 @@ public final class Decapitations {
 
     /**
      * The server tore {@code lost} off {@code player} (or a mob): if the head is among them, it is followed
-     * from now on, but a body without a spine's (an armour stand's: its head is a severed limb like any).
+     * from now on (a creeper's or a spider's without a spine), but not one off what does not live (an armour stand's: its head is a severed limb like any).
      */
     public static void onTorn(UUID player, Set<Limb> lost) {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null || !lost.contains(Limb.HEAD)) return;
         LivingEntity owner = LimbPresence.body(level, player);
         BodyKind kind = owner == null ? BodyKind.FLESH : TearEffects.kindOf(owner);
-        if (!kind.hasSpine()) return;
+        if (!kind.isAlive()) return;
         boolean held = owner != null && GrabClient.isTearingHead(owner);
         BodyFrame body = owner == null || held ? null : new BodyFrame(owner.position(), owner.yBodyRot, LimbBodies.frameScale(owner));
         Severed head = new Severed(player, kind, body, held);
@@ -139,7 +139,7 @@ public final class Decapitations {
         ticks++;
         for (Entity entity : level.entitiesForRendering()) {
             // A head thrown before this client saw it torn off (joining, or coming closer): followed too.
-            if (entity instanceof SeveredLimb severed && severed.limb().isHead() && severed.bodyKind().hasSpine() && !HEADS.containsKey(severed.owner())) {
+            if (entity instanceof SeveredLimb severed && severed.limb().isHead() && severed.bodyKind().isAlive() && !HEADS.containsKey(severed.owner())) {
                 HEADS.put(severed.owner(), new Severed(severed.owner(), severed.bodyKind(), null, false));
             }
         }
@@ -193,6 +193,7 @@ public final class Decapitations {
         if (placement == null) return head.age < SpineTuning.LOST_TICKS;
         Vec3 skull = placement.toWorld(SPINE_ROOT);
         Vec3 neck = neck(placement);
+        if (!head.kind.hasSpine()) return thrown != null || inHand || head.age < SpineTuning.LOST_TICKS;
         if (head.spine == null) {
             Vec3 previousSkull = before != null ? before.toWorld(SPINE_ROOT) : skull;
             head.spine = new Spine(level, skull, previousSkull, neck, placement.scale(), channel, laid(head));
@@ -296,8 +297,10 @@ public final class Decapitations {
                 GrabScene scene = owner == null ? null : GrabClient.asHeld(owner, partialTick);
                 if (scene != null && scene.heldHead() != null) {
                     placement = scene.heldHead();
-                    channel = channel(scene.heldFrame(), owner);
-                    hole = channel.at(0.0F);
+                    if (head.kind.hasSpine()) {
+                        channel = channel(scene.heldFrame(), owner);
+                        hole = channel.at(0.0F);
+                    }
                     tear = scene.headTear();
                     grip = scene.headGrip();
                     handTarget = scene.tearingHandTarget();
@@ -306,6 +309,10 @@ public final class Decapitations {
                 }
             }
             if (placement == null) continue;
+            if (!head.kind.hasSpine()) {
+                drawn.add(new DrawnHead(head.owner, head.id, head.kind, time, placement, new Vec3[0], new Quaternionf[0], grip, handTarget, tear, null, false, head.gear));
+                continue;
+            }
             if (head.spine == null) {
                 // Torn off since the last tick: this frame already shows it in the hand.
                 if (channel == null) continue;
@@ -325,7 +332,7 @@ public final class Decapitations {
     /** Whether the head of {@code owner} is followed here (held or thrown), for the automatic test. */
     public static boolean isFollowed(UUID owner) {
         Severed head = HEADS.get(owner);
-        return head != null && head.spine != null;
+        return head != null && (head.spine != null || !head.kind.hasSpine());
     }
 
     /** How many of the spine's vertebrae of {@code owner}'s head are out of the body (-1: none followed), for the automatic test. */

@@ -37,7 +37,7 @@ public final class SpiderPose {
     float headWeight;
     @Nullable
     HeadTear headTear;
-    /** Off, and still in the grabber's hand. */
+    /** Off, and as far as this client knows, still in the grabber's hand. */
     boolean headInHand;
 
     /** Whether {@code leg} is still on the body, whose pair the server says is there or not. */
@@ -64,10 +64,6 @@ public final class SpiderPose {
     @Nullable
     public HeadTear headTear() {
         return headTear;
-    }
-
-    public boolean isHeadInHand() {
-        return headInHand;
     }
 
     /** Poses {@code parts}, as vanilla has them, by {@code weight} (0 to 1) of the way to this; each part handed to {@code remember} first. */

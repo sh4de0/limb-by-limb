@@ -178,11 +178,12 @@ final class TornMeshBuilder extends TornFaces {
             case WOOD -> splinterWood();
             case IRON -> tearIron();
             case CHITIN -> crackShell();
+            case POWDER -> tearHusk();
         }
         if (gore) soak();
         boolean collar = head && part == TornMesh.Part.STUMP;
         // A shell has no flaps: it breaks.
-        if (kind == BodyKind.FLESH && !collar) flaps();
+        if (kind == BodyKind.FLESH && !collar || kind == BodyKind.POWDER) flaps();
         if (kind == BodyKind.IRON) {
             wounds = TornMesh.Layer.BREAK;
             plates();
@@ -516,6 +517,19 @@ final class TornMeshBuilder extends TornFaces {
         }
     }
 
+    /** A creeper's leafy skin torn, a thin wall round the powder it is full of: a heap of loose grains, sunk where some has run out. */
+    private void tearHusk() {
+        tearRing(GoreTuning.HUSK_JAG);
+        for (int i = 1; i < columnsX - 1; i++) {
+            for (int k = 1; k < columnsZ - 1; k++) {
+                // Higher in the middle.
+                float edge = Math.min(Math.min(i, columnsX - 1 - i), Math.min(k, columnsZ - 1 - k));
+                columns[i][k] = Math.max(CELL, length - GoreTuning.POWDER_SUNK + snap(Math.min(edge, 3.0F) * CELL / 2 + between(-0.3F, 0.3F)));
+                matters[i][k] = Matter.HOLE;
+            }
+        }
+    }
+
     // --- Columns: skin around, flesh inside ---
 
     /** Whether column {@code i}, {@code k} is where the spine ran (the head's neck only). */
@@ -574,7 +588,7 @@ final class TornMeshBuilder extends TornFaces {
             float zb = z0 + to * CELL;
             grain = grains[i][k];
             if (!kind.isSoft()) {
-                GoreMaterial broken = broken(matter);
+                GoreMaterial broken = fresh(matter);
                 // Out to its sides where they show: those stand off the skin a little.
                 boolean lowerBefore = false;
                 boolean lowerAfter = false;
@@ -663,7 +677,7 @@ final class TornMeshBuilder extends TornFaces {
 
     private void step(Side side, float neighbour, float xa, float xb, float za, float zb, float end, Matter matter) {
         if (!kind.isSoft()) {
-            boxFace(side, xa - OVER, xb + OVER, neighbour, end + OVER, za - OVER, zb + OVER, Look.BREAK, kind == BodyKind.IRON ? broken(matter == Matter.SKIN ? Matter.HOLE : matter) : fresh(), null, 0.8F);
+            boxFace(side, xa - OVER, xb + OVER, neighbour, end + OVER, za - OVER, zb + OVER, Look.BREAK, insideOf(matter), null, 0.8F);
             return;
         }
         Look look = gore ? Look.GORE : Look.PLAIN;
@@ -724,7 +738,7 @@ final class TornMeshBuilder extends TornFaces {
     /** The outside of a bone or a stick, a crack or two running down it from the break. */
     private void cracked(Side side, float xa, float xb, float end, float za, float zb, int along) {
         int column = CRACK_COLUMNS[side.ordinal() % CRACK_COLUMNS.length];
-        boolean crack = !coarse && along == column && cracks[side.ordinal()] > 0.0F;
+        boolean crack = !coarse && kind != BodyKind.POWDER && along == column && cracks[side.ordinal()] > 0.0F;
         float from = crack ? Math.max(0.0F, end - cracks[side.ordinal()]) : end;
         outside(side, xa, xb, 0.0F, from, end, za, zb, Look.SKIN, along);
         // The broken wall chipped pale at its edge.
@@ -738,18 +752,31 @@ final class TornMeshBuilder extends TornFaces {
         return switch (kind) {
             case BONE -> GoreMaterial.BONE_DRY;
             case IRON -> GoreMaterial.IRON_RAW;
+            case POWDER -> GoreMaterial.LEAF;
             default -> GoreMaterial.WOOD_RAW;
         };
     }
 
-    /** What the end of a column of a broken bone, stick or iron shows. */
-    private GoreMaterial broken(Matter matter) {
-        if (kind != BodyKind.IRON) return matter == Matter.HOLE ? GoreMaterial.MARROW_DRY : fresh();
-        return switch (matter) {
-            case HOLE -> GoreMaterial.IRON_HOLLOW;
-            case EMBER -> GoreMaterial.EMBER;
-            case MUSCLE -> GoreMaterial.IRON_CAST;
-            default -> GoreMaterial.IRON_RAW;
+    /** The same of what is made of {@code matter}: hollow, a bone shows its marrow, a creeper its powder; iron, its dark, its core and its ember. */
+    private GoreMaterial fresh(Matter matter) {
+        if (kind == BodyKind.IRON) {
+            return switch (matter) {
+                case HOLE -> GoreMaterial.IRON_HOLLOW;
+                case EMBER -> GoreMaterial.EMBER;
+                case MUSCLE -> GoreMaterial.IRON_CAST;
+                default -> GoreMaterial.IRON_RAW;
+            };
+        }
+        if (matter != Matter.HOLE) return fresh();
+        return kind == BodyKind.POWDER ? GoreMaterial.POWDER : GoreMaterial.MARROW_DRY;
+    }
+
+    /** What shows on the inner sides of a column of {@code matter}: a plate's are as dark as the hollow behind it. */
+    private GoreMaterial insideOf(Matter matter) {
+        return switch (kind) {
+            case IRON -> fresh(matter == Matter.SKIN ? Matter.HOLE : matter);
+            case POWDER -> fresh(matter);
+            default -> fresh();
         };
     }
 

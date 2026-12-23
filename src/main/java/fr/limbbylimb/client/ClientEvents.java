@@ -14,6 +14,7 @@ import fr.limbbylimb.client.gore.BloodRenderer;
 import fr.limbbylimb.client.gore.BodyLooks;
 import fr.limbbylimb.client.gore.Decapitations;
 import fr.limbbylimb.client.gore.HeadRenderer;
+import fr.limbbylimb.client.gore.PowderSpill;
 import fr.limbbylimb.client.gore.SplitRemains;
 import fr.limbbylimb.client.gore.TearEffects;
 import fr.limbbylimb.client.grab.GrabClient;
@@ -66,6 +67,7 @@ public final class ClientEvents {
         Corpses.tick(Minecraft.getInstance());
         Decapitations.tick(Minecraft.getInstance());
         Blood.tick(Minecraft.getInstance());
+        PowderSpill.tick(Minecraft.getInstance());
         SplitRemains.tick(Minecraft.getInstance());
         DevAutoTest.tick();
     }
@@ -104,6 +106,7 @@ public final class ClientEvents {
         LimbPresence.clear();
         Corpses.clear();
         Blood.clear();
+        PowderSpill.clear();
         Decapitations.clear();
         SplitRemains.clear();
         TearEffects.clear();

@@ -336,13 +336,6 @@ public final class GrabPose {
         return held == null ? null : held.headTear();
     }
 
-    /** The head without a spine torn off the held body and still held up, in its model; null when there is none. */
-    @Nullable
-    public static GrabScene.OffHead offHead(EntityFrame frame) {
-        GrabScene held = of(frame).asHeld;
-        return held == null ? null : held.offHead();
-    }
-
     /** {@code model} is the body's own, whose neck is drawn torn this frame: what other models draw over its head is headgear ({@link #noteHeadGear}). */
     public static void drawnNeck(EntityFrame frame, Object model) {
         of(frame).neckModel = model;

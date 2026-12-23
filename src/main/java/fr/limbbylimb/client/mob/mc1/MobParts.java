@@ -4,6 +4,7 @@ import fr.limbbylimb.client.mob.SeparateArms;
 import fr.limbbylimb.client.pose.mc1.BentLimbs;
 import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.mixin.client.IllagerModelAccessor;
+import net.minecraft.client.model.CreeperModel;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HierarchicalModel;
 import net.minecraft.client.model.HumanoidModel;
@@ -41,6 +42,12 @@ public record MobParts(@Nullable ModelPart root, ModelPart head, ModelPart body,
             ModelPart root = golem.root();
             return new MobParts(root, root.getChild("head"), root.getChild("body"), root.getChild("right_arm"), root.getChild("left_arm"),
                     root.getChild("right_leg"), root.getChild("left_leg"), null, null);
+        }
+        if (model instanceof CreeperModel<?> creeper) {
+            // Its feet stand for limbs: the front ones for arms.
+            ModelPart root = creeper.root();
+            return new MobParts(root, root.getChild("head"), root.getChild("body"), root.getChild("right_front_leg"), root.getChild("left_front_leg"),
+                    root.getChild("right_hind_leg"), root.getChild("left_hind_leg"), null, null);
         }
         if (model instanceof HierarchicalModel<?> hierarchical && model instanceof SeparateArms.Holder holder && hierarchical.root().hasChild("arms") && hierarchical.root().hasChild("body")) {
             SeparateArms arms = holder.limbbylimb$separateArms();

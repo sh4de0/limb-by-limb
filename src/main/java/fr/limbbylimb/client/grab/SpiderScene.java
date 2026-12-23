@@ -139,6 +139,7 @@ final class SpiderScene {
             if (joint != null) scene.limbTearPoint = frame.toWorld(joint);
         }
         scene.headTear = pose.headTear;
+        if (pose.headInHand) scene.heldHead = pose.head(frame, SeveredLimb.HEAD_CENTER);
         return with(scene, scale);
     }
 
@@ -377,9 +378,9 @@ final class SpiderScene {
             tearingHand = reaching(ribs, grip, tear.grip);
             return;
         }
-        pose.headInHand = !hold.headHandedOver;
         grabberTurn = -GrabAnimationTuning.THROW_WIND_TURN * tear.swingBack;
         float sinceThrow = since - (GrabTuning.HEAD_THROW_TICK - GrabTuning.HEAD_SNAP_TICK);
+        pose.headInHand = sinceThrow <= GrabAnimationTuning.HEAD_HOLD_WAIT;
         if (sinceThrow <= 0.0F) {
             tearingHand = grip;
             return;
@@ -415,10 +416,5 @@ final class SpiderScene {
                 ? new Vector3f(0.0F, SpiderAnimationTuning.HEAD_GRIP_Y, SpiderAnimationTuning.HEAD_GRIP_Z)
                 : new Vector3f((hold.hand.isRight() ? 1.0F : -1.0F) * SpiderAnimationTuning.SHORT_HEAD_GRIP_X, SpiderAnimationTuning.HEAD_GRIP_Y, SpiderAnimationTuning.SHORT_HEAD_GRIP_Z))
                 .add(pose.headOffset).add(SpiderBody.NECK);
-    }
-
-    /** Where the middle of a torn-off head is in its own space, for whoever takes it from the hand. */
-    static Vector3f headMiddle() {
-        return new Vector3f(SeveredLimb.HEAD_CENTER);
     }
 }

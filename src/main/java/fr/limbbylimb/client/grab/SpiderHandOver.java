@@ -13,8 +13,8 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3fc;
 
 /**
- * What a grabber tears off a spider, from their hand to its own flight, as this client sees it: each leg, and the head once thrown, goes on
- * from where the hand had it. The second leg of a pair gives way the moment the server's shows up: no frame has both, or neither.
+ * What a grabber tears off a spider, from their hand to its own flight, as this client sees it: each leg goes on from where the hand had
+ * it (its head as any other: {@code gore.Decapitations}). The second leg of a pair gives way the moment the server's shows up: no frame has both, or neither.
  * Called by {@link GrabClient}.
  */
 final class SpiderHandOver {
@@ -23,16 +23,8 @@ final class SpiderHandOver {
 
     /** The start of a frame, before any entity is placed for it. */
     static void beginFrame(GrabClient.Hold hold, ClientLevel level, float partialTick) {
-        if (hold.tearing == null || Float.isNaN(hold.snapAt)) return;
+        if (hold.tearing == null || hold.tearing.isHead() || Float.isNaN(hold.snapAt)) return;
         if (!(level.getEntity(hold.heldId) instanceof LivingEntity spider) || !(level.getEntity(hold.grabberId) instanceof Player grabber)) return;
-        if (hold.tearing.isHead()) {
-            SeveredLimb head = hold.headHandedOver ? null : find(level, spider, Limb.HEAD, false);
-            if (head == null) return;
-            GrabScene scene = GrabScene.compute(hold, grabber, spider, partialTick);
-            goOn(head, scene.spider.head(scene.heldFrame, SpiderScene.headMiddle()), partialTick);
-            hold.headHandedOver = true;
-            return;
-        }
         if (!hold.limbHandedOver) hold.limbHandedOver = handOver(hold, level, spider, grabber, false, partialTick)
                 || GrabClient.time(partialTick) - hold.snapAt > GrabAnimationTuning.HAND_OVER_TICKS;
         if (Float.isNaN(hold.secondSnapAt) && handOver(hold, level, spider, grabber, true, partialTick)) secondGone(hold, spider);

@@ -288,7 +288,7 @@ public class SeveredLimb extends Entity {
         if (body == null) {
             BodyKind kind = bodyKind();
             int build = entityData.get(DATA_BUILD);
-            body = new LimbRagdoll(limb(), LimbBuild.byId(build % BABY), !limb().isHead() && kind.bends(), limb().isHead() && kind.hasSpine(), build >= BABY, scale());
+            body = new LimbRagdoll(limb(), LimbBuild.byId(build % BABY), !limb().isHead() && kind.bends(), limb().isHead() && kind.isAlive(), build >= BABY, scale());
             LimbState start = told();
             if (start == null) start = new LimbState(new Vector3d(getX(), getY() + body.halfThickness(), getZ()), new Quaterniond(), 0.0, new Vector3d(), new Vector3d(), 0.0, false);
             body.set(start);
@@ -401,6 +401,7 @@ public class SeveredLimb extends Entity {
             case BONE -> SoundEvents.BONE_BLOCK_HIT;
             case WOOD -> SoundEvents.WOOD_HIT;
             case IRON -> SoundEvents.ANVIL_LAND;
+            case POWDER -> SoundEvents.MOSS_STEP;
             case CHITIN -> SoundEvents.TURTLE_EGG_CRACK;
         };
         level().playLocalSound(getX(), getY(), getZ(), sound, SoundSource.NEUTRAL, (float) Math.min(1.0, speed * 2.5), 0.7F + random.nextFloat() * 0.3F, false);

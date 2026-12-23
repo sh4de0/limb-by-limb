@@ -58,7 +58,7 @@ public final class SeveredLimbDrawing {
     @Nullable
     public static Piece piece(SeveredLimb severed, float partialTick) {
         Limb limb = severed.limb();
-        if (limb.isHead() && severed.bodyKind().hasSpine()) return null;
+        if (limb.isHead() && severed.bodyKind().isAlive()) return null;
         BodyLooks.Look look = BodyLooks.of(severed.owner());
         Quaternionf turn = severed.orientation(partialTick, new Quaternionf());
         float bend = severed.bend(partialTick);
@@ -122,7 +122,6 @@ public final class SeveredLimbDrawing {
         GoreQuads.draw(target, poseStack, body, mesh.quads(TornMesh.Layer.SLEEVE), bend, tint, light, overlay);
         GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(BloodLook.of(piece.shape().kind()).gore()), mesh.quads(TornMesh.Layer.BREAK), GoreQuads.Bend.NONE, tint, light, overlay);
         Embers.draw(target, poseStack, mesh, false, light, overlay);
-        if (piece.limb().isHead() && piece.shape().kind() == BodyKind.CHITIN) SpiderGore.eyes(piece.shape(), poseStack, target, light, overlay);
         if (piece.gore()) {
             GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(BloodLook.of(piece.shape().kind()).gore()), mesh.quads(TornMesh.Layer.GORE), GoreQuads.Bend.NONE, tint, light, overlay);
             StrandRenderer.draw(target, poseStack, BloodLook.of(piece.shape().kind()), mesh.strands(), sway(piece, place), tint, light, overlay);

@@ -39,6 +39,10 @@ public enum GoreMaterial {
     BONE_DRY(96, 48, 16, 16),
     MARROW_DRY(112, 48, 16, 16),
     WOOD_RAW(96, 64, 16, 32),
+    /** A creeper's: the powder in it, the thickness of its leafy skin, and the stalks through its neck. */
+    POWDER(112, 112, 16, 16),
+    LEAF(96, 112, 16, 16),
+    STALK(112, 80, 16, 32),
     // What a split body holds.
     BRAIN(0, 64, 16, 16),
     GUT(16, 64, 16, 16),
@@ -68,7 +72,7 @@ public enum GoreMaterial {
     /** Whether its texels run on from face to face, along a bundle of muscle, a tendon or a bone. */
     boolean hasGrain() {
         return switch (this) {
-            case MUSCLE, MUSCLE_END, TENDON, BONE, BONE_BREAK, FAT, DERMIS, CARTILAGE, BONE_DRY, WOOD_RAW, IRON_RAW, VINE -> true;
+            case MUSCLE, MUSCLE_END, TENDON, BONE, BONE_BREAK, FAT, DERMIS, CARTILAGE, BONE_DRY, WOOD_RAW, IRON_RAW, VINE, STALK -> true;
             default -> false;
         };
     }

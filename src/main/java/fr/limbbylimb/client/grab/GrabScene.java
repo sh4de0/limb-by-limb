@@ -55,7 +55,7 @@ public final class GrabScene {
     private static final int LIMBS = Limb.values().length;
     private static final Vector3fc DOWN = new Vector3f(0.0F, 1.0F, 0.0F);
     /** The model's flip (x and y), as a turn: half a turn about z. */
-    private static final Quaternionfc FLIP = new Quaternionf().rotationZ((float) Math.PI);
+    static final Quaternionfc FLIP = new Quaternionf().rotationZ((float) Math.PI);
 
     /** Whether the held player is drawn held (false once let go: only their limbs blend back). */
     final boolean holdsBody;
@@ -123,9 +123,6 @@ public final class GrabScene {
     final Vector3f[] knees = new Vector3f[LIMBS];
     /** How much each limb of the held body follows its pose here, of what the body does ({@link #heldWeight}). */
     final float[] limbWeight = new float[LIMBS];
-    /** A head without a spine torn off, held up: where its neck is and its turn (held body's model pixels). */
-    @Nullable
-    OffHead offHead;
     /** How far the grabber braces, feet apart (0 to 1), the foot on their right in front or not. */
     float brace;
     boolean rightFootFirst;
@@ -134,9 +131,6 @@ public final class GrabScene {
     SpiderPose spider;
     /** The held model's size where its tilt is applied: {@link HeldFrame}'s pivots are for a player's. */
     float tiltScale = 1.0F;
-
-    /** A torn-off head as its own model space is placed in the body's. */
-    public record OffHead(Vector3fc neck, Quaternionfc turn) {}
 
     GrabScene(boolean holdsBody, HeldFrame heldFrame, float heldWeight, float cameraRoll, float armScale) {
         this.holdsBody = holdsBody;
@@ -174,12 +168,6 @@ public final class GrabScene {
     /** How much {@code limb} of the held body follows its pose here (0 to 1, times {@link #heldWeight}). */
     public float limbWeight(Limb limb) {
         return limbWeight[limb.ordinal()];
-    }
-
-    /** The head without a spine the grabber holds up, torn off; null when there is none. */
-    @Nullable
-    public OffHead offHead() {
-        return offHead;
     }
 
     /** The grabber's arms grown by {@code growth} (0 to 1), if the server lets them grow. */
@@ -313,7 +301,7 @@ public final class GrabScene {
      */
     @Nullable
     HeadPlacement snappedLimb(Vector3fc center) {
-        if (snappedTurn == null || snappedOffset == null || limbTear == null && snappedPivot == null) return null;
+        if (snappedTurn == null || snappedOffset == null || limbTear == null) return null;
         Vector3f at = snappedTurn.transform(new Vector3f(center)).add(snappedPivot != null ? snappedPivot : limbTear.limb().pivot()).add(snappedOffset);
         Quaternionf turn = heldFrame.rotation(new Quaternionf()).mul(FLIP).mul(snappedTurn).mul(FLIP);
         return new HeadPlacement(heldFrame.toWorld(at), turn, heldFrame.scale());
@@ -361,6 +349,7 @@ public final class GrabScene {
         float heldScale = held != null ? LimbBodies.frameScale(held) : 1.0F;
         float ageInTicks = held != null ? held.tickCount + partialTick : now;
         float struggleTime = now + hold.phaseSeed;
+        CreeperHold creeper = CreeperHold.of(held, partialTick);
 
         if (hold.isReleased()) {
             float letGo = 1.0F - smooth((now - hold.releasedAt) / GrabAnimationTuning.RELEASE_TICKS);
@@ -370,6 +359,7 @@ public final class GrabScene {
             GrabScene scene = new GrabScene(false, frame, letGo, 0.0F, armScale(letGo));
             float limp = headless(held) ? 1.0F : 0.0F;
             for (Limb limb : Limb.LIMBS) scene.idle(limb, struggleTime, 1.0F, 0.0F, 0.0F, limp);
+            if (creeper != null) creeper.paddle(scene.rotation, struggleTime, 1.0F, new float[2], limp);
             scene.letDown = letDown;
             if (hold.releasedTear == Limb.HEAD) scene.headBack(hold, kind, neck, letGo, now);
             else if (hold.releasedTear != null) scene.limbBack(hold, kind, letGo);
@@ -385,7 +375,7 @@ public final class GrabScene {
         // Lifted from where they stood, turned to face the grabber.
         float lift = hold.fresh ? smooth((now - hold.start) / GrabAnimationTuning.LIFT_TICKS) : 1.0F;
         Vec3 liftOffset = hold.liftFrom.scale(1.0F - lift);
-        Vec3 feet = GrabGeometry.heldFeet(grabberFeet, grabberYaw, grabberScale);
+        Vec3 feet = GrabGeometry.heldFeet(grabberFeet, grabberYaw, grabberScale, held);
         float yaw = Mth.rotLerp(lift, hold.liftFromYaw, GrabGeometry.heldYaw(grabberYaw));
 
         if (hold.splitting) {
@@ -394,6 +384,7 @@ public final class GrabScene {
         }
 
         boolean head = tear.limb == Limb.HEAD;
+        if (creeper != null) tear.bodyDrop = CreeperHold.drop(tear.bodyDrop);
         Vector3fc pull = tear.limb != null ? GrabGeometry.pullDirection(tear.limb) : DOWN;
         float shake = tear.tension * GrabAnimationTuning.SHAKE_PIXELS;
         Vector3f bodyShift = new Vector3f(pull).mul(tear.bodyDrag).add(0.0F, tear.bodyDrop, 0.0F)
@@ -406,9 +397,10 @@ public final class GrabScene {
             yaw += twistSign(tear.limb, feet, yaw, heldScale) * GrabAnimationTuning.TENSION_TWIST * tear.twist;
         }
         if (head) tilt[0] += wave(now, 2.9F) * GrabAnimationTuning.SHAKE_DEGREES * tear.tension;
+        if (creeper != null) creeper.tremble(bodyShift, tilt, now);
         float[] jolt = new float[2];
         if (held != null) TearEffects.jolt(held.getId(), ageInTicks, jolt);
-        float tiltPivot = HeldFrame.heightOf(GrabAnimationTuning.TORSO_GRIP_Y);
+        float tiltPivot = HeldFrame.heightOf(creeper != null ? CreeperHold.GRIP_Y : GrabAnimationTuning.TORSO_GRIP_Y);
         feet = feet.add(GrabGeometry.toWorldDirection(new BodyFrame(feet, yaw, heldScale), bodyShift));
 
         GrabScene draft = new GrabScene(true, new HeldFrame(feet, yaw, heldScale, GoreTuning.JOLT_PIVOT_HEIGHT, jolt, tiltPivot, tilt), 1.0F, 0.0F, 1.0F);
@@ -417,11 +409,17 @@ public final class GrabScene {
         // Headless, the body hangs limp: from the tear on, and for as long as it is held.
         float limp = head ? tear.limp : headless(held) ? 1.0F : 0.0F;
         for (Limb limb : Limb.LIMBS) draft.idle(limb, struggleTime, struggle, tilt[1], tilt[0], limp);
+        if (creeper != null) creeper.paddle(draft.rotation, struggleTime, struggle, tilt, limp);
         Vector3f tornGrip = null;
         if (head) {
-            draft.clutch(tear.headTear, struggleTime);
-            draft.kneel(tear.bodyDrop);
             tornGrip = tear.headGrip();
+            if (creeper == null) {
+                draft.clutch(tear.headTear, struggleTime);
+                draft.kneel(tear.bodyDrop);
+            } else {
+                CreeperHold.kick(draft.rotation, tear.headTear);
+                creeper.swollen(tornGrip);
+            }
         } else if (tear.limb != null && !tear.snapped) {
             Quaternionf stump = draft.idleTurn(tear.limb).slerp(pulled(tear, now), tear.grip);
             Quaternionf piece = draft.pose(tear.limbTear, stump);
@@ -440,9 +438,12 @@ public final class GrabScene {
         for (Limb arm : new Limb[] {Limb.RIGHT_ARM, Limb.LEFT_ARM}) {
             // The grabber's right hand holds the held player's left side, facing them.
             float side = arm.isRight() ? 1.0F : -1.0F;
-            Vector3f ribs = ribs(arm);
+            Vector3f ribs = creeper != null ? creeper.side(arm) : ribs(arm);
             if (tear.limb != null && arm == tear.hand) ribs = tear.hand(ribs, tornGrip);
-            else if (tear.limb != null) ribs.lerp(bracingHand(tear.limb, side).add(0.0F, head ? neck.y() : 0.0F, 0.0F), tear.brace);
+            else if (tear.limb != null) {
+                Vector3f bracing = bracingHand(tear.limb, side).add(0.0F, head ? neck.y() : 0.0F, 0.0F);
+                ribs.lerp(creeper != null ? creeper.swollen(bracing) : bracing, tear.brace);
+            }
             handHeld[arm.ordinal()] = ribs;
         }
 
@@ -454,7 +455,7 @@ public final class GrabScene {
         Vec3 pulledIn = pullIn(frame, grabberFrame, handHeld, armScale, grabberScale);
         frame = new HeldFrame(feet.add(pulledIn).add(liftOffset), yaw, heldScale, GoreTuning.JOLT_PIVOT_HEIGHT, jolt, tiltPivot, tilt);
 
-        GrabScene scene = new GrabScene(true, frame, hold.fresh ? lift : 1.0F, cameraRoll(tear, now), armScale);
+        GrabScene scene = new GrabScene(true, frame, hold.fresh ? lift : 1.0F, cameraRoll(tear, now) + (creeper != null ? creeper.viewRoll(now) : 0.0F), armScale);
         System.arraycopy(draft.posed, 0, scene.posed, 0, LIMBS);
         System.arraycopy(draft.rotation, 0, scene.rotation, 0, LIMBS);
         System.arraycopy(draft.stretch, 0, scene.stretch, 0, LIMBS);

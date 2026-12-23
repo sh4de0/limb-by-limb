@@ -7,6 +7,7 @@ import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.animal.golem.IronGolemModel;
+import net.minecraft.client.model.monster.creeper.CreeperModel;
 import net.minecraft.client.model.monster.illager.IllagerModel;
 import net.minecraft.client.model.player.PlayerModel;
 import org.jetbrains.annotations.Nullable;
@@ -38,6 +39,12 @@ public record MobParts(ModelPart root, ModelPart head, ModelPart body, ModelPart
             ModelPart root = golem.root();
             return new MobParts(root, root.getChild("head"), root.getChild("body"), root.getChild("right_arm"), root.getChild("left_arm"),
                     root.getChild("right_leg"), root.getChild("left_leg"), null);
+        }
+        if (model instanceof CreeperModel creeper) {
+            // Its feet stand for limbs: the front ones for arms.
+            ModelPart root = creeper.root();
+            return new MobParts(root, root.getChild("head"), root.getChild("body"), root.getChild("right_front_leg"), root.getChild("left_front_leg"),
+                    root.getChild("right_hind_leg"), root.getChild("left_hind_leg"), null);
         }
         if (model instanceof SeparateArms.Holder holder && model.root().hasChild("arms") && model.root().hasChild("body")) {
             SeparateArms arms = holder.limbbylimb$separateArms();

@@ -177,7 +177,6 @@ public final class SpiderGore {
             HeadTear headTear = second ? null : pose.headTear();
             if (headTear == null) continue;
             NeckTearRenderer.draw(body, headTear, headOn, pulled(parts.head(), look.weight()), poseStack, target);
-            if (!headOn && pose.isHeadInHand()) headInHand(body, headTear, head, poseStack, target);
         }
     }
 
@@ -200,12 +199,6 @@ public final class SpiderGore {
         Vector3f pulled = new Vector3f(head.x, head.y, head.z).sub(SpiderBody.NECK);
         new Quaternionf(SpiderBody.hanging(Limb.HEAD)).conjugate().transform(pulled);
         return weight <= 0.0F || pulled.y >= 0.0F ? null : pulled;
-    }
-
-    /** The head torn off, in the grabber's hand: as the piece it will be once thrown, the shreds of its neck under it. */
-    private static void headInHand(StumpRenderer.Body body, HeadTear tear, ModelPart head, PoseStack poseStack, DrawTarget target) {
-        OffHeadRenderer.draw(body, tear, new GrabScene.OffHead(new Vector3f(head.x, head.y, head.z), new Quaternionf().rotationZYX(head.zRot, head.yRot, head.xRot)),
-                poseStack, target);
     }
 
     /** The eyes of a torn-off head, still glowing ({@code SpiderEyesLayer} has them on the body). */

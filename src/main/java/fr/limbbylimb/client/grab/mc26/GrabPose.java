@@ -295,13 +295,6 @@ public final class GrabPose {
         return held == null ? null : held.headTear();
     }
 
-    /** The head without a spine torn off the held body and still held up, in its model; null when there is none. */
-    @Nullable
-    public static GrabScene.OffHead offHead(LivingEntityRenderState state) {
-        GrabScene held = of(state).asHeld;
-        return held == null ? null : held.offHead();
-    }
-
     /** How much of its own swaying walk an iron golem keeps: none with someone on its back, nor on its torso. */
     public static float sway(LivingEntityRenderState state) {
         return (1.0F - heldWeight(state)) * (1.0F - MobLimbs.of(state).golemStance().down());

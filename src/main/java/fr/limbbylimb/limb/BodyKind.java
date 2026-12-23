@@ -15,7 +15,9 @@ public enum BodyKind {
     /** Iron golems: plates over a cast core, stiff and heavy; nothing runs out of them, but losing the head puts out what moves them. */
     IRON(false, true, false, false),
     /** Spiders: a brittle shell, pale flesh in it and dark green blood; no bone, no spine, legs that do not go limp. */
-    CHITIN(true, true, false, false);
+    CHITIN(true, true, false, false),
+    /** Creepers, a leafy husk full of gunpowder: it stretches and tears, but powder pours out of it; no spine. */
+    POWDER(false, true, false, false);
 
     private final boolean bleeds;
     private final boolean alive;
@@ -39,7 +41,7 @@ public enum BodyKind {
         return alive;
     }
 
-    /** Whether its head comes off with a spine to pull out; without one, it is a severed limb like any. */
+    /** Whether its head comes off with a spine to pull out. */
     public boolean hasSpine() {
         return spine;
     }
@@ -49,8 +51,13 @@ public enum BodyKind {
         return bends;
     }
 
-    /** Whether it is soft inside: it stretches and tears, shreds hanging, where bone and wood crack. */
+    /** Whether it is soft inside: it tears, shreds hanging, where bone and wood crack. */
     public boolean isSoft() {
         return this == FLESH || this == CHITIN;
+    }
+
+    /** Whether it stretches before it tears, soft inside or not. */
+    public boolean stretches() {
+        return isSoft() || this == POWDER;
     }
 }

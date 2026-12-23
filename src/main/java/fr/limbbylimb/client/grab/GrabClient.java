@@ -38,6 +38,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -73,8 +74,6 @@ public final class GrabClient {
     @Nullable
     private static ClientLevel level;
     private static boolean toldHeld;
-    /** A golem's thrown head may be heard of this much later than its time (ticks). */
-    private static final float HEAD_WAIT_TICKS = 12.0F;
 
     /** One grab as this client sees it. Read by {@link GrabScene}. */
     static final class Hold {
@@ -110,9 +109,8 @@ public final class GrabClient {
         private LimbTear.Event tearEvent;
         /** Whether the limb torn off goes on from where the hand had it ({@link #handOver}). */
         boolean limbHandedOver;
-        /** The second of a spider's two legs torn off: when it gave way; and its head, thrown, whether it has left the hand ({@link SpiderHandOver}). */
+        /** The second of a spider's two legs torn off: when it gave way ({@link SpiderHandOver}). */
         float secondSnapAt = Float.NaN;
-        boolean headHandedOver;
         /** Let go with a limb half torn off: which one, and how far into its tear (ticks). */
         @Nullable
         Limb releasedTear;
@@ -252,7 +250,6 @@ public final class GrabClient {
             current.heave = -1;
             current.limbHandedOver = false;
             current.secondSnapAt = Float.NaN;
-            current.headHandedOver = false;
         }
     }
 
@@ -408,6 +405,7 @@ public final class GrabClient {
                     }
                 }
             }
+            if (mc.level.getEntity(hold.heldId) instanceof Creeper creeper) CreeperFuse.tick(creeper, GrabScene.compute(hold, grabbing, creeper, 1.0F));
         }
         tellHeld(mc);
     }
@@ -619,11 +617,9 @@ public final class GrabClient {
                 SpiderHandOver.beginFrame(hold, level, partialTick);
                 continue;
             }
-            if (hold.tearing == null || hold.tearing.isHead() && hold.climb == null || Float.isNaN(hold.snapAt) || (hold.tearing.isHead() ? hold.headHandedOver : hold.limbHandedOver)) continue;
-            // A golem's head stays in the hands a while.
-            float held = hold.tearing.isHead() ? hold.times.headThrow() - hold.times.snap(Limb.HEAD) + HEAD_WAIT_TICKS : 0.0F;
-            if (time(partialTick) - hold.snapAt > held + GrabAnimationTuning.HAND_OVER_TICKS) {
-                handedOver(hold);
+            if (hold.tearing == null || hold.tearing.isHead() || Float.isNaN(hold.snapAt) || hold.limbHandedOver) continue;
+            if (time(partialTick) - hold.snapAt > GrabAnimationTuning.HAND_OVER_TICKS) {
+                hold.limbHandedOver = true;
                 continue;
             }
             if (!(level.getEntity(hold.heldId) instanceof LivingEntity body) || !(level.getEntity(hold.grabberId) instanceof Player grabber)) continue;
@@ -632,15 +628,10 @@ public final class GrabClient {
                         || !severed.owner().equals(body.getUUID())) continue;
                 HeadPlacement at = GrabScene.compute(hold, grabber, body, partialTick).snappedLimb(SeveredLimbDrawing.drawnPoint(severed));
                 if (at != null) SeveredLimbDrawing.goOnFrom(severed, at.center(), at.rotation(), partialTick);
-                handedOver(hold);
+                hold.limbHandedOver = true;
                 break;
             }
         }
-    }
-
-    private static void handedOver(Hold hold) {
-        if (hold.tearing.isHead()) hold.headHandedOver = true;
-        else hold.limbHandedOver = true;
     }
 
     /** Replaces vanilla's "press sneak to dismount" (sneaking does not let go here) with who holds the local player. */
@@ -806,6 +797,7 @@ public final class GrabClient {
     public static void clear() {
         HOLDS.clear();
         Climb.clear(true);
+        CreeperFuse.clear();
         level = null;
         toldHeld = false;
     }

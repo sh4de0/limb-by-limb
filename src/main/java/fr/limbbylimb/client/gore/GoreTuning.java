@@ -113,6 +113,9 @@ public final class GoreTuning {
     /** How high the collar of neck left on the torso stands (its ragged edge strays half as much as a limb's). */
     public static final float NECK_STUMP = 1.5F;
     public static final float NECK_JAG = 0.5F;
+    /** A creeper's skin torn round its neck, more ragged; how far the powder has sunk in it. */
+    public static final float HUSK_JAG = 1.0F;
+    public static final float POWDER_SUNK = 0.75F;
     /** The hole the spine left in the collar has its floor this high: above the torso's outer layer, which would hide it. */
     public static final float NECK_HOLE_FLOOR = 0.35F;
     /** Under a torn-off head, the neck starts this far inside the head, and the spine's socket is this deep. */
