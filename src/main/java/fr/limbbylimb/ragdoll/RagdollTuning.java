@@ -42,7 +42,7 @@ public final class RagdollTuning {
     static final int CALM_TICKS = 10;
     static final int SETTLE_TICKS = 12;
     /** Asleep, it looks this often whether the blocks around it are still the same. */
-    static final int WATCH_TICKS = 4;
+    static final int WATCH_TICKS = 2;
 
     // --- Players ---
 
