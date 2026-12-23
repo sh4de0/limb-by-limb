@@ -44,8 +44,8 @@ final class SpiderLimbs {
 
     /** {@code leg}, pulled straight out of a spider held where {@code frame} is, flies off that way, carried along with the grabber's {@code carried} motion. */
     static void pulledOff(LivingEntity spider, int leg, BodyFrame frame, Vec3 carried) {
-        Quaternionf held = SpiderBody.heldTurn(GrabTuning.SPIDER_PITCH);
-        Vector3f pull = SpiderBody.pull(leg);
+        Quaternionf held = SpiderBody.heldTurn(GrabGeometry.spiderPitch());
+        Vector3f pull = GrabGeometry.spiderPull(leg);
         Vec3 motion = GrabGeometry.toWorldDirection(frame, held.transform(new Vector3f(pull))).normalize().scale(GrabTuning.TEAR_THROW_SPEED)
                 .add(0.0, GrabTuning.TEAR_THROW_UP, 0.0).add(carried.scale(LimbTuning.CARRIED_MOTION));
         Quaternionf turn = held.mul(new Quaternionf().rotationTo(new Vector3f(0.0F, 1.0F, 0.0F), pull), new Quaternionf());
@@ -55,13 +55,13 @@ final class SpiderLimbs {
     /** The grabber lets go of a spider with only the first leg of a pair torn off: the second, half off already, comes away and drops. */
     static void dropSecond(LivingEntity spider, Limb pair, BodyFrame frame, Vec3 carried) {
         int leg = SpiderBody.leg(pair, true);
-        Quaternionf turn = SpiderBody.heldTurn(GrabTuning.SPIDER_PITCH).mul(SpiderBody.turn(leg, SpiderBody.angles(leg, SpiderBody.restBack(leg), 0.0F)));
+        Quaternionf turn = SpiderBody.heldTurn(GrabGeometry.spiderPitch()).mul(SpiderBody.turn(leg, SpiderBody.angles(leg, SpiderBody.restBack(leg), 0.0F)));
         throwLeg(spider, frame, leg, turn, new Vector3f(), carried.scale(LimbTuning.CARRIED_MOTION));
     }
 
     /** As {@link Dismemberment#throwHead}, for a spider held where {@code frame} is. */
     static void throwHeldHead(LivingEntity spider, BodyFrame frame, float pullPixels, Vec3 motion) {
-        throwHead(spider, frame, SpiderBody.heldTurn(GrabTuning.SPIDER_PITCH), new Vector3f(SpiderBody.headPull()).mul(pullPixels), motion);
+        throwHead(spider, frame, SpiderBody.heldTurn(GrabGeometry.spiderPitch()), new Vector3f(SpiderBody.headPull()).mul(pullPixels), motion);
     }
 
     /** {@code leg}, turned by {@code turn} (from hanging, in the model), its hip {@code pulled} from its place (model pixels). */

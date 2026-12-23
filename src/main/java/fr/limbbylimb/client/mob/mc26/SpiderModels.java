@@ -42,6 +42,7 @@ final class SpiderModels {
         }
         SpiderPose pose = GrabPose.spider(state);
         if (pose != null) pose.pose(parts, GrabPose.heldWeight(state), part -> {});
+        CorpseStates.pose(parts.legged(), state);
     }
 
     /** {@code renderer}'s model, made of {@code parts}, is posed for its layers: its wounds are submitted. */
@@ -49,6 +50,7 @@ final class SpiderModels {
     static void submit(LivingEntityRenderer renderer, SpiderParts parts, LivingEntityRenderState state, PoseStack poseStack, SubmitNodeCollector collector) {
         MobLimbs limbs = MobLimbs.of(state);
         pose(parts, state);
+        CorpseStates.of(state).posed(parts.legged());
         SpiderPose pose = GrabPose.spider(state);
         Identifier texture = renderer.getTextureLocation(state);
         BodyLooks.record(limbs.owner(), texture, SpiderGore.shape(parts));

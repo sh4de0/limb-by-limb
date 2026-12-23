@@ -23,11 +23,14 @@ public final class GrabTuning {
     public static final double LONG_ARMS_HOLD_HEIGHT = 0.7;
     /** With long arms, how long the grabber's arms grow while holding someone (multiplier of each segment). */
     public static final float ARM_LENGTH_FACTOR = 3.1F;
-    /** A held spider's thorax: this far ahead (with long arms, and without), and this high. Its face is turned up by this much (degrees), its belly to the grabber. */
-    public static final double LONG_ARMS_SPIDER_FORWARD = 1.4;
-    public static final double SPIDER_FORWARD = 0.85;
-    public static final double SPIDER_HEIGHT = 1.15;
-    public static final float SPIDER_PITCH = 50.0F;
+    /** A held spider's thorax: this far ahead, and this high. Its face is turned up by this much (degrees), its belly to the grabber. */
+    public static final double LONG_ARMS_SPIDER_FORWARD = 1.55;
+    public static final double LONG_ARMS_SPIDER_HEIGHT = 1.15;
+    public static final float LONG_ARMS_SPIDER_PITCH = 50.0F;
+    /** With arms of normal length, close to them, lower and steeper: they look over it. */
+    public static final double SPIDER_FORWARD = 0.92;
+    public static final double SPIDER_HEIGHT = 0.72;
+    public static final float SPIDER_PITCH = 62.0F;
     /** The grabber's movement speed while holding someone (multiplier). */
     public static final double HOLDING_SPEED = 0.55;
     /** The grabber's jump strength while holding someone (multiplier). */

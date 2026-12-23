@@ -92,7 +92,7 @@ final class SpiderScene {
         float[] tilt = {
                 hold.swingRoll(partialTick) + buck * SpiderAnimationTuning.BUCK_ROLL * wave(time, SpiderAnimationTuning.BUCK_ROLL_PERIOD, 0.3F)
                         + side * SpiderAnimationTuning.LEG_LEAN * twist + GrabScene.wave(now, 2.9F) * GrabAnimationTuning.SHAKE_DEGREES * tension,
-                GrabTuning.SPIDER_PITCH + hold.swingPitch(partialTick) + buck * SpiderAnimationTuning.BUCK_PITCH * wave(time, SpiderAnimationTuning.BUCK_PITCH_PERIOD, 0.0F)};
+                GrabGeometry.spiderPitch() + hold.swingPitch(partialTick) + buck * SpiderAnimationTuning.BUCK_PITCH * wave(time, SpiderAnimationTuning.BUCK_PITCH_PERIOD, 0.0F)};
         tilt[0] *= lift;
         tilt[1] *= lift;
         float yaw = Mth.rotLerp(lift, hold.liftFromYaw, GrabGeometry.heldYaw(grabberYaw)) + side * SpiderAnimationTuning.LEG_TWIST * twist;
@@ -116,6 +116,8 @@ final class SpiderScene {
         BodyFrame grabberFrame = grabberFrame(grabber, grabberFeet, grabberYaw, grabberScale, brace(grabber, partialTick));
         HeldFrame frame = new HeldFrame(feet, yaw, scale, JOLT_PIVOT, jolt, TILT_PIVOT, tilt);
         Vec3 pulledIn = GrabScene.pullIn(frame, grabberFrame, hands, armScale, grabberScale);
+        double nearest = SpiderAnimationTuning.SHORT_PULL_IN * grabberScale;
+        if (!GrabGeometry.longArms() && pulledIn.length() > nearest) pulledIn = pulledIn.normalize().scale(nearest);
         frame = new HeldFrame(feet.add(pulledIn).add(hold.liftFrom.scale(1.0F - lift)), yaw, scale, JOLT_PIVOT, jolt, TILT_PIVOT, tilt);
 
         GrabScene scene = new GrabScene(true, frame, lift, tension * GrabAnimationTuning.CAMERA_TENSION_ROLL * GrabScene.wave(now, 1.3F) + cameraKick, armScale);
@@ -205,11 +207,13 @@ final class SpiderScene {
 
     /** Where {@code arm} of the grabber holds the thorax: their right hand on its left, facing it. */
     private static Vector3f grip(Limb arm) {
-        return new Vector3f((arm.isRight() ? 1.0F : -1.0F) * SpiderAnimationTuning.GRIP_X, SpiderAnimationTuning.GRIP_Y, SpiderAnimationTuning.GRIP_Z);
+        return new Vector3f((arm.isRight() ? 1.0F : -1.0F) * SpiderAnimationTuning.GRIP_X, SpiderAnimationTuning.GRIP_Y,
+                GrabGeometry.longArms() ? SpiderAnimationTuning.GRIP_Z : SpiderAnimationTuning.SHORT_GRIP_Z);
     }
 
     private static Vector3f bracing(Limb arm) {
-        return new Vector3f((arm.isRight() ? 1.0F : -1.0F) * SpiderAnimationTuning.BRACE_X, SpiderAnimationTuning.BRACE_Y, SpiderAnimationTuning.BRACE_Z);
+        return new Vector3f((arm.isRight() ? 1.0F : -1.0F) * SpiderAnimationTuning.BRACE_X, SpiderAnimationTuning.BRACE_Y,
+                GrabGeometry.longArms() ? SpiderAnimationTuning.BRACE_Z : SpiderAnimationTuning.SHORT_GRIP_Z);
     }
 
     // --- The body, struggling ---
@@ -251,13 +255,13 @@ final class SpiderScene {
 
     /** The first leg's tear, {@code since} ticks into it: a limb's, fitted to its own time. */
     private LimbTear firstTear(Limb pair, float since, float sinceSnap) {
-        return new LimbTear(pair, kind, since * GrabTuning.snapTick(pair) / GrabTuning.SPIDER_FIRST_SNAP_TICK, sinceSnap, SpiderBody.pull(SpiderBody.leg(pair, false)));
+        return new LimbTear(pair, kind, since * GrabTuning.snapTick(pair) / GrabTuning.SPIDER_FIRST_SNAP_TICK, sinceSnap, GrabGeometry.spiderPull(SpiderBody.leg(pair, false)));
     }
 
     /** The second's, from the moment the first went. */
     private LimbTear secondTear(Limb pair, float since, float sinceSnap) {
         float lasts = GrabTuning.SPIDER_SECOND_SNAP_TICK - GrabTuning.SPIDER_FIRST_SNAP_TICK;
-        return new LimbTear(pair, kind, since * GrabTuning.snapTick(pair) / lasts, sinceSnap, SpiderBody.pull(SpiderBody.leg(pair, true)));
+        return new LimbTear(pair, kind, since * GrabTuning.snapTick(pair) / lasts, sinceSnap, GrabGeometry.spiderPull(SpiderBody.leg(pair, true)));
     }
 
     private void legs() {
@@ -362,7 +366,7 @@ final class SpiderScene {
         tension = tear.tension;
         brace = tear.brace;
         alive = 1.0F - tear.limp;
-        drop = SpiderAnimationTuning.HEAD_DROP_SHARE * tear.bodyDrop;
+        drop = (GrabGeometry.longArms() ? SpiderAnimationTuning.HEAD_DROP_SHARE : SpiderAnimationTuning.SHORT_HEAD_DROP_SHARE) * tear.bodyDrop;
         for (int leg = 0; leg < SpiderBody.LEGS; leg++) idle(leg);
         Vector3f grip = headOn(tear);
         Quaternionf standing = new Quaternionf(SpiderBody.hanging(Limb.HEAD));
@@ -381,7 +385,7 @@ final class SpiderScene {
             return;
         }
         // Thrown: the hand carries on that way, then comes back.
-        Vector3f onwards = SpiderBody.heldTurn(-GrabTuning.SPIDER_PITCH).transform(new Vector3f(GrabGeometry.headThrowDirection()))
+        Vector3f onwards = SpiderBody.heldTurn(-GrabGeometry.spiderPitch()).transform(new Vector3f(GrabGeometry.headThrowDirection()))
                 .mul(GrabAnimationTuning.HEAD_FOLLOW_THROUGH * GrabScene.easeOut(sinceThrow / GrabTuning.HEAD_FOLLOW_TICKS)).add(grip);
         float back = GrabScene.smooth((sinceThrow - GrabTuning.HEAD_FOLLOW_TICKS) / GrabTuning.HEAD_RETURN_TICKS);
         tearingHand = onwards.lerp(ribs, back);
@@ -392,11 +396,14 @@ final class SpiderScene {
     private Vector3f headOn(HeadTear tear) {
         Quaternionf standing = new Quaternionf(SpiderBody.hanging(Limb.HEAD));
         // Along its neck until it is off, then straight up, whichever way the spider is tilted.
-        Vector3f up = SpiderBody.heldTurn(-GrabTuning.SPIDER_PITCH).transform(new Vector3f(0.0F, -1.0F, 0.0F));
+        Vector3f up = SpiderBody.heldTurn(-GrabGeometry.spiderPitch()).transform(new Vector3f(0.0F, -1.0F, 0.0F));
         new Quaternionf(standing).conjugate().transform(up);
         float over = Math.max(0.0F, tear.lift - GrabTuning.HEAD_SNAP_LIFT);
-        Vector3f offset = new Vector3f(SpiderBody.headPull()).mul(tear.lift - over).add(up.x * over, up.y * over, up.z * over);
+        if (!GrabGeometry.longArms()) over *= SpiderAnimationTuning.SHORT_HEAD_LIFT_SHARE;
+        Vector3f offset = new Vector3f(SpiderBody.headPull()).mul(Math.min(tear.lift, GrabTuning.HEAD_SNAP_LIFT)).add(up.x * over, up.y * over, up.z * over);
         offset.sub(new Vector3f(up).mul(tear.sag + GrabAnimationTuning.HEAD_SWING_BACK_DOWN * tear.swingBack)).add(-GrabAnimationTuning.HEAD_SWING_BACK * tear.swingBack, 0.0F, 0.0F);
+        // At arm's length, off to the hand's side, out of the grabber's sight.
+        if (!GrabGeometry.longArms()) offset.x += (hold.hand.isRight() ? 1.0F : -1.0F) * SpiderAnimationTuning.SHORT_HEAD_ASIDE * GrabScene.smooth(tear.lift / GrabTuning.HEAD_SNAP_LIFT);
         float shake = GrabAnimationTuning.SHAKE_DEGREES * tear.tension * Mth.DEG_TO_RAD;
         Quaternionf turn = new Quaternionf().rotationY(tear.wrench).rotateX(tear.nod + GrabScene.wave(now, 3.1F) * shake)
                 .rotateZ(GrabScene.wave(now, 3.7F) * shake - GrabAnimationTuning.HEAD_SWING_BACK_ROLL * tear.swingBack);
@@ -404,7 +411,9 @@ final class SpiderScene {
         pose.headOffset.set(standing.transform(offset));
         pose.headTurn = new Quaternionf(standing).mul(turn).mul(new Quaternionf(standing).conjugate());
         pose.headWeight = tear.grip;
-        return new Quaternionf(standing).mul(turn).transform(new Vector3f(0.0F, SpiderAnimationTuning.HEAD_GRIP_Y, SpiderAnimationTuning.HEAD_GRIP_Z))
+        return new Quaternionf(standing).mul(turn).transform(GrabGeometry.longArms()
+                ? new Vector3f(0.0F, SpiderAnimationTuning.HEAD_GRIP_Y, SpiderAnimationTuning.HEAD_GRIP_Z)
+                : new Vector3f((hold.hand.isRight() ? 1.0F : -1.0F) * SpiderAnimationTuning.SHORT_HEAD_GRIP_X, SpiderAnimationTuning.HEAD_GRIP_Y, SpiderAnimationTuning.SHORT_HEAD_GRIP_Z))
                 .add(pose.headOffset).add(SpiderBody.NECK);
     }
 

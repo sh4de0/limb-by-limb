@@ -32,6 +32,10 @@ public final class SpiderBody {
     private static final Vector3fc[] PULLS = {
             new Vector3f(0.88F, 0.05F, -0.45F).normalize(), new Vector3f(0.97F, 0.2F, -0.12F).normalize(),
             new Vector3f(0.8F, 0.42F, 0.42F).normalize(), new Vector3f(0.92F, 0.36F, 0.12F).normalize()};
+    /** The same by arms of normal length, which reach no further: past the grabber's side. */
+    private static final Vector3fc[] NEAR_PULLS = {
+            new Vector3f(0.5F, 0.54F, -0.66F).normalize(), new Vector3f(0.55F, 0.62F, -0.5F).normalize(),
+            new Vector3f(0.55F, 0.8F, -0.2F).normalize(), new Vector3f(0.55F, 0.74F, -0.33F).normalize()};
     /** The head's, out of the thorax and up, as its own space has it ({@link #hanging}). */
     private static final Vector3fc HEAD_PULL = new Vector3f(0.0F, -0.94F, 0.34F).normalize();
 
@@ -105,9 +109,9 @@ public final class SpiderBody {
 
     // --- Held ---
 
-    /** The way {@code leg} is pulled to be torn off (model space, unit). */
-    public static Vector3f pull(int leg) {
-        Vector3f pull = new Vector3f(PULLS[onSide(leg)]);
+    /** The way {@code leg} is pulled to be torn off (model space, unit); {@code near}: by arms of normal length. */
+    public static Vector3f pull(int leg, boolean near) {
+        Vector3f pull = new Vector3f((near ? NEAR_PULLS : PULLS)[onSide(leg)]);
         return isRight(leg) ? pull.mul(-1.0F, 1.0F, 1.0F) : pull;
     }
 

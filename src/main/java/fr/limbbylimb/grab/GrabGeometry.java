@@ -61,8 +61,18 @@ public final class GrabGeometry {
         double yaw = Math.toRadians(grabberYaw);
         double forward = (longArms ? GrabTuning.LONG_ARMS_SPIDER_FORWARD : GrabTuning.SPIDER_FORWARD) * scale;
         BodyFrame standing = new BodyFrame(Vec3.ZERO, 0.0F, LimbBodies.frameScale(living));
-        double height = GrabTuning.SPIDER_HEIGHT * scale - standing.toWorld(SpiderBody.THORAX).y;
+        double height = (longArms ? GrabTuning.LONG_ARMS_SPIDER_HEIGHT : GrabTuning.SPIDER_HEIGHT) * scale - standing.toWorld(SpiderBody.THORAX).y;
         return grabberFeet.add(-Math.sin(yaw) * forward, height, Math.cos(yaw) * forward);
+    }
+
+    /** How far a held spider's face is turned up (degrees). */
+    public static float spiderPitch() {
+        return longArms ? GrabTuning.LONG_ARMS_SPIDER_PITCH : GrabTuning.SPIDER_PITCH;
+    }
+
+    /** The way {@code leg} of a held spider ({@link SpiderBody}) is pulled to be torn off (model space, unit). */
+    public static Vector3f spiderPull(int leg) {
+        return SpiderBody.pull(leg, !longArms);
     }
 
     //? if <1.20.5 {

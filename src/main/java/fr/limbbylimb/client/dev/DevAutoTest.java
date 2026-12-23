@@ -170,6 +170,7 @@ public final class DevAutoTest {
         if (FROM.equals(JointSteps.LIT)) all.addAll(JointSteps.lit(mc));
         if (FROM.equals(JointSteps.SHOW)) all.addAll(JointSteps.show(mc));
         if (FROM.startsWith("load")) all.addAll(LoadSteps.steps(mc));
+        if (FROM.startsWith(SpiderSteps.PREFIX)) all.addAll(SpiderSteps.steps(mc));
         all.add(endStep(mc));
         return all.toArray(new Step[0]);
     }

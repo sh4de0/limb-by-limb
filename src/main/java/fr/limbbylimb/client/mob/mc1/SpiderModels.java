@@ -47,6 +47,8 @@ final class SpiderModels {
             part.zRot += (SpiderBody.isRight(leg) ? -1.0F : 1.0F) * stance.legDown(leg);
         }
         if (pose != null) pose.pose(parts, weight, GrabPose.remembering(frame));
+        GrabPose.poseCorpse(parts.legged(), frame);
+        frame.body().posed(parts.legged());
         ResourceLocation texture = renderer.getTextureLocation(frame.entity());
         BodyLooks.record(limbs.owner(), texture, SpiderGore.shape(parts));
         if (frame.entity().isInvisible() || !limbs.changesModel() && pose == null) return;

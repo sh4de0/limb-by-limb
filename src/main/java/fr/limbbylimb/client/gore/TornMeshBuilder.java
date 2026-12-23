@@ -202,8 +202,10 @@ final class TornMeshBuilder extends TornFaces {
             float boneEnd = kind == BodyKind.CHITIN ? length : head ? windpipe() : outOfJoint ? joint() : bone();
             // Sinews hang: none stand up out of the collar on the torso.
             boolean hangs = !collar && hasInside();
-            if (hangs) sinews();
-            chunks(boneEnd);
+            // Little flesh in a thin shell: nothing to hide the break.
+            boolean lean = kind == BodyKind.CHITIN && !head;
+            if (hangs && !lean) sinews();
+            if (!lean) chunks(boneEnd);
             if (hangs && !coarse) strands(boneEnd);
         }
         return mesh;
@@ -309,7 +311,7 @@ final class TornMeshBuilder extends TornFaces {
                 }
             }
             // The neck's flesh stays about level with its skin: a collar, not a bulge.
-            lengths[b] = head ? between(-CELL, CELL) : between(0.0F, GoreTuning.FLESH_BULGE + GoreTuning.BUNDLE_EXTRA);
+            lengths[b] = head || kind == BodyKind.CHITIN ? between(-CELL, CELL) : between(0.0F, GoreTuning.FLESH_BULGE + GoreTuning.BUNDLE_EXTRA);
         }
         for (int i = 1; i < columnsX - 1; i++) {
             for (int k = 1; k < columnsZ - 1; k++) {
