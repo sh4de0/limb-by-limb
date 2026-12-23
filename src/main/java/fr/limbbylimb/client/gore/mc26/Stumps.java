@@ -8,8 +8,10 @@ import fr.limbbylimb.client.gore.BodyLooks;
 import fr.limbbylimb.client.gore.BodyShape;
 import fr.limbbylimb.client.gore.LimbTearRenderer;
 import fr.limbbylimb.client.gore.NeckTearRenderer;
+import fr.limbbylimb.client.gore.OffHeadRenderer;
 import fr.limbbylimb.client.gore.SplitRenderer;
 import fr.limbbylimb.client.gore.StumpRenderer;
+import fr.limbbylimb.client.grab.GrabScene;
 import fr.limbbylimb.client.grab.HeadTear;
 import fr.limbbylimb.client.grab.LimbTear;
 import fr.limbbylimb.client.grab.SplitPose;
@@ -138,6 +140,8 @@ public final class Stumps {
         StumpRenderer.draw(body, limbs.changesModel(), limbs::isPresent, poseStack, new SubmitTarget(collector));
         tornLimb(state, body, limbs::isPresent, model, poseStack, new SubmitTarget(collector));
         tornNeck(state, body, limbs::isPresent, model, poseStack, new SubmitTarget(collector));
+        GrabScene.OffHead offHead = GrabPose.offHead(state);
+        if (offHead != null) OffHeadRenderer.draw(body, offHead, poseStack, new SubmitTarget(collector));
     }
 
     /** This client's entity of {@code id}, if it has it. */

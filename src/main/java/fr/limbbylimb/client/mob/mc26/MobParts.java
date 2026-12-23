@@ -5,6 +5,7 @@ import fr.limbbylimb.mixin.client.IllagerModelAccessor;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.animal.golem.IronGolemModel;
 import net.minecraft.client.model.monster.illager.IllagerModel;
 import net.minecraft.client.model.player.PlayerModel;
 import org.jetbrains.annotations.Nullable;
@@ -30,6 +31,11 @@ public record MobParts(ModelPart root, ModelPart head, ModelPart body, ModelPart
             IllagerModelAccessor parts = (IllagerModelAccessor) illager;
             return new MobParts(illager.root(), illager.getHead(), illager.root().getChild("body"), parts.limbbylimb$rightArm(),
                     parts.limbbylimb$leftArm(), parts.limbbylimb$rightLeg(), parts.limbbylimb$leftLeg(), parts.limbbylimb$crossedArms());
+        }
+        if (model instanceof IronGolemModel golem) {
+            ModelPart root = golem.root();
+            return new MobParts(root, root.getChild("head"), root.getChild("body"), root.getChild("right_arm"), root.getChild("left_arm"),
+                    root.getChild("right_leg"), root.getChild("left_leg"), null);
         }
         return null;
     }

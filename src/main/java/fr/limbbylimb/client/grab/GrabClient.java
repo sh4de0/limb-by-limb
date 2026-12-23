@@ -123,6 +123,9 @@ public final class GrabClient {
         private HeadTear.Event headEvent;
         private int heave = -1;
         final Vector3f[] releasedHands = new Vector3f[Limb.values().length];
+        /** How long the arms were then; and how far a climber leaned (roll, pitch). */
+        final float[] releasedLengths = new float[Limb.values().length];
+        float[] releasedLean = new float[2];
         private float roll;
         private float pitch;
         private float previousRoll;
@@ -204,9 +207,10 @@ public final class GrabClient {
         }
         Entity grabber = mc.level.getEntity(state.grabber());
         Entity held = mc.level.getEntity(state.held());
-        if (current == null || current.isReleased() || current.heldId != state.held()) {
-            Climb climb = held instanceof LivingEntity body && grabber != null && LimbBodies.plan(body).hold() == BodyPlan.Hold.CLIMBED
-                    ? Climb.begin(held, grabber.position()) : null;
+        boolean climbed = grabber != null && held instanceof LivingEntity body && LimbBodies.plan(body).hold() == BodyPlan.Hold.CLIMBED;
+        // Heard of again: the golem was not there yet the first time.
+        if (current == null || current.isReleased() || current.heldId != state.held() || climbed && current.climb == null) {
+            Climb climb = climbed ? Climb.begin(held, grabber.position()) : null;
             if (climb != null && !state.fresh()) climb.settle();
             current = new Hold(state.grabber(), state.held(), state.fresh(), received(), climb, TearTimes.of(held instanceof LivingEntity body ? TearEffects.kindOf(body) : BodyKind.FLESH));
             if (climb != null) {
@@ -261,9 +265,12 @@ public final class GrabClient {
         Entity held = mc.level.getEntity(hold.heldId);
         if (grabber instanceof Player grabbing) {
             GrabScene last = GrabScene.compute(hold, grabbing, held instanceof LivingEntity living ? living : null, 1.0F);
-            for (Limb arm : new Limb[] {Limb.RIGHT_ARM, Limb.LEFT_ARM}) {
+            hold.releasedLean = last.climber() == null ? new float[2] : last.climber().tiltRollPitch();
+            // A climber's feet too.
+            for (Limb arm : Limb.LIMBS) {
+                hold.releasedLengths[arm.ordinal()] = last.armScale(arm);
                 // A hand that has let go already (of the halves of a split body) has nothing to come back from.
-                hold.releasedHands[arm.ordinal()] = last.handWeight(arm) > 0.0F ? last.handModel[arm.ordinal()] : null;
+                hold.releasedHands[arm.ordinal()] = last.handWeight(arm) > 0.0F && last.handModel[arm.ordinal()] != null ? last.handModel[arm.ordinal()] : null;
             }
             hold.releasedYaw = last.heldFrame().bodyYaw();
             if (hold.climb == null) hold.releasedOffset = last.heldFrame().feet().subtract(GrabGeometry.heldFeet(grabbing.position(), grabbing.getYRot(), grabbing.getScale()));

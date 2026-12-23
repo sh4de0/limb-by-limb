@@ -32,6 +32,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -65,6 +66,8 @@ public final class Grabs {
     /** By the grabber's UUID. */
     private static final Map<UUID, Hold> HOLDS = new HashMap<>();
     private static final Set<UUID> HELD = new HashSet<>();
+    /** Those who threw their climber off in the last tick. */
+    private static final List<GolemRide> THROWN_OFF = new ArrayList<>();
     private static boolean mounting;
 
     private static final class Hold {
@@ -222,6 +225,8 @@ public final class Grabs {
 
     /** Once per server tick: lets go of the holds that must end, advances the tears and splits. */
     public static void tick(MinecraftServer server) {
+        THROWN_OFF.forEach(GolemRide::fling);
+        THROWN_OFF.clear();
         for (Hold hold : new ArrayList<>(HOLDS.values())) {
             if (!stillHolds(hold)) {
                 release(hold);
@@ -231,7 +236,7 @@ public final class Grabs {
             face(hold);
             if (hold.ride != null && !hold.ride.tick()) {
                 release(hold);
-                hold.ride.fling();
+                THROWN_OFF.add(hold.ride);
                 continue;
             }
             if (hold.splitting && ++hold.splitTicks >= GrabTuning.SPLIT_KILL_TICK) {

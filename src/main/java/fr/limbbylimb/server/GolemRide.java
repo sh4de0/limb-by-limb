@@ -103,11 +103,18 @@ final class GolemRide {
         if (!climb.isHeadless()) golem.setLastHurtByMob(climber);
     }
 
-    /** After {@link #end}: it threw them off, a short flight they do not come down hurt from. */
+    /**
+     * The tick after {@link #end}: it threw them off, a short flight they do not come down hurt from. Not at once: getting off, the
+     * game puts the player where it has them, still.
+     */
     void fling() {
         double yaw = Math.toRadians(golem.getYRot() + turn * 6.0F);
         climber.setDeltaMovement(new Vec3(Math.sin(yaw) * ClimbTuning.FLING_SPEED, ClimbTuning.FLING_UP, -Math.cos(yaw) * ClimbTuning.FLING_SPEED));
+        //? if >=26.1 {
+        /*climber.syncVelocity = true;
+        *///?} else {
         climber.hurtMarked = true;
+        //?}
         climber.fallDistance = -ClimbTuning.FLING_GRACE;
         golem.playSound(SoundEvents.IRON_GOLEM_ATTACK, 1.0F, 0.8F);
     }

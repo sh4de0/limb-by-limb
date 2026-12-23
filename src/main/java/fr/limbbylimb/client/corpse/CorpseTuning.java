@@ -13,8 +13,8 @@ final class CorpseTuning {
     static final double TURN_ASIDE = 0.014;
     static final double LEAN_ASIDE = 1.2;
     /** A body of iron does not fold: it topples over, forwards, pushed so for this long, this much faster every tick. */
-    static final int TOPPLE_TICKS = 16;
-    static final double TOPPLE = 0.03;
+    static final int TOPPLE_TICKS = 20;
+    static final double TOPPLE = 0.017;
     /** How often a body falls forwards, when nothing pushes it back. */
     static final float FACE_DOWN_CHANCE = 0.5F;
     /** Its limbs come to where they hang at rest, whatever the pose it died in had done with them, in this long. */

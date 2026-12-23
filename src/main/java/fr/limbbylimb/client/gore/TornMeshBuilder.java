@@ -430,8 +430,10 @@ final class TornMeshBuilder extends TornFaces {
                 float away = Math.max(Math.abs(i + 0.5F - middleX) / middleX, Math.abs(k + 0.5F - middleZ) / middleZ);
                 float core = GoreTuning.IRON_CORE_SHARE;
                 if (away < core) {
-                    columns[i][k] = Math.max(CELL, length + snap(between(-CELL, GoreTuning.IRON_CORE_OUT)));
-                    matters[i][k] = Matter.MUSCLE;
+                    // Its cracks glow.
+                    boolean crack = random.nextFloat() < GoreTuning.IRON_CORE_CRACKS;
+                    columns[i][k] = Math.max(CELL, length + (crack ? -CELL : snap(between(-CELL, GoreTuning.IRON_CORE_OUT))));
+                    matters[i][k] = crack ? Matter.EMBER : Matter.MUSCLE;
                     grains[i][k] = 5;
                 } else {
                     boolean ember = away < core + 2.2F / Math.min(columnsX, columnsZ) && random.nextFloat() < 0.8F;

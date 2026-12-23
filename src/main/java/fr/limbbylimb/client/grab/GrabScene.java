@@ -110,10 +110,9 @@ public final class GrabScene {
     Vec3 letDown;
     /** How far the grabber turns with the throw of a head (degrees). */
     float grabberTurn;
-    /** Climbing ({@link ClimbScene}): how the grabber is placed on the body, how far they have got there (0 to 1), and their feet's own place. */
+    /** Climbing ({@link ClimbScene}): how the grabber is placed on the body, and where their feet are, whatever view it is seen from. */
     @Nullable
     HeldFrame climber;
-    float climberWeight;
     @Nullable
     Vec3 climberFeet;
     /** Each of the grabber's arms' own length; null: {@link #armScale} for both. */
@@ -151,11 +150,6 @@ public final class GrabScene {
     @Nullable
     public HeldFrame climber() {
         return climber;
-    }
-
-    /** How far they have got on to it (0 to 1). */
-    public float climberWeight() {
-        return climberWeight;
     }
 
     /** Where their feet are, whatever view it is seen from (world). */

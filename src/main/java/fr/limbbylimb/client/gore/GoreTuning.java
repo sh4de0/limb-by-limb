@@ -145,8 +145,9 @@ public final class GoreTuning {
     public static final float IRON_TONGUE = 1.5F;
     public static final float IRON_HOLLOW = 2.5F;
     public static final float IRON_CORE_OUT = 1.0F;
-    /** Half as wide as its core is, of the limb. */
-    public static final float IRON_CORE_SHARE = 0.42F;
+    /** How wide its core is, of the limb; how much of it is cracks. */
+    public static final float IRON_CORE_SHARE = 0.5F;
+    public static final float IRON_CORE_CRACKS = 0.42F;
     /** Plates bent out of the tear: how many, how long; and vines hanging from it. */
     public static final int IRON_FLAPS = 4;
     public static final float IRON_FLAP_MIN = 1.0F;

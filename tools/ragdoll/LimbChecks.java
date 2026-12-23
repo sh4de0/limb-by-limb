@@ -59,7 +59,8 @@ public final class LimbChecks {
     }
 
     private static LimbRagdoll limb(Limb limb, LimbBuild build, double scale) {
-        return new LimbRagdoll(limb, build, !limb.isHead() && build != LimbBuild.ARMOR_STAND, limb.isHead() && build != LimbBuild.ARMOR_STAND, false, scale);
+        boolean limp = build != LimbBuild.ARMOR_STAND && build != LimbBuild.GOLEM;
+        return new LimbRagdoll(limb, build, !limb.isHead() && limp, limb.isHead() && limp, false, scale);
     }
 
     private static LimbState thrown(double x, double y, double z, Vector3d speed, Random random) {

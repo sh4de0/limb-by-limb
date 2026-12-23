@@ -48,6 +48,7 @@ stonecutter parameters {
         string(mc26) { replace("import net.minecraft.world.entity.monster.EnderMan;", "import net.minecraft.world.entity.monster.Enderman;") }
         string(mc26) { replace("instanceof EnderMan)", "instanceof Enderman)") }
         string(mc26) { replace("import net.minecraft.world.entity.monster.Zombie;", "import net.minecraft.world.entity.monster.zombie.Zombie;") }
+        string(mc26) { replace("import net.minecraft.world.entity.monster.Husk;", "import net.minecraft.world.entity.monster.zombie.Husk;") }
         string(mc26) { replace("import net.minecraft.world.entity.monster.AbstractSkeleton;", "import net.minecraft.world.entity.monster.skeleton.AbstractSkeleton;") }
         string(mc26) { replace("import net.minecraft.world.entity.monster.AbstractIllager;", "import net.minecraft.world.entity.monster.illager.AbstractIllager;") }
         // Projectiles moved into packages of their own; effects renamed.

@@ -16,7 +16,7 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MOD = ROOT / "src/main/java/fr/limbbylimb"
 GRADLE = pathlib.Path(os.environ.get("GRADLE_USER_HOME", pathlib.Path.home() / ".gradle"))
-LIMB = ("Limb", "LimbBuild", "LimbPrediction", "LimbRagdoll", "LimbState", "LimbTuning")
+LIMB = ("GolemBody", "Limb", "LimbBuild", "LimbPrediction", "LimbRagdoll", "LimbState", "LimbTuning")
 CHECKS = {"bodies": "RagdollChecks", "halves": "fr.limbbylimb.client.gore.HalfChecks", "limbs": "LimbChecks"}
 
 

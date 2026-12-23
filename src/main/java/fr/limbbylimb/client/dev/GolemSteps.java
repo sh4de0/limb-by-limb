@@ -4,6 +4,7 @@ import fr.limbbylimb.client.KeyBindings;
 import fr.limbbylimb.client.dev.DevAutoTest.Step;
 import fr.limbbylimb.client.grab.GrabClient;
 import fr.limbbylimb.client.limb.LimbPresence;
+import fr.limbbylimb.client.pose.PoseReadout;
 import fr.limbbylimb.grab.TearTimes;
 import fr.limbbylimb.limb.BodyKind;
 import fr.limbbylimb.limb.Limb;
@@ -14,7 +15,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.monster.Husk;
 import net.minecraft.world.entity.player.ChatVisiblity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -45,8 +48,11 @@ final class GolemSteps {
     private record Follow(double bearing, double distance, double height, double lookAt) {}
 
     private static Follow follow = new Follow(90.0, 4.5, 1.8, 1.5);
+    private static final int JOIN_TIMEOUT = 20 * 240;
     private static double wholeSpeed;
     private static float healthBefore;
+    @Nullable
+    private static PoseFrameCheck frames;
 
     private GolemSteps() {}
 
@@ -58,6 +64,8 @@ final class GolemSteps {
             DevGame.command(mc, format("tp @s %.2f %.2f %.2f 0 0", X, Y, Z - 5.0));
         }));
         wounds(steps, mc);
+        fights(steps, mc);
+        low(steps, mc);
         climb(steps, mc, "arm", Limb.RIGHT_ARM);
         climb(steps, mc, "leg", Limb.LEFT_LEG);
         climb(steps, mc, "head", Limb.HEAD);
@@ -67,11 +75,66 @@ final class GolemSteps {
             steps.add(new Step(name, i < 3 ? 7 : 40, () -> DevAutoTest.shot(mc, name)));
         }
         steps.add(new Step("golem-end", 5, () -> {
+            report();
             DevAutoTest.watch(() -> {});
             DevCamera.lookAt(null, Vec3.ZERO);
             mc.options.setCameraType(CameraType.FIRST_PERSON);
         }));
         return steps;
+    }
+
+    // --- Seen by two players ---
+
+    /** The host climbs on a golem of nobody's, tears an arm off, is thrown off and chased. */
+    static List<Step> host(Minecraft mc) {
+        List<Step> steps = new ArrayList<>();
+        steps.add(new Step("golem-host", 0, () -> {
+            DevGame.gameRule(mc, "sendCommandFeedback", false);
+            mc.options.chatVisibility().set(ChatVisiblity.HIDDEN);
+            if (!DevGame.publish(mc, LanSyncSteps.PORT)) DevAutoTest.fail("could not open the world to LAN on port " + LanSyncSteps.PORT);
+            DevAutoTest.waitUntil("the guest to join", JOIN_TIMEOUT, () -> mc.level.players().size() > 1);
+        }));
+        steps.add(new Step("golem-host-place", 60, () -> {
+            DevGame.command(mc, "difficulty easy");
+            DevGame.command(mc, "gamemode survival @s");
+            DevGame.command(mc, format("tp @a %.2f %.2f %.2f 0 0", X - 7.0, Y, Z + 3.0));
+        }));
+        climb(steps, mc, "host", Limb.RIGHT_ARM);
+        steps.add(new Step("golem-host-chased", 20, () -> DevAutoTest.waitUntil("the golem to hit the climber back", 200, () -> mc.player.getHealth() < healthBefore)));
+        return steps;
+    }
+
+    static List<Step> guest(Minecraft mc) {
+        List<Step> steps = new ArrayList<>();
+        steps.add(new Step("golem-guest", 0, () -> {
+            mc.options.chatVisibility().set(ChatVisiblity.HIDDEN);
+            DevGame.hideHud(mc, true);
+            DevAutoTest.waitUntil("the host on the golem", JOIN_TIMEOUT, () -> climber(mc) != null);
+        }));
+        steps.add(new Step("golem-guest-film", 4, () -> {
+            mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+            frames = new PoseFrameCheck("golem guest", true, 0.02);
+            PoseReadout.recordFrames(true);
+            DevAutoTest.watch(() -> film(mc));
+            look(75.0, 4.5, 1.9, 1.5);
+        }));
+        steps.add(new Step("golem-guest-leap", 14, () -> DevAutoTest.shot(mc, "golem-guest-leap")));
+        steps.add(new Step("golem-guest-held", 0, () -> DevAutoTest.shot(mc, "golem-guest-held")));
+        steps.add(new Step("golem-guest-tear", 0, () -> DevAutoTest.waitUntil("the arm pulled", 120, () -> {
+            GrabClient.Timing timing = climber(mc) == null ? null : GrabClient.timing(climber(mc));
+            return timing != null && timing.sinceTear() > TIMES.snap(Limb.RIGHT_ARM) - 6;
+        })));
+        steps.add(new Step("golem-guest-tear-shot", 0, () -> DevAutoTest.shot(mc, "golem-guest-tear")));
+        steps.add(new Step("golem-guest-thrown", 4, () -> DevAutoTest.waitUntil("the host thrown off", 160, () -> climber(mc) == null)));
+        steps.add(new Step("golem-guest-thrown-shot", 20, () -> DevAutoTest.shot(mc, "golem-guest-thrown")));
+        steps.add(new Step("golem-guest-report", 0, GolemSteps::report));
+        return steps;
+    }
+
+    @Nullable
+    private static Player climber(Minecraft mc) {
+        for (Player player : mc.level.players()) if (GrabClient.timing(player) != null) return player;
+        return null;
     }
 
     // --- Standing, wounded ---
@@ -129,6 +192,87 @@ final class GolemSteps {
         shot(steps, mc, "golem-armless", new Follow(215.0, 3.6, 1.2, 0.8));
     }
 
+    /** Maimed golems go for a husk: limping, then hauling themselves, hitting with one arm, then with none. */
+    private static void fights(List<Step> steps, Minecraft mc) {
+        steps.add(new Step("golem-fight", 25, () -> {
+            DevAutoTest.watch(() -> {});
+            clear(mc);
+            DevGame.command(mc, "difficulty easy");
+            DevGame.command(mc, format("tp @s %.2f %.2f %.2f 0 0", X - 6.0, Y, Z));
+        }));
+        steps.add(new Step("golem-limp", 45, () -> {
+            husk(mc, 9.0);
+            summon(mc, "");
+            limb(mc, "left_leg");
+            limb(mc, "left_arm");
+            mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+            DevAutoTest.watch(() -> film(mc));
+            look(215.0, 4.2, 1.6, 1.3);
+        }));
+        for (int i = 0; i < 3; i++) {
+            String name = "golem-limp-" + i;
+            steps.add(new Step(name, 6, () -> DevAutoTest.shot(mc, name)));
+        }
+        steps.add(new Step("golem-limp-hit", 0, () -> DevAutoTest.waitUntil("the husk hit by a golem with one arm", 200, () -> huskHealth(mc) < 20.0F)));
+        steps.add(new Step("golem-limp-hit-shot", 25, () -> {
+            DevAutoTest.log(format("a golem with one arm took %.1f off the husk (a whole one: 7.5 to 21.5)", 20.0F - huskHealth(mc)));
+            DevAutoTest.shot(mc, "golem-one-arm-hit");
+            clear(mc);
+        }));
+        steps.add(new Step("golem-haul", 60, () -> {
+            husk(mc, 5.0);
+            summon(mc, "");
+            limb(mc, "left_leg");
+            limb(mc, "right_leg");
+        }));
+        for (int i = 0; i < 3; i++) {
+            String name = "golem-haul-" + i;
+            steps.add(new Step(name, 10, () -> DevAutoTest.shot(mc, name)));
+        }
+        steps.add(new Step("golem-disarm", 25, () -> clear(mc)));
+        steps.add(new Step("golem-disarmed", 80, () -> {
+            husk(mc, 1.8);
+            summon(mc, "");
+            limb(mc, "left_arm");
+            limb(mc, "right_arm");
+        }));
+        steps.add(new Step("golem-disarmed-check", 0, () -> {
+            if (huskHealth(mc) < 20.0F) DevAutoTest.fail("a golem without arms hit the husk");
+            DevGame.command(mc, "difficulty peaceful");
+        }));
+    }
+
+    /** One without legs climbed on. */
+    private static void low(List<Step> steps, Minecraft mc) {
+        steps.add(new Step("golem-low-clear", 25, () -> {
+            DevAutoTest.watch(() -> {});
+            clear(mc);
+        }));
+        steps.add(new Step("golem-low", 25, () -> {
+            summon(mc, "");
+            limb(mc, "left_leg");
+            limb(mc, "right_leg");
+            DevGame.command(mc, format("tp @s %.2f %.2f %.2f 0 10", X, Y, Z - 1.6));
+        }));
+        steps.add(new Step("golem-low-grab", 25, () -> {
+            DevAutoTest.press(KeyBindings.GRAB);
+            DevAutoTest.watch(() -> film(mc));
+        }));
+        shot(steps, mc, "golem-low-side", new Follow(80.0, 3.8, 1.5, 1.0));
+        steps.add(new Step("golem-low-tear", 34, () -> GrabClient.tear(Limb.LEFT_ARM)));
+        shot(steps, mc, "golem-low-tension", new Follow(-40.0, 3.8, 1.8, 1.0));
+        steps.add(new Step("golem-low-off", 20, () -> DevAutoTest.waitUntil("off the low golem", 160, () -> GrabClient.timing(mc.player) == null)));
+    }
+
+    private static void husk(Minecraft mc, double ahead) {
+        DevGame.command(mc, format("summon minecraft:husk %.2f %.2f %.2f {NoAI:1b,PersistenceRequired:1b,Silent:1b,IsBaby:0b,Rotation:[180f,0f],Tags:[\"%s\"]}", X, Y, Z + ahead, TAG));
+    }
+
+    private static float huskHealth(Minecraft mc) {
+        for (Entity entity : mc.level.entitiesForRendering()) if (entity instanceof Husk husk && husk.isAlive()) return husk.getHealth();
+        return 0.0F;
+    }
+
     // --- Climbed on ---
 
     private static void climb(List<Step> steps, Minecraft mc, String name, Limb limb) {
@@ -146,6 +290,9 @@ final class GolemSteps {
         }));
         steps.add(new Step(step + "-grab", 0, () -> {
             healthBefore = mc.player.getHealth();
+            frames = new PoseFrameCheck("golem " + name, true, 0.02);
+            PoseReadout.recordFrames(true);
+            PoseReadout.drainFrames();
             if (golem(mc) != null) DevAutoTest.log(format("%.2f blocks from the golem's middle", mc.player.distanceTo(golem(mc))));
             DevAutoTest.press(KeyBindings.GRAB);
             DevAutoTest.waitUntil("the golem climbed on", 40, () -> GrabClient.timing(mc.player) != null);
@@ -195,7 +342,14 @@ final class GolemSteps {
         steps.add(new Step(step + "-thrown-check", 0, () -> {
             DevAutoTest.log(format("%.2f blocks from the golem, health %.1f of %.1f", mc.player.distanceTo(golem(mc)), mc.player.getHealth(), healthBefore));
             if (mc.player.isPassenger()) DevAutoTest.fail("still on the golem");
+            report();
         }));
+    }
+
+    private static void report() {
+        if (frames != null) frames.report();
+        frames = null;
+        PoseReadout.recordFrames(false);
     }
 
     /** {@code name}, {@code ticks} after the tear was asked for. */
@@ -228,6 +382,7 @@ final class GolemSteps {
     }
 
     private static void film(Minecraft mc) {
+        if (frames != null) frames.check(DevAutoTest.stepName());
         IronGolem golem = golem(mc);
         if (golem == null) return;
         double angle = Math.toRadians(golem.getYRot() + follow.bearing());

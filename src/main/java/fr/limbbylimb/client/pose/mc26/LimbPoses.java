@@ -42,7 +42,11 @@ public final class LimbPoses {
         GrabPose grab = GrabPose.of(state);
         for (Limb arm : new Limb[] {Limb.RIGHT_ARM, Limb.LEFT_ARM}) {
             Vec3 hand = grab.handTarget(arm);
-            if (hand != null) pose.aim(arm, hand, grab.handWeight(arm), grab.armScale());
+            if (hand != null) pose.aim(arm, hand, grab.handWeight(arm), grab.armScale(arm));
+        }
+        for (Limb leg : new Limb[] {Limb.RIGHT_LEG, Limb.LEFT_LEG}) {
+            Vec3 foot = grab.handTarget(leg);
+            if (foot != null) pose.brace(leg, foot, grab.handWeight(leg), grab.knee(leg));
         }
         pose.crawl(state.isVisuallySwimming && !state.isInWater && !pose.isCorpse(), state.walkAnimationPos, state.swimAmount, state.scale);
         if (!pose.isPresent(Limb.RIGHT_ARM)) state.rightHandItemState.clear();

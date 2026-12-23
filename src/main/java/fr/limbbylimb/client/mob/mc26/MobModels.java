@@ -46,7 +46,7 @@ public final class MobModels {
     /** {@code state} has just been extracted for {@code entity} (not a player), at {@code partialTick}. */
     public static void extract(LivingEntity entity, LivingEntityRenderState state, float partialTick) {
         CorpseStates.begin(entity, state, partialTick);
-        MobLimbs.extract(entity, state);
+        MobLimbs.extract(entity, state, partialTick);
         if (MobLimbs.of(state).isActive()) GrabPose.extract(entity, state, partialTick);
         CorpseStates.place(state);
     }
@@ -57,6 +57,7 @@ public final class MobModels {
      */
     public static void lieDown(LivingEntityRenderState state, PoseStack poseStack) {
         MobLimbs limbs = MobLimbs.of(state);
+        if (GrabPose.heldFrame(state) == null) limbs.stance().lean(poseStack);
         if (!limbs.isCrawling()) return;
         poseStack.rotateDegrees(Axis.XP, -90.0F);
         poseStack.translate(0.0F, -1.0F * limbs.drawScale(), 0.3F * limbs.drawScale());
@@ -77,6 +78,7 @@ public final class MobModels {
         MobParts parts = MobParts.of(model);
         if (parts == null) return;
         float neck = parts.head().y;
+        if (!CorpseStates.of(state).isCorpse()) limbs.stance().pose(parts::part);
         GrabPose.poseHeld(parts::part, state);
         CorpseStates.pose(parts::part, parts.body(), state);
         CorpseStates.of(state).posed(parts::part, parts.body());
@@ -104,6 +106,7 @@ public final class MobModels {
         if (!limbs.isActive()) return null;
         MobParts parts = MobParts.of(model);
         if (parts == null) return null;
+        if (!CorpseStates.of(state).isCorpse()) limbs.stance().pose(parts::part);
         GrabPose.poseHeld(parts::part, state);
         CorpseStates.pose(parts::part, parts.body(), state);
         // Split in half, the head and torso are drawn cut apart by the mod.

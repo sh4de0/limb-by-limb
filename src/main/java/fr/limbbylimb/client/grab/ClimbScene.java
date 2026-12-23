@@ -78,7 +78,6 @@ final class ClimbScene {
         GrabScene scene = new GrabScene(true, frame, hanging, roll + tear.kick(), 1.0F);
         if (!hold.isReleased()) {
             scene.climber = climberFrame;
-            scene.climberWeight = mounted;
             scene.climberFeet = onBack;
         }
 
@@ -92,14 +91,50 @@ final class ClimbScene {
             Vec3 target = frame.toWorld(hand);
             aimArm(scene, arm, climberFrame, target, climber.getScale(), hanging);
         }
-        if (hold.isReleased()) return scene;
+        if (hold.isReleased()) {
+            letGo(scene, hold, climber, letGo, partialTick);
+            return scene;
+        }
         for (Limb leg : LEGS) {
             int i = leg.ordinal();
-            scene.handTarget[i] = upright(climberFrame, frame.toWorld(foot(leg, place)));
+            Vec3 hip = climberFrame.toWorld(leg.pivot());
+            Vec3 foot = within(hip, frame.toWorld(foot(leg, place)), TwoBoneIk.maxReach(leg, 0.0F, ClimbAnimationTuning.REACH_SHARE) * Limb.PIXEL * climber.getScale());
+            scene.handTarget[i] = upright(climberFrame, foot);
             scene.handWeight[i] = mounted;
-            scene.knees[i] = new Vector3f(leg.isRight() ? -1.0F : 1.0F, 0.0F, ClimbAnimationTuning.KNEE_BACK).normalize();
+            scene.handModel[i] = climberFrame.toModel(foot);
+            scene.knees[i] = knee(leg);
         }
         return scene;
+    }
+
+    private static Vector3f knee(Limb leg) {
+        return new Vector3f(leg.isRight() ? -1.0F : 1.0F, 0.0F, ClimbAnimationTuning.KNEE_BACK).normalize();
+    }
+
+    /** {@code at}, or as far towards it from {@code root} as {@code reach} goes. */
+    private static Vec3 within(Vec3 root, Vec3 at, double reach) {
+        double distance = at.distanceTo(root);
+        return distance <= reach ? at : root.add(at.subtract(root).scale(reach / distance));
+    }
+
+    /** Off its back, on their own again: the climber's hands and feet come back from where they had hold, on their own body. */
+    private static void letGo(GrabScene scene, GrabClient.Hold hold, Player climber, float letGo, float partialTick) {
+        Vec3 feet = GrabScene.drawnFeet(climber, partialTick);
+        boolean ownEyes = GrabScene.isOwnEyes(climber);
+        float[] lean = ownEyes ? new float[2] : new float[] {hold.releasedLean[0] * letGo, hold.releasedLean[1] * letGo};
+        HeldFrame own = new HeldFrame(feet.add(GrabScene.viewShift(climber)), Mth.rotLerp(partialTick, climber.yBodyRotO, climber.yBodyRot), climber.getScale(),
+                0.0F, new float[2], 0.0F, lean);
+        scene.climber = own;
+        scene.climberFeet = feet;
+        for (Limb limb : Limb.LIMBS) {
+            int i = limb.ordinal();
+            Vector3f held = hold.releasedHands[i];
+            scene.handWeight[i] = held == null ? 0.0F : letGo;
+            if (held == null) continue;
+            scene.handTarget[i] = upright(own, own.toWorld(held));
+            if (limb.isArm()) scene.armLength[i] = Mth.lerp(letGo, 1.0F, hold.releasedLengths[i]);
+            else scene.knees[i] = knee(limb);
+        }
     }
 
     /** The golem is not seen (yet, or any more): nothing to hold. */
@@ -138,8 +173,7 @@ final class ClimbScene {
         double reach = TwoBoneIk.maxReach(arm, arm.axisX(false), 1.0F) * pixel;
         float most = GrabGeometry.longArms() ? GrabTuning.ARM_LENGTH_FACTOR : ClimbAnimationTuning.SHORT_ARMS_MOST;
         float length = Mth.clamp((float) (distance / (reach * ClimbAnimationTuning.REACH_SHARE)), 1.0F, most);
-        double farthest = reach * length;
-        if (distance > farthest) target = shoulder.add(target.subtract(shoulder).scale(farthest / distance));
+        target = within(shoulder, target, reach * length);
         scene.armLength[i] = Mth.lerp(weight, 1.0F, length);
         scene.handTarget[i] = upright(climber, target);
         scene.handWeight[i] = weight;

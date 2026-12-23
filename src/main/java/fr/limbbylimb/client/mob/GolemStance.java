@@ -39,6 +39,10 @@ public final class GolemStance {
     private static final float ARM_REACH = 30.0F;
     /** How far apart the walk's own steps are ({@code IronGolemModel}'s stride). */
     private static final float STRIDE = 13.0F;
+    private static final float HAUL_STRIDE = 4.5F;
+    /** How hard it goes at it, for how fast its limbs would swing. */
+    private static final float LIMP_EFFORT = 2.5F;
+    private static final float HAUL_EFFORT = 9.0F;
     private static final float CRASH = 1.0F;
 
     /** How far down each golem without legs has come, at the last tick and this one (0 to 1), by entity id. */
@@ -115,8 +119,10 @@ public final class GolemStance {
         float[] fallen = FALLEN.get(entity.getId());
         if (right && left && fallen == null) return Stance.WHOLE;
         float walked = entity.walkAnimation.position(partialTick);
-        float effort = Math.min(1.0F, entity.walkAnimation.speed(partialTick) * 2.5F);
-        float stride = Mth.TWO_PI * walked / STRIDE;
+        boolean legless = !right && !left;
+        // On its torso, it goes slowly but hauls with all it has.
+        float effort = Math.min(1.0F, entity.walkAnimation.speed(partialTick) * (legless ? HAUL_EFFORT : LIMP_EFFORT));
+        float stride = Mth.TWO_PI * walked / (legless ? HAUL_STRIDE : STRIDE);
         float progress = fallen == null ? 0.0F : Mth.lerp(partialTick, fallen[0], fallen[1]);
         // Falling, faster and faster.
         float down = progress * progress;

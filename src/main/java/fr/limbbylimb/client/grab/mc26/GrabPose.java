@@ -11,6 +11,7 @@ import fr.limbbylimb.client.grab.HeldFrame;
 import fr.limbbylimb.client.grab.LimbTear;
 import fr.limbbylimb.client.grab.SplitPose;
 import fr.limbbylimb.client.mob.ModelChanges;
+import fr.limbbylimb.client.mob.mc26.MobLimbs;
 import fr.limbbylimb.limb.Limb;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.Model;
@@ -95,6 +96,15 @@ public final class GrabPose {
             float hands = Math.max(grabbing.handWeight(Limb.RIGHT_ARM), grabbing.handWeight(Limb.LEFT_ARM));
             state.bodyRot = Mth.rotLerp(hands, state.bodyRot, GrabScene.viewYaw((Player) entity, partialTick) + grabbing.grabberTurn());
             state.y -= grabbing.braceDrop() * Limb.PIXEL * state.scale;
+            HeldFrame climber = grabbing.climber();
+            if (climber != null) {
+                // On a golem's back, turned with it.
+                state.x = grabbing.climberFeet().x;
+                state.y = grabbing.climberFeet().y;
+                state.z = grabbing.climberFeet().z;
+                state.bodyRot = climber.bodyYaw();
+                if (state instanceof HumanoidRenderState humanoid) humanoid.isPassenger = false;
+            }
         }
 
         if (held != null) {
@@ -117,15 +127,21 @@ public final class GrabPose {
         state.yRot = Mth.clamp(Mth.wrapDegrees(headYaw - state.bodyRot), -75.0F, 75.0F);
     }
 
-    /** Where {@code arm} of this grabber's hand goes this frame (world), if the grab moves it. */
+    /** Where {@code arm} of this grabber's hand (or a climber's foot) goes this frame (world), if the grab moves it. */
     @Nullable
     public Vec3 handTarget(Limb arm) {
         return asGrabber == null || asGrabber.handWeight(arm) <= 0 ? null : asGrabber.handTarget(arm);
     }
 
-    /** How long this grabber's arms are drawn (multiplier of each segment). */
-    public float armScale() {
-        return asGrabber == null ? 1.0F : asGrabber.armScale();
+    /** How long this grabber's {@code arm} is drawn (multiplier of each segment). */
+    public float armScale(Limb arm) {
+        return asGrabber == null ? 1.0F : asGrabber.armScale(arm);
+    }
+
+    /** Which way this climber's {@code leg} bends. */
+    @Nullable
+    public Vector3fc knee(Limb leg) {
+        return asGrabber == null ? null : asGrabber.knee(leg);
     }
 
     public float handWeight(Limb arm) {
@@ -137,9 +153,13 @@ public final class GrabPose {
      * the tear's jolt: the held player's swing and lean, about the grip, as {@link HeldFrame#tilt} has it.
      */
     public static void tilt(LivingEntityRenderState state, PoseStack poseStack) {
+        GrabScene grabbing = of(state).asGrabber;
+        if (grabbing != null && grabbing.climber() != null) lean(grabbing.climber(), poseStack);
         GrabScene held = of(state).asHeld;
-        if (held == null || !held.holdsBody()) return;
-        HeldFrame frame = held.heldFrame();
+        if (held != null && held.holdsBody()) lean(held.heldFrame(), poseStack);
+    }
+
+    private static void lean(HeldFrame frame, PoseStack poseStack) {
         float pivot = frame.tiltPivot();
         poseStack.translate(0.0F, pivot, 0.0F);
         poseStack.rotateDegrees(Axis.ZP, frame.tiltRollPitch()[0]);
@@ -179,10 +199,11 @@ public final class GrabPose {
             Vector3fc rotation = held.rotation(limb);
             if (rotation == null) continue;
             ModelPart part = parts.apply(limb);
-            part.xRot = Mth.lerp(weight, part.xRot, rotation.x());
-            part.yRot = Mth.lerp(weight, part.yRot, rotation.y());
-            part.zRot = Mth.lerp(weight, part.zRot, rotation.z());
-            part.yScale = Mth.lerp(weight, part.yScale, held.stretch(limb));
+            float own = weight * held.limbWeight(limb);
+            part.xRot = Mth.lerp(own, part.xRot, rotation.x());
+            part.yRot = Mth.lerp(own, part.yRot, rotation.y());
+            part.zRot = Mth.lerp(own, part.zRot, rotation.z());
+            part.yScale = Mth.lerp(own, part.yScale, held.stretch(limb));
         }
         // Out of its joint, the limb is drawn as far from it as the pull has it; the torn joint, by the mod.
         LimbTear tear = held.limbTear();
@@ -264,6 +285,18 @@ public final class GrabPose {
     public static HeadTear headTear(LivingEntityRenderState state) {
         GrabScene held = of(state).asHeld;
         return held == null ? null : held.headTear();
+    }
+
+    /** The head without a spine torn off the held body and still held up, in its model; null when there is none. */
+    @Nullable
+    public static GrabScene.OffHead offHead(LivingEntityRenderState state) {
+        GrabScene held = of(state).asHeld;
+        return held == null ? null : held.offHead();
+    }
+
+    /** How much of its own swaying walk an iron golem keeps: none with someone on its back, nor on its torso. */
+    public static float sway(LivingEntityRenderState state) {
+        return (1.0F - heldWeight(state)) * (1.0F - MobLimbs.of(state).stance().down());
     }
 
     /** {@code model} is the body's own, whose neck is drawn torn this frame: what other models draw over its head is headgear ({@link #noteHeadGear}). */

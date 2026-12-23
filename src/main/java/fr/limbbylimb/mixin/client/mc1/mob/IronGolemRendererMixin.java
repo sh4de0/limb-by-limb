@@ -16,7 +16,11 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 @Mixin(IronGolemRenderer.class)
 public abstract class IronGolemRendererMixin {
 
+    //? if >=1.20.5 {
     @ModifyArg(method = "setupRotations(Lnet/minecraft/world/entity/animal/IronGolem;Lcom/mojang/blaze3d/vertex/PoseStack;FFFF)V",
+    //?} else {
+    /*@ModifyArg(method = "setupRotations(Lnet/minecraft/world/entity/animal/IronGolem;Lcom/mojang/blaze3d/vertex/PoseStack;FFF)V",
+    *///?}
             at = @At(value = "INVOKE", target = "Lcom/mojang/math/Axis;rotationDegrees(F)Lorg/joml/Quaternionf;"))
     private float limbbylimb$steady(float sway, @Local(argsOnly = true) IronGolem golem) {
         EntityFrame frame = EntityFrame.of(golem);

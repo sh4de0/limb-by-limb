@@ -1,6 +1,7 @@
 package fr.limbbylimb.client.mob.mc26;
 
 import fr.limbbylimb.client.limb.LimbPresence;
+import fr.limbbylimb.client.mob.GolemStance;
 import fr.limbbylimb.limb.BodyKind;
 import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.limb.LimbBodies;
@@ -39,6 +40,7 @@ public final class MobLimbs {
     private int variantSeed;
     private boolean crawling;
     private float drawScale = 1.0F;
+    private GolemStance.Stance stance = GolemStance.Stance.WHOLE;
 
     public MobLimbs() {
         Arrays.fill(present, true);
@@ -53,12 +55,13 @@ public final class MobLimbs {
      * takes with it (a missing arm's held item, a missing head's helmet or worn skull). Without legs, it is
      * drawn crawling: the swimming pose out of water, laid down where its renderer turns it.
      */
-    public static void extract(LivingEntity entity, LivingEntityRenderState state) {
+    public static void extract(LivingEntity entity, LivingEntityRenderState state, float partialTick) {
         MobLimbs limbs = of(state);
         BodyKind kind = state instanceof AvatarRenderState ? null : LimbBodies.kind(entity);
         limbs.active = kind != null;
         Arrays.fill(limbs.present, true);
         limbs.crawling = false;
+        limbs.stance = GolemStance.of(entity, partialTick);
         if (kind == null) return;
         limbs.kind = kind;
         limbs.owner = entity.getUUID();
@@ -87,6 +90,11 @@ public final class MobLimbs {
         if (state.nameTagAttachment != null) {
             state.nameTagAttachment = state.nameTagAttachment.subtract(0.0, HEAD_PIXELS / 16.0F * drawScale, 0.0);
         }
+    }
+
+    /** How it stands, an iron golem without a leg or both. */
+    public GolemStance.Stance stance() {
+        return stance;
     }
 
     /** Whether this is a mob that can lose its limbs (never a player). */
