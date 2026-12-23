@@ -178,6 +178,8 @@ final class KickSteps {
             clear(mc);
             DevAutoTest.waitUntil("the guest to leave", TIMEOUT, () -> GrabSteps.other(mc) == null);
         }));
+        // Alone again: torn off by hand, the pieces go on from there without a jump.
+        steps.addAll(TearSteps.thrownSteps(mc));
         steps.add(new Step("kick-host-end", 0, () -> end(mc)));
         return steps;
     }
@@ -300,7 +302,6 @@ final class KickSteps {
     private static void shotStep(List<Step> steps, Minecraft mc, String name, int wait) {
         steps.add(new Step(name, wait, () -> {
             DevAutoTest.shot(mc, name);
-            spines.check(name);
         }));
     }
 
@@ -319,6 +320,7 @@ final class KickSteps {
 
     /** Every tick: what is drawn goes on from where it was, as it was going. */
     private static void watch(Minecraft mc) {
+        spines.check(DevAutoTest.stepName());
         for (SeveredLimb limb : limbs(mc)) {
             Vec3 now = limb.place(1.0F);
             Vec3 before = DRAWN.put(limb.getId(), now);

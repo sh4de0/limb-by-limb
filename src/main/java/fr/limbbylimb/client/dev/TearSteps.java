@@ -156,6 +156,14 @@ final class TearSteps {
         return steps(mc, "tear-heads", HEADS, everyTick);
     }
 
+    /** Only a few, for what leaves the hand: how it goes on from there as a thing of its own ({@link KickSteps}). */
+    static List<Step> thrownSteps(Minecraft mc) {
+        List<Take> takes = new ArrayList<>();
+        for (Take take : TAKES) if (List.of("arm-side", "leg-side", "enderman-arm").contains(take.name())) takes.add(take);
+        for (Take take : HEADS) if (List.of("head-side", "head-helmet").contains(take.name())) takes.add(take);
+        return steps(mc, "tear-thrown", takes, true);
+    }
+
     private static List<Step> steps(Minecraft mc, String name, List<Take> takes, boolean everyTick) {
         List<Step> steps = new ArrayList<>();
         steps.add(new Step(name, 20, () -> {
