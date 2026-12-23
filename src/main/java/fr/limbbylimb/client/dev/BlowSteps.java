@@ -72,7 +72,11 @@ final class BlowSteps {
             clear(mc);
             stand(mc);
         }));
-        steps.add(new Step("blow-half-summon", 12, () -> summon(mc)));
+        steps.add(new Step("blow-half-summon", 12, () -> {
+            summon(mc);
+            // Within arm's reach.
+            DevGame.command(mc, format("tp @s %.2f %.2f %.2f 0 10", X, Y, Z + AWAY - 1.1));
+        }));
         steps.add(new Step("blow-half-grab", 25, () -> DevAutoTest.press(KeyBindings.GRAB)));
         steps.add(new Step("blow-half-split", 30, () -> {
             GrabClient.split();

@@ -39,6 +39,10 @@ public final class Blows {
         if (!player.isAlive() || player.isSpectator() || Grabs.isHeld(player) || !isFair(player, struck)) return;
         LAST.put(player.getUUID(), now);
         if (!(player.level() instanceof ServerLevel level)) return;
+        //? if >=26.1 {
+        /*// Before, the client's own swing tells the others.
+        player.swing(net.minecraft.world.InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), false);
+        *///?}
         if (struck.what() == Struck.What.LIMB) {
             if (!(level.getEntity(struck.limb()) instanceof SeveredLimb limb) || limb.distanceToSqr(struck.at()) > FARTHEST_OFF * FARTHEST_OFF) return;
             limb.strike(blow);

@@ -62,7 +62,11 @@ public final class Blows {
         Struck struck = aim(mc.level, eyes, way, reach, strength);
         if (struck == null) return false;
         spent = true;
+        //? if >=26.1 {
+        /*player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), false);
+        *///?} else {
         player.swing(InteractionHand.MAIN_HAND);
+        //?}
         player.resetAttackStrengthTicker();
         BodyKind kind = land(mc.level, struck, true);
         if (kind != null) effects(mc.level, struck, kind);
