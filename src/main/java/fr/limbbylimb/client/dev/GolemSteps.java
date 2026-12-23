@@ -229,6 +229,11 @@ final class GolemSteps {
             String name = "golem-haul-" + i;
             steps.add(new Step(name, 10, () -> DevAutoTest.shot(mc, name)));
         }
+        steps.add(new Step("golem-haul-check", 0, () -> {
+            double gone = golem(mc) == null ? 0.0 : golem(mc).position().distanceTo(new Vec3(X, Y, Z));
+            DevAutoTest.log(format("a golem without legs hauled itself %.2f blocks", gone));
+            if (gone < 0.3) DevAutoTest.fail("a golem without legs did not haul itself towards the husk");
+        }));
         steps.add(new Step("golem-disarm", 25, () -> clear(mc)));
         steps.add(new Step("golem-disarmed", 80, () -> {
             husk(mc, 1.8);
@@ -265,7 +270,7 @@ final class GolemSteps {
     }
 
     private static void husk(Minecraft mc, double ahead) {
-        DevGame.command(mc, format("summon minecraft:husk %.2f %.2f %.2f {NoAI:1b,PersistenceRequired:1b,Silent:1b,IsBaby:0b,Rotation:[180f,0f],Tags:[\"%s\"]}", X, Y, Z + ahead, TAG));
+        DevGame.command(mc, format("summon minecraft:husk %.2f %.2f %.2f {NoAI:1b,PersistenceRequired:1b,Silent:1b,IsBaby:0b,Rotation:[180f,0f],Tags:[\"%s_husk\"]}", X, Y, Z + ahead, TAG));
     }
 
     private static float huskHealth(Minecraft mc) {
@@ -392,6 +397,7 @@ final class GolemSteps {
 
     private static void clear(Minecraft mc) {
         DevGame.command(mc, "kill @e[tag=" + TAG + "]");
+        DevGame.command(mc, "kill @e[tag=" + TAG + "_husk]");
         DevGame.command(mc, "kill @e[type=limbbylimb:severed_limb]");
         DevGame.command(mc, "kill @e[type=minecraft:item]");
     }
