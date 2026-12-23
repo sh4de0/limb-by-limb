@@ -28,6 +28,8 @@ side counts the time itself.
 - Stumps and torn limbs are drawn more simply from afar, which is faster with many of them in view.
 
 ### Fixed
+- With Sodium, Iris and a shader pack (Minecraft 1.21.1 and 26.3), parts of bodies drawn by the mod no longer turn
+  black or flicker.
 - Skeletons: the neck and the spine show when the head is torn off.
 - An enderman split in half keeps its legs with its hips.
 - The grabber's arms no longer jump when they let go, nor when a split begins.
