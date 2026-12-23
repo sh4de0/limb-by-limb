@@ -56,5 +56,6 @@ public final class ServerEvents {
         Grabs.letGo(player);
         EntityLimbs.forget(player);
         PlayerSteps.forget(player);
+        Blows.forget(player);
     }
 }

@@ -1,5 +1,6 @@
 package fr.limbbylimb.network;
 
+import fr.limbbylimb.server.Blows;
 import fr.limbbylimb.server.Grabs;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -12,7 +13,8 @@ import java.util.function.Consumer;
  * <ul>
  *   <li>{@link GrabActionPayload}, client -> server: grab a player, let go, tear a limb off the one held;</li>
  *   <li>{@link LimbStatePayload}, server -> client: the limbs a player is missing;</li>
- *   <li>{@link GrabStatePayload}, server -> client: whom a player holds, and the tear under way.</li>
+ *   <li>{@link GrabStatePayload}, server -> client: whom a player holds, and the tear under way;</li>
+ *   <li>{@link BlowPayload}, client -> server, and {@link BlowSeenPayload}, server -> client: a blow struck on what is left of a body.</li>
  * </ul>
  *
  * The loader's glue ({@code fr.limbbylimb.platform.<loader>}) registers them, plugs in its
@@ -23,7 +25,7 @@ import java.util.function.Consumer;
 public final class ModNetwork {
 
     /** Protocol version: clients and servers with another one don't talk to each other. */
-    public static final String VERSION = "6";
+    public static final String VERSION = "7";
 
     /** What each loader provides on the server side. */
     public interface Transport {
@@ -90,6 +92,7 @@ public final class ModNetwork {
     /** A client -> server payload. */
     public static void handle(ServerPlayer player, ModPayload payload) {
         if (payload instanceof GrabActionPayload action) Grabs.request(player, action);
+        else if (payload instanceof BlowPayload blow) Blows.struck(player, blow.struck());
     }
 
     /** A server -> client payload. */

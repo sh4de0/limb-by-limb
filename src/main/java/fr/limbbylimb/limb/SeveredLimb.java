@@ -1,6 +1,7 @@
 package fr.limbbylimb.limb;
 
 import fr.limbbylimb.ModContent;
+import fr.limbbylimb.ragdoll.Blow;
 import fr.limbbylimb.ragdoll.Pusher;
 import fr.limbbylimb.ragdoll.level.LevelWorld;
 import fr.limbbylimb.ragdoll.level.Pushers;
@@ -31,6 +32,7 @@ import org.joml.Vector3d;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -103,6 +105,8 @@ public class SeveredLimb extends Entity {
     private Vec3 drift = Vec3.ZERO;
     private Vec3 previousDrift = Vec3.ZERO;
     private int soundAt = -SOUNDS_APART;
+    /** Struck since its last tick. */
+    private List<Blow> blows = List.of();
 
     public SeveredLimb(EntityType<? extends SeveredLimb> type, Level level) {
         super(type, level);
@@ -339,14 +343,16 @@ public class SeveredLimb extends Entity {
             if (pushed.lengthSqr() > LEAST_PUSH) body.push(pushed.x, pushed.y, pushed.z);
             setDeltaMovement(Vec3.ZERO);
             List<Pusher> pushers = pushers();
-            boolean touched = body.tick(world, pushers);
+            List<Blow> struck = blows;
+            blows = List.of();
+            boolean touched = body.tick(world, pushers, struck);
             ticks++;
-            boolean kicked = touched && ticks - touchedAt > LimbTuning.KICK_APART;
+            boolean kicked = !struck.isEmpty() || touched && ticks - touchedAt > LimbTuning.KICK_APART;
             if (touched) touchedAt = ticks;
             if (kicked) kickedAt = ticks;
             moveAlong();
             if (client) {
-                prediction.ticked(pushers, touched, kicked, body.isAsleep() && !slept);
+                prediction.ticked(pushers, struck, touched, kicked, body.isAsleep() && !slept);
                 previousDrift = drift;
                 drift = drift.lerp(motion(), LimbTuning.DRIFT_FOLLOW);
                 double impact = Math.max(body.impact(), kicked ? KICK_SOUND : 0.0);
@@ -369,6 +375,19 @@ public class SeveredLimb extends Entity {
             return Pushers.in(level(), box).stream().filter(pusher -> pusher.minX() == box.minX && pusher.minZ() == box.minZ).toList();
         }
         return List.of();
+    }
+
+    /** Where a line of {@code reach} from {@code from} along {@code way} (a unit vector) meets it; null if it does not, or it is sinking. */
+    public Blow.@Nullable Aim aim(Vec3 from, Vec3 way, double reach) {
+        if (ticksLeft(0.0F) < LimbTuning.SINK_TICKS) return null;
+        return body().aim(from.x, from.y, from.z, way.x, way.y, way.z, reach, LimbTuning.BLOW_MARGIN);
+    }
+
+    /** A player strikes it: on the server, and at once on their own client. */
+    public void strike(Blow blow) {
+        if (ticksLeft(0.0F) < LimbTuning.SINK_TICKS) return;
+        blows = new ArrayList<>(blows);
+        blows.add(blow);
     }
 
     private int syncTicks() {
@@ -396,7 +415,12 @@ public class SeveredLimb extends Entity {
 
     private void landingSound(double speed) {
         soundAt = ticks;
-        SoundEvent sound = switch (bodyKind()) {
+        level().playLocalSound(getX(), getY(), getZ(), hitSound(bodyKind()), SoundSource.NEUTRAL, (float) Math.min(1.0, speed * 2.5), 0.7F + random.nextFloat() * 0.3F, false);
+    }
+
+    /** What a piece of a body made of {@code kind} sounds like, hitting something or hit. */
+    public static SoundEvent hitSound(BodyKind kind) {
+        return switch (kind) {
             case FLESH -> SoundEvents.SLIME_SQUISH_SMALL;
             case BONE -> SoundEvents.BONE_BLOCK_HIT;
             case WOOD -> SoundEvents.WOOD_HIT;
@@ -404,7 +428,6 @@ public class SeveredLimb extends Entity {
             case POWDER -> SoundEvents.MOSS_STEP;
             case CHITIN -> SoundEvents.TURTLE_EGG_CRACK;
         };
-        level().playLocalSound(getX(), getY(), getZ(), sound, SoundSource.NEUTRAL, (float) Math.min(1.0, speed * 2.5), 0.7F + random.nextFloat() * 0.3F, false);
     }
 
     // --- Nothing else: no damage, no attacks, never saved (see ModContent) ---

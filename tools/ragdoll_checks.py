@@ -2,11 +2,11 @@
 
 Compiles them with nothing but JOML and runs, of tools/ragdoll: RagdollChecks (whole bodies, the engine), LeggedChecks (trunks on
 legs), GolemChecks (an iron golem), HalfChecks (the
-halves of a split body) and LimbChecks (torn-off limbs and heads). Needs a JDK 17 or later and JOML in Gradle's
+halves of a split body), LimbChecks (torn-off limbs and heads) and BlowChecks (blows struck on them). Needs a JDK 17 or later and JOML in Gradle's
 cache (any build puts it there).
 
     python tools/ragdoll_checks.py                        all of them
-    python tools/ragdoll_checks.py bodies [scene]         one of them: bodies (only the scenes named so), legged, golem, halves or limbs
+    python tools/ragdoll_checks.py bodies [scene]         one of them: bodies (only the scenes named so), legged, golem, halves, limbs or blows
 """
 import os
 import pathlib
@@ -19,7 +19,7 @@ MOD = ROOT / "src/main/java/fr/limbbylimb"
 GRADLE = pathlib.Path(os.environ.get("GRADLE_USER_HOME", pathlib.Path.home() / ".gradle"))
 LIMB = ("BodyPlan", "GolemBody", "Limb", "LimbBuild", "LimbPrediction", "LimbRagdoll", "LimbState", "LimbTuning", "SpiderBody")
 CORPSE = ("CorpseRagdoll", "CorpseTuning", "BodyMeasures", "LeggedBuild", "LeggedMeasures", "LeggedRagdoll")
-CHECKS = {"bodies": "RagdollChecks", "legged": "fr.limbbylimb.client.corpse.LeggedChecks", "golem": "fr.limbbylimb.client.corpse.GolemChecks", "halves": "fr.limbbylimb.client.gore.HalfChecks", "limbs": "LimbChecks"}
+CHECKS = {"bodies": "RagdollChecks", "legged": "fr.limbbylimb.client.corpse.LeggedChecks", "golem": "fr.limbbylimb.client.corpse.GolemChecks", "halves": "fr.limbbylimb.client.gore.HalfChecks", "limbs": "LimbChecks", "blows": "BlowChecks"}
 
 
 def main():

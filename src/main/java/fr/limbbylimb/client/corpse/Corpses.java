@@ -7,6 +7,7 @@ import fr.limbbylimb.client.limb.LimbPresence;
 import fr.limbbylimb.limb.BodyKind;
 import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.limb.LimbBodies;
+import fr.limbbylimb.ragdoll.Blow;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -222,6 +223,35 @@ public final class Corpses {
             return;
         }
         level.playLocalSound(at.x, at.y, at.z, SoundEvents.GENERIC_SMALL_FALL, SoundSource.PLAYERS, 0.8F, 0.7F, false);
+    }
+
+    // --- Struck ---
+
+    /** A corpse a line meets, and where. */
+    public record Aimed(LivingEntity dead, Blow.Aim aim) {}
+
+    /** The first corpse the line of {@code reach} from {@code from} along {@code way} meets, or null. */
+    @Nullable
+    public static Aimed aim(Vec3 from, Vec3 way, double reach) {
+        Aimed nearest = null;
+        for (Corpse corpse : CORPSES) {
+            Blow.Aim aim = corpse.aim(from, way, nearest == null ? reach : nearest.aim().distance());
+            if (aim != null) nearest = new Aimed(corpse.dead, aim);
+        }
+        return nearest;
+    }
+
+    /** The corpse of {@code owner} nearest to {@code at}, if there is one, takes {@code blow}; returns who it was. */
+    @Nullable
+    public static LivingEntity strike(UUID owner, Vec3 at, Blow blow) {
+        Corpse nearest = null;
+        for (Corpse corpse : CORPSES) {
+            if (!corpse.dead.getUUID().equals(owner)) continue;
+            if (nearest == null || corpse.pose(0.0F).place.distanceToSqr(at) < nearest.pose(0.0F).place.distanceToSqr(at)) nearest = corpse;
+        }
+        if (nearest == null) return null;
+        nearest.strike(blow);
+        return nearest.dead;
     }
 
     // --- Drawing ---

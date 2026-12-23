@@ -5,6 +5,7 @@ import fr.limbbylimb.client.ClientEvents;
 import fr.limbbylimb.client.KeyBindings;
 import fr.limbbylimb.client.LimbByLimbClient;
 import fr.limbbylimb.network.GrabActionPayload;
+import fr.limbbylimb.network.BlowSeenPayload;
 import fr.limbbylimb.network.GrabStatePayload;
 import fr.limbbylimb.network.LimbStatePayload;
 import fr.limbbylimb.network.ModNetwork;
@@ -46,9 +47,11 @@ public final class LimbByLimbFabricClient implements ClientModInitializer {
         //? if >=1.20.5 {
         receive(LimbStatePayload.TYPE);
         receive(GrabStatePayload.TYPE);
+        receive(BlowSeenPayload.TYPE);
         //?} else {
         /*receive(LimbStatePayload.ID, LimbStatePayload::read);
         receive(GrabStatePayload.ID, GrabStatePayload::read);
+        receive(BlowSeenPayload.ID, BlowSeenPayload::read);
         *///?}
         LimbByLimbClient.init();
 

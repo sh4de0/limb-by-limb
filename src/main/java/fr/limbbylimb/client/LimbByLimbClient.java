@@ -1,5 +1,6 @@
 package fr.limbbylimb.client;
 
+import fr.limbbylimb.client.blow.Blows;
 import fr.limbbylimb.client.corpse.Corpses;
 import fr.limbbylimb.client.limb.LimbPresence;
 import fr.limbbylimb.client.render.ClientTime;
@@ -8,6 +9,7 @@ import fr.limbbylimb.client.gore.TearEffects;
 import fr.limbbylimb.client.grab.GrabClient;
 import fr.limbbylimb.limb.Crawling;
 import fr.limbbylimb.limb.Limb;
+import fr.limbbylimb.network.BlowSeenPayload;
 import fr.limbbylimb.network.GrabStatePayload;
 import fr.limbbylimb.network.LimbStatePayload;
 import fr.limbbylimb.network.ModNetwork;
@@ -42,6 +44,8 @@ public final class LimbByLimbClient {
             }
         } else if (payload instanceof GrabStatePayload grab) {
             GrabClient.onState(grab);
+        } else if (payload instanceof BlowSeenPayload blow) {
+            Blows.seen(blow.struck());
         }
     }
 }

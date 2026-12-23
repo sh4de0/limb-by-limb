@@ -1,5 +1,6 @@
 package fr.limbbylimb.limb;
 
+import fr.limbbylimb.ragdoll.Blow;
 import fr.limbbylimb.ragdoll.BodyJoints;
 import fr.limbbylimb.ragdoll.Joint;
 import fr.limbbylimb.ragdoll.Pusher;
@@ -184,9 +185,20 @@ public final class LimbRagdoll {
 
     // --- Its life ---
 
-    /** One tick; whether one of {@code pushers} walked into it. */
+    /** Where a line meets it: as {@link Ragdoll#aim}. */
+    public Blow.Aim aim(double x, double y, double z, double wayX, double wayY, double wayZ, double reach, double margin) {
+        return ragdoll.aim(x, y, z, wayX, wayY, wayZ, reach, margin);
+    }
+
+    /** One tick, nobody striking it; whether one of {@code pushers} walked into it. */
     public boolean tick(RagdollWorld world, List<Pusher> pushers) {
-        boolean pushed = isWalkedInto(pushers);
+        return tick(world, pushers, List.of());
+    }
+
+    /** One tick, {@code blows} struck on it just before; whether one of {@code pushers} walked into it, or it was struck. */
+    public boolean tick(RagdollWorld world, List<Pusher> pushers, List<Blow> blows) {
+        for (Blow blow : blows) ragdoll.strike(blow);
+        boolean pushed = !blows.isEmpty() | isWalkedInto(pushers);
         if (hasSpine && !ragdoll.isAsleep() && upper.isHeld()) tip();
         ragdoll.tick(world, pushers);
         return pushed;

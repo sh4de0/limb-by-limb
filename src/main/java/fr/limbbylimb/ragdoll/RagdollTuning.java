@@ -91,6 +91,21 @@ public final class RagdollTuning {
     static final double HAUL_BRAKE = 0.3;
     static final int HAUL_TICKS = 8;
 
+    // --- Blows ---
+
+    /** How fast something weighing nothing leaves a full blow (blocks per tick), and the weight (body masses) that halves it. */
+    static final double BLOW_SPEED = 0.49;
+    static final double BLOW_WEIGHT = 2.6;
+    /** The share of it the whole thing takes at once; the rest goes to the box struck, which drags the others along. */
+    static final double BLOW_SPREAD = 0.5;
+    /** The most the box struck gains over the rest (blocks per tick). */
+    static final double BLOW_JOLT = 0.8;
+    /** Struck off its middle, it goes off to the other side: how much of that, against the way of the blow. */
+    static final double BLOW_GLANCE = 0.9;
+    /** Upwards, for something light; and how much of the blow's lever turns it. */
+    static final double BLOW_UP = 0.5;
+    static final double BLOW_SPIN = 0.45;
+
     // --- Fluids ---
 
     /** Weight carried by the fluid, whole under water: a little more than its own, it floats. */

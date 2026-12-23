@@ -359,6 +359,28 @@ public final class RigidBox {
         turnBy(ixx * tx + ixy * ty + ixz * tz, ixy * tx + iyy * ty + iyz * tz, ixz * tx + iyz * ty + izz * tz);
     }
 
+    /** How far along the line from {@code (px, py, pz)}, along the unit vector {@code (dx, dy, dz)}, it is met, grown by {@code margin}; infinite if it is not. */
+    double meets(double px, double py, double pz, double dx, double dy, double dz, double margin) {
+        unrotate(px - x, py - y, pz - z);
+        double[] from = {outX, outY, outZ};
+        unrotate(dx, dy, dz);
+        double[] way = {outX, outY, outZ};
+        double in = 0.0;
+        double out = Double.POSITIVE_INFINITY;
+        for (int i = 0; i < 3; i++) {
+            double half = hull.half[i] + margin;
+            if (Math.abs(way[i]) < 1.0E-9) {
+                if (Math.abs(from[i]) > half) return Double.POSITIVE_INFINITY;
+                continue;
+            }
+            double one = (-half - from[i]) / way[i];
+            double other = (half - from[i]) / way[i];
+            in = Math.max(in, Math.min(one, other));
+            out = Math.min(out, Math.max(one, other));
+        }
+        return in <= out ? in : Double.POSITIVE_INFINITY;
+    }
+
     /** Its speed changed by the impulse {@code p} on the point {@code r} from its middle. */
     void kick(double rx, double ry, double rz, double px, double py, double pz) {
         vx += px * inverseMass;

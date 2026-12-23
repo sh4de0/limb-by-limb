@@ -7,6 +7,17 @@ package fr.limbbylimb.limb;
  */
 public final class LimbTuning {
 
+    // --- Blows struck on what is left of a body ---
+
+    /** How far a player strikes (blocks from the eyes), and how much wider than it is they find it. */
+    public static final double BLOW_REACH = 3.0;
+    public static final double BLOW_MARGIN = 0.06;
+    /** A blow struck too soon after the last keeps this share of its strength, and one struck sprinting has this much more. */
+    public static final double BLOW_TIRED = 0.2;
+    public static final double BLOW_SPRINTING = 1.4;
+    /** A player strikes no more often than this (ticks). */
+    public static final int BLOWS_APART = 2;
+
     private LimbTuning() {}
 
     /** How far down a torso its waist is, where a dead body folds (share of its height). */

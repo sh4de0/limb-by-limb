@@ -45,6 +45,7 @@ public final class DevAutoTest {
      * ({@code runClient2}, which this variable alone turns into a test) for the two-client test of the
      * limbs' sync; {@code grab-host} and {@code grab-guest} for the grab's ({@link GrabSteps});
      * {@code split-host} and {@code split-guest} for the split's ({@link SplitLanSteps});
+     * {@code blow-host} and {@code blow-guest} for the struck remains' ({@link BlowSteps});
      * {@code kick-host} and {@code kick-guest} for the kicked limbs' ({@link KickSteps});
      * {@code golem-host} and {@code golem-guest} for a climb on an iron golem ({@link GolemSteps}).
      */
@@ -132,6 +133,7 @@ public final class DevAutoTest {
                 case "grab-guest" -> GrabSteps.guest(mc);
                 case "golem-guest" -> GolemSteps.guest(mc);
                 case "kick-guest" -> KickSteps.guest(mc);
+                case "blow-guest" -> BlowSteps.guest(mc);
                 case "split-guest" -> SplitLanSteps.guest(mc);
                 default -> LanSyncSteps.guest(mc);
             });
@@ -148,6 +150,7 @@ public final class DevAutoTest {
                 case "grab-host" -> GrabSteps.host(mc);
                 case "golem-host" -> GolemSteps.host(mc);
                 case "kick-host" -> KickSteps.host(mc);
+                case "blow-host" -> BlowSteps.host(mc);
                 case "split-host" -> SplitLanSteps.host(mc);
                 default -> LanSyncSteps.host(mc);
             });
@@ -176,6 +179,7 @@ public final class DevAutoTest {
         if (FROM.startsWith("golem")) all.addAll(GolemSteps.steps(mc));
         if (FROM.startsWith("creeper")) all.addAll(CreeperSteps.steps(mc));
         if (FROM.startsWith(SpiderSteps.PREFIX)) all.addAll(SpiderSteps.steps(mc));
+        if (FROM.startsWith("blow")) all.addAll(BlowSteps.steps(mc));
         if (FROM.startsWith("villager")) all.addAll(VillagerSteps.steps(mc));
         all.add(endStep(mc));
         return all.toArray(new Step[0]);

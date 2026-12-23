@@ -1,6 +1,8 @@
 package fr.limbbylimb.platform.forge;
 
 import fr.limbbylimb.LimbByLimb;
+import fr.limbbylimb.network.BlowPayload;
+import fr.limbbylimb.network.BlowSeenPayload;
 import fr.limbbylimb.network.GrabActionPayload;
 import fr.limbbylimb.network.GrabStatePayload;
 import fr.limbbylimb.network.LimbStatePayload;
@@ -49,6 +51,8 @@ final class ForgeNetwork {
         toClient(LimbStatePayload.class, LimbStatePayload::read);
         toServer(GrabActionPayload.class, GrabActionPayload::read);
         toClient(GrabStatePayload.class, GrabStatePayload::read);
+        toServer(BlowPayload.class, BlowPayload::read);
+        toClient(BlowSeenPayload.class, BlowSeenPayload::read);
         ModNetwork.setTransport(new Transport());
     }
 

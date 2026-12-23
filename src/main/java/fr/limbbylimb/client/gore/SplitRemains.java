@@ -13,6 +13,8 @@ import fr.limbbylimb.client.render.Poses;
 import fr.limbbylimb.grab.GrabTuning;
 import fr.limbbylimb.limb.BodyKind;
 import fr.limbbylimb.limb.Limb;
+import fr.limbbylimb.limb.LimbTuning;
+import fr.limbbylimb.ragdoll.Blow;
 import fr.limbbylimb.ragdoll.level.LevelWorld;
 import fr.limbbylimb.ragdoll.level.Pushers;
 import net.minecraft.client.Minecraft;
@@ -44,6 +46,7 @@ import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * The two halves of a body split in half (client only), from the moment they are free of each other
@@ -284,6 +287,48 @@ public final class SplitRemains {
         half.ragdoll.ragdoll.tick(new LevelWorld(level), Pushers.in(level, around));
         half.ragdoll.ticked();
         if (!half.ragdoll.isStill()) half.settled = false;
+    }
+
+    /** A half ({@code side}, 1: the left one) a line meets, and where. */
+    public record Aimed(LivingEntity body, float side, Blow.Aim aim) {}
+
+    /** The first half the line of {@code reach} from {@code from} along {@code way} meets, or null. */
+    @Nullable
+    public static Aimed aim(Vec3 from, Vec3 way, double reach) {
+        Aimed nearest = null;
+        for (Body body : BODIES) {
+            if (isSinking(body)) continue;
+            for (Half half : body.halves) {
+                Blow.Aim aim = half.ragdoll.ragdoll.aim(from.x, from.y, from.z, way.x, way.y, way.z, nearest == null ? reach : nearest.aim().distance(), LimbTuning.BLOW_MARGIN);
+                if (aim != null) nearest = new Aimed(body.entity, half.side, aim);
+            }
+        }
+        return nearest;
+    }
+
+    /** The half {@code side} of {@code owner} nearest to {@code at}, if there is one, takes {@code blow}; returns whose it was. */
+    @Nullable
+    public static LivingEntity strike(UUID owner, float side, Vec3 at, Blow blow) {
+        Half nearest = null;
+        Body whose = null;
+        double distance = Double.MAX_VALUE;
+        for (Body body : BODIES) {
+            Half half = body.entity.getUUID().equals(owner) && !isSinking(body) ? body.half(side) : null;
+            if (half == null) continue;
+            double away = half.ragdoll.center(1.0).distanceSquared(at.x, at.y, at.z);
+            if (away >= distance) continue;
+            nearest = half;
+            whose = body;
+            distance = away;
+        }
+        if (nearest == null) return null;
+        nearest.ragdoll.ragdoll.strike(blow);
+        nearest.settled = false;
+        return whose.entity;
+    }
+
+    private static boolean isSinking(Body body) {
+        return ticks - body.born > GoreTuning.SPLIT_REMAINS_TICKS - GoreTuning.SPLIT_SINK_TICKS;
     }
 
     /** It lands, then thuds each time it falls again. */

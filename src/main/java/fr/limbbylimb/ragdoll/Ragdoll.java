@@ -254,6 +254,66 @@ public final class Ragdoll {
         }
     }
 
+    /**
+     * Where the line from {@code (x, y, z)} along the unit vector {@code (wayX, wayY, wayZ)} first meets one of its boxes, each grown
+     * by {@code margin}, within {@code reach}; null if it does not.
+     */
+    public Blow.Aim aim(double x, double y, double z, double wayX, double wayY, double wayZ, double reach, double margin) {
+        Blow.Aim nearest = null;
+        for (int i = 0; i < boxes.size(); i++) {
+            RigidBox box = boxes.get(i);
+            double distance = box.meets(x, y, z, wayX, wayY, wayZ, margin);
+            if (distance > (nearest == null ? reach : nearest.distance())) continue;
+            nearest = new Blow.Aim(i, distance, x + wayX * distance - box.x, y + wayY * distance - box.y, z + wayZ * distance - box.z);
+        }
+        return nearest;
+    }
+
+    /**
+     * Someone strikes it: it leaves the way of the blow, off to the side it was not struck on, turning about where it was, the slower
+     * the heavier it all is; what lies on the ground skids or flies off rather than into it.
+     */
+    public void strike(Blow blow) {
+        if (!blow.isSound() || blow.box() < 0 || blow.box() >= boxes.size()) return;
+        wake();
+        hauled = 0;
+        RigidBox struck = boxes.get(blow.box());
+        double whole = 0.0;
+        double x0 = 0.0;
+        double z0 = 0.0;
+        for (RigidBox box : boxes) {
+            double mass = 1.0 / box.inverseMass;
+            whole += mass;
+            x0 += box.x * mass;
+            z0 += box.z * mass;
+        }
+        // Where it is struck, across the way of the blow, from the middle of it all: from -1, its one end, to 1, its other.
+        double flat = Math.sqrt(blow.wayX() * blow.wayX() + blow.wayZ() * blow.wayZ());
+        double toX = flat < 1.0E-3 ? 0.0 : blow.wayX() / flat;
+        double toZ = flat < 1.0E-3 ? 1.0 : blow.wayZ() / flat;
+        double across = 1.0E-6;
+        for (RigidBox box : boxes) {
+            across = Math.max(across, Math.abs((box.x - x0 / whole) * toZ - (box.z - z0 / whole) * toX) + Math.abs(toZ) * box.hull.reach[0] + Math.abs(toX) * box.hull.reach[2]);
+        }
+        double at = (struck.x + blow.offX() - x0 / whole) * toZ - (struck.z + blow.offZ() - z0 / whole) * toX;
+        double glance = -RagdollTuning.BLOW_GLANCE * Math.max(-1.0, Math.min(1.0, at / across));
+        double wayX = toX + glance * toZ;
+        double wayZ = toZ - glance * toX;
+        double length = Math.max(1.0E-6, Math.sqrt(wayX * wayX + wayZ * wayZ));
+        double lightness = 1.0 / (1.0 + whole / RagdollTuning.BLOW_WEIGHT);
+        double wayY = Math.max(0.0, blow.wayY()) + RagdollTuning.BLOW_UP * lightness;
+        double speed = RagdollTuning.BLOW_SPEED * blow.strength() * lightness;
+        double x = wayX / length * speed;
+        double y = wayY * speed;
+        double z = wayZ / length * speed;
+        for (RigidBox box : boxes) box.push(x * RagdollTuning.BLOW_SPREAD, y * RagdollTuning.BLOW_SPREAD, z * RagdollTuning.BLOW_SPREAD);
+        double rest = (1.0 - RagdollTuning.BLOW_SPREAD) * whole;
+        double most = RagdollTuning.BLOW_JOLT * blow.strength() / struck.inverseMass / Math.max(1.0E-6, speed);
+        double given = Math.min(rest, most);
+        double lever = RagdollTuning.BLOW_SPIN;
+        struck.kick(blow.offX() * lever, blow.offY() * lever, blow.offZ() * lever, x * given, y * given, z * given);
+    }
+
     /** Whether they walk into {@code box}: not behind them already. */
     private static boolean isInTheWay(Pusher pusher, RigidBox box, double wayX, double wayZ) {
         if (!touches(pusher, box)) return false;

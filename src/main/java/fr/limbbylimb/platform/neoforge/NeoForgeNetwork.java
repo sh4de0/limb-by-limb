@@ -1,5 +1,7 @@
 package fr.limbbylimb.platform.neoforge;
 
+import fr.limbbylimb.network.BlowPayload;
+import fr.limbbylimb.network.BlowSeenPayload;
 import fr.limbbylimb.network.GrabActionPayload;
 import fr.limbbylimb.network.GrabStatePayload;
 import fr.limbbylimb.network.LimbStatePayload;
@@ -26,6 +28,8 @@ final class NeoForgeNetwork {
         toServer(registrar, GrabActionPayload.TYPE, GrabActionPayload.STREAM_CODEC);
         toClient(registrar, LimbStatePayload.TYPE, LimbStatePayload.STREAM_CODEC);
         toClient(registrar, GrabStatePayload.TYPE, GrabStatePayload.STREAM_CODEC);
+        toServer(registrar, BlowPayload.TYPE, BlowPayload.STREAM_CODEC);
+        toClient(registrar, BlowSeenPayload.TYPE, BlowSeenPayload.STREAM_CODEC);
         ModNetwork.setTransport(new Transport());
     }
 

@@ -1,5 +1,7 @@
 package fr.limbbylimb.platform.fabric;
 
+import fr.limbbylimb.network.BlowPayload;
+import fr.limbbylimb.network.BlowSeenPayload;
 import fr.limbbylimb.network.GrabActionPayload;
 import fr.limbbylimb.network.GrabStatePayload;
 import fr.limbbylimb.network.LimbStatePayload;
@@ -35,8 +37,11 @@ final class FabricNetwork {
         toServer(GrabActionPayload.TYPE, GrabActionPayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(LimbStatePayload.TYPE, LimbStatePayload.STREAM_CODEC);
         PayloadTypeRegistry.playS2C().register(GrabStatePayload.TYPE, GrabStatePayload.STREAM_CODEC);
+        toServer(BlowPayload.TYPE, BlowPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(BlowSeenPayload.TYPE, BlowSeenPayload.STREAM_CODEC);
         //?} else {
         /*toServer(GrabActionPayload.ID, GrabActionPayload::read);
+        toServer(BlowPayload.ID, BlowPayload::read);
         *///?}
         ModNetwork.setTransport(new Transport());
     }

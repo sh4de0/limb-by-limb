@@ -1,5 +1,6 @@
 package fr.limbbylimb.limb;
 
+import fr.limbbylimb.ragdoll.Blow;
 import fr.limbbylimb.ragdoll.Pusher;
 import fr.limbbylimb.ragdoll.RagdollWorld;
 import org.joml.Quaternionf;
@@ -42,9 +43,10 @@ public final class LimbPrediction {
     /** The last word it was put right to: not twice to the same, it may settle a hair off it each time. */
     private int rightedTo = -1;
 
-    /** By {@link #ticks}: how it ended each, and who pushed it. */
+    /** By {@link #ticks}: how it ended each, who pushed it, and how its player struck it. */
     private final LimbState[] past = new LimbState[REMEMBERED];
     private final List<List<Pusher>> pastPushers = new ArrayList<>(Collections.nCopies(REMEMBERED, List.<Pusher>of()));
+    private final List<List<Blow>> pastBlows = new ArrayList<>(Collections.nCopies(REMEMBERED, List.<Blow>of()));
 
     /** How far from its place, its turn and its bend it is drawn, at the start and the end of this tick. */
     private final Vector3d offsetBefore = new Vector3d();
@@ -122,7 +124,7 @@ public final class LimbPrediction {
         body.set(said);
         past[(ticks - since) % REMEMBERED] = said;
         for (int tick = ticks - since + 1; tick <= ticks; tick++) {
-            body.tick(world, pastPushers.get(tick % REMEMBERED));
+            body.tick(world, pastPushers.get(tick % REMEMBERED), pastBlows.get(tick % REMEMBERED));
             past[tick % REMEMBERED] = body.state();
         }
         drawFrom(drawnAt, drawnTurn, 1.0F);
@@ -135,12 +137,18 @@ public final class LimbPrediction {
 
     /** It has had its tick, {@code pushers} about, {@code touched} by them, {@code kicked}: for the first time in a while; it {@code fellAsleep}. */
     public void ticked(List<Pusher> pushers, boolean touched, boolean kicked, boolean fellAsleep) {
+        ticked(pushers, List.of(), touched, kicked, fellAsleep);
+    }
+
+    /** The same, its player having struck {@code blows} on it. */
+    public void ticked(List<Pusher> pushers, List<Blow> blows, boolean touched, boolean kicked, boolean fellAsleep) {
         ticks++;
         past[ticks % REMEMBERED] = body.state();
         pastPushers.set(ticks % REMEMBERED, pushers);
+        pastBlows.set(ticks % REMEMBERED, blows);
         if (touched) touchedAt = ticks;
         // Heard of just before it is felt here, it is the same one.
-        if (kicked && waitingSince < 0 && ticks - heardAt > LimbTuning.KICK_APART) waitingSince = ticks;
+        if (waitingSince < 0 && (!blows.isEmpty() || kicked && ticks - heardAt > LimbTuning.KICK_APART)) waitingSince = ticks;
         unsure |= fellAsleep && rightedTo != toldAt;
     }
 

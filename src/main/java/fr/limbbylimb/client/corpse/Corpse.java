@@ -4,6 +4,8 @@ import fr.limbbylimb.client.gore.GoreTuning;
 import fr.limbbylimb.limb.BodyKind;
 import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.limb.LimbBodies;
+import fr.limbbylimb.limb.LimbTuning;
+import fr.limbbylimb.ragdoll.Blow;
 import fr.limbbylimb.ragdoll.Pusher;
 import fr.limbbylimb.ragdoll.Ragdoll;
 import fr.limbbylimb.ragdoll.RigidBox;
@@ -129,6 +131,15 @@ public final class Corpse {
         if (ragdoll.impact() < CorpseTuning.THUD_SPEED || lived - thudAt < CorpseTuning.THUD_EVERY) return 0.0;
         thudAt = lived;
         return ragdoll.impact();
+    }
+
+    /** Where a line meets it: as {@link Ragdoll#aim}; null if it is sinking. */
+    Blow.@Nullable Aim aim(Vec3 from, Vec3 way, double reach) {
+        return isSinking() ? null : ragdoll.aim(from.x, from.y, from.z, way.x, way.y, way.z, reach, LimbTuning.BLOW_MARGIN);
+    }
+
+    void strike(Blow blow) {
+        if (!isSinking()) ragdoll.strike(blow);
     }
 
     private void advance(ClientLevel level, List<Pusher> pushers, double ticks) {
