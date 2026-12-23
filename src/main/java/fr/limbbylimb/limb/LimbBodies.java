@@ -2,6 +2,7 @@ package fr.limbbylimb.limb;
 
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.monster.AbstractIllager;
 import net.minecraft.world.entity.monster.AbstractSkeleton;
@@ -11,6 +12,7 @@ import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.monster.piglin.AbstractPiglin;
 import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Vector3fc;
 
 /**
  * Which entities can lose their limbs, and what they are made of: those built like a player (a head, a
@@ -41,6 +43,7 @@ public final class LimbBodies {
         *///?}
         if (entity instanceof AbstractSkeleton) return BodyKind.BONE;
         if (entity instanceof ArmorStand) return BodyKind.WOOD;
+        if (entity instanceof IronGolem) return BodyKind.IRON;
         if (entity instanceof Zombie || entity instanceof Giant || entity instanceof AbstractPiglin || entity instanceof AbstractIllager
                 || entity instanceof EnderMan) {
             return BodyKind.FLESH;
@@ -50,6 +53,7 @@ public final class LimbBodies {
 
     /** How {@code entity}, which can lose its limbs, is built. */
     public static BodyPlan plan(Entity entity) {
+        if (entity instanceof IronGolem) return BodyPlan.GOLEM;
         return BodyPlan.HUMANOID;
     }
 
@@ -57,6 +61,7 @@ public final class LimbBodies {
     public static LimbBuild build(Entity entity) {
         if (entity instanceof AbstractSkeleton) return LimbBuild.SKELETON;
         if (entity instanceof EnderMan) return LimbBuild.ENDERMAN;
+        if (entity instanceof IronGolem) return LimbBuild.GOLEM;
         return entity instanceof ArmorStand ? LimbBuild.ARMOR_STAND : LimbBuild.PLAYER;
     }
 
@@ -64,14 +69,20 @@ public final class LimbBodies {
         return kind(entity) != null;
     }
 
-    /** Whether a player can grab {@code entity} and hold it up: any body that can lose its limbs, but the giant. */
+    /** Whether a player can grab {@code entity} (hold it up, or climb on it: {@link BodyPlan#hold}): any body that can lose its limbs, but the giant. */
     public static boolean canBeGrabbed(Entity entity) {
         return canLoseLimbs(entity) && !(entity instanceof Giant);
     }
 
     /** Where the top of {@code entity}'s torso is in its model (pixels, y down): 0, but for the endermen, taller. */
     public static float torsoTop(Entity entity) {
+        if (entity instanceof IronGolem) return GolemBody.TORSO_TOP;
         return (entity instanceof EnderMan) ? ENDERMAN_TORSO_TOP : 0.0F;
+    }
+
+    /** Where {@code limb} of {@code entity} hangs in its model (pixels): a player's, but for the iron golem's own. */
+    public static Vector3fc pivot(Entity entity, Limb limb) {
+        return entity instanceof IronGolem ? GolemBody.pivot(limb) : limb.pivot();
     }
 
     /**

@@ -27,6 +27,8 @@ import org.joml.Quaternionfc;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
+import java.util.Arrays;
+
 /**
  * One frame of a grab, worked out from the hold ({@link GrabClient.Hold}) and the two players at the
  * frame's partial tick, the same way for the grabber's model and the held player's (so the hands land
@@ -61,7 +63,7 @@ public final class GrabScene {
     final boolean[] posed = new boolean[LIMBS];
     final Vector3f[] rotation = new Vector3f[LIMBS];
     final float[] stretch = new float[LIMBS];
-    /** The grabber's hands: where each goes (world) and how much it follows that (indexed by {@link Limb#ordinal()}, arms only). */
+    /** The grabber's hands: where each goes (world) and how much it follows that (indexed by {@link Limb#ordinal()}; their feet too, climbing). */
     final Vec3[] handTarget = new Vec3[LIMBS];
     final float[] handWeight = new float[LIMBS];
     /** The grabber's hands in the grabber's model pixels, kept by the hold to let go smoothly. */
@@ -94,9 +96,12 @@ public final class GrabScene {
     Vec3 limbTearPoint;
     /** The limb as the pull held it when it went, which its severed twin goes on from. */
     @Nullable
-    private Quaternionf snappedTurn;
+    Quaternionf snappedTurn;
     @Nullable
-    private Vector3f snappedOffset;
+    Vector3f snappedOffset;
+    /** Where it hung; null: where a player's limb does. */
+    @Nullable
+    Vector3fc snappedPivot;
     /** A head being torn off, or off and still in the hand; null when there is none. */
     @Nullable
     HeadTear headTear;
@@ -105,20 +110,75 @@ public final class GrabScene {
     Vec3 letDown;
     /** How far the grabber turns with the throw of a head (degrees). */
     float grabberTurn;
+    /** Climbing ({@link ClimbScene}): how the grabber is placed on the body, how far they have got there (0 to 1), and their feet's own place. */
+    @Nullable
+    HeldFrame climber;
+    float climberWeight;
+    @Nullable
+    Vec3 climberFeet;
+    /** Each of the grabber's arms' own length; null: {@link #armScale} for both. */
+    final float[] armLength = new float[LIMBS];
+    /** Which way the grabber's knees point, their feet held (model space); null: as anyone's. */
+    final Vector3f[] knees = new Vector3f[LIMBS];
+    /** How much each limb of the held body follows its pose here, of what the body does ({@link #heldWeight}). */
+    final float[] limbWeight = new float[LIMBS];
+    /** A head without a spine torn off, held up: where its neck is and its turn (held body's model pixels). */
+    @Nullable
+    OffHead offHead;
     /** How far the grabber braces, feet apart (0 to 1), the foot on their right in front or not. */
     float brace;
     boolean rightFootFirst;
 
-    private GrabScene(boolean holdsBody, HeldFrame heldFrame, float heldWeight, float cameraRoll, float armScale) {
+    /** A torn-off head as its own model space is placed in the body's. */
+    public record OffHead(Vector3fc neck, Quaternionfc turn) {}
+
+    GrabScene(boolean holdsBody, HeldFrame heldFrame, float heldWeight, float cameraRoll, float armScale) {
         this.holdsBody = holdsBody;
         this.heldFrame = heldFrame;
         this.heldWeight = heldWeight;
         this.cameraRoll = cameraRoll;
         this.armScale = armScale;
+        Arrays.fill(armLength, armScale);
+        Arrays.fill(limbWeight, 1.0F);
     }
 
-    public float armScale() {
-        return armScale;
+    /** How long the grabber's {@code arm} is drawn (multiplier of each segment). */
+    public float armScale(Limb arm) {
+        return armLength[arm.ordinal()];
+    }
+
+    /** How the grabber is placed, hanging on to a body they climbed on; null: on their own feet. */
+    @Nullable
+    public HeldFrame climber() {
+        return climber;
+    }
+
+    /** How far they have got on to it (0 to 1). */
+    public float climberWeight() {
+        return climberWeight;
+    }
+
+    /** Where their feet are, whatever view it is seen from (world). */
+    @Nullable
+    public Vec3 climberFeet() {
+        return climberFeet;
+    }
+
+    /** Which way the grabber's {@code leg} bends; null: as anyone's. */
+    @Nullable
+    public Vector3fc knee(Limb leg) {
+        return knees[leg.ordinal()];
+    }
+
+    /** How much {@code limb} of the held body follows its pose here (0 to 1, times {@link #heldWeight}). */
+    public float limbWeight(Limb limb) {
+        return limbWeight[limb.ordinal()];
+    }
+
+    /** The head without a spine the grabber holds up, torn off; null when there is none. */
+    @Nullable
+    public OffHead offHead() {
+        return offHead;
     }
 
     /** The grabber's arms grown by {@code growth} (0 to 1), if the server lets them grow. */
@@ -236,8 +296,8 @@ public final class GrabScene {
      */
     @Nullable
     HeadPlacement snappedLimb(Vector3fc center) {
-        if (limbTear == null || snappedTurn == null || snappedOffset == null) return null;
-        Vector3f at = snappedTurn.transform(new Vector3f(center)).add(limbTear.limb().pivot()).add(snappedOffset);
+        if (snappedTurn == null || snappedOffset == null || limbTear == null && snappedPivot == null) return null;
+        Vector3f at = snappedTurn.transform(new Vector3f(center)).add(snappedPivot != null ? snappedPivot : limbTear.limb().pivot()).add(snappedOffset);
         Quaternionf turn = heldFrame.rotation(new Quaternionf()).mul(FLIP).mul(snappedTurn).mul(FLIP);
         return new HeadPlacement(heldFrame.toWorld(at), turn, heldFrame.scale());
     }
@@ -266,6 +326,7 @@ public final class GrabScene {
 
     /** The grab of {@code hold} at {@code partialTick}; {@code held} may be null once let go (or not seen yet). */
     static GrabScene compute(GrabClient.Hold hold, Player grabber, @Nullable LivingEntity held, float partialTick) {
+        if (hold.climb != null) return ClimbScene.compute(hold, hold.climb, grabber, held, partialTick);
         float now = GrabClient.time(partialTick);
         Vec3 grabberFeet = drawnFeet(grabber, partialTick);
         float grabberYaw = viewYaw(grabber, partialTick);
@@ -421,7 +482,7 @@ public final class GrabScene {
     }
 
     /** Poses the limb of {@code tear}, what holds it to the body turned by {@code stump}; returns the limb's own turn. */
-    private Quaternionf pose(LimbTear tear, Quaternionf stump) {
+    Quaternionf pose(LimbTear tear, Quaternionf stump) {
         int i = tear.limb().ordinal();
         Quaternionf piece = tear.pieceTurn(stump);
         rotation[i] = piece.getEulerAnglesZYX(new Vector3f());
@@ -732,18 +793,18 @@ public final class GrabScene {
     }
 
     /** How far the first-person body of {@code player} is drawn from their place (zero for anyone else, or in third person). */
-    private static Vec3 viewShift(Player player) {
+    static Vec3 viewShift(Player player) {
         return player == Minecraft.getInstance().player ? BodyView.shift() : Vec3.ZERO;
     }
 
     /** Whether the frame is seen through {@code body}'s own eyes. */
-    private static boolean isOwnEyes(LivingEntity body) {
+    static boolean isOwnEyes(LivingEntity body) {
         Minecraft mc = Minecraft.getInstance();
         return body == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson();
     }
 
     /** Where the renderer puts {@code player}'s feet this frame (from {@code xOld}, which is not always {@code xo}). */
-    private static Vec3 drawnFeet(Entity player, float partialTick) {
+    static Vec3 drawnFeet(Entity player, float partialTick) {
         return new Vec3(Mth.lerp(partialTick, player.xOld, player.getX()), Mth.lerp(partialTick, player.yOld, player.getY()),
                 Mth.lerp(partialTick, player.zOld, player.getZ()));
     }

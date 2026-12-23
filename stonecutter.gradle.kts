@@ -41,6 +41,8 @@ stonecutter parameters {
         string(mc26) { replace("import net.minecraft.world.level.BlockAndTintGetter;", "import net.minecraft.client.renderer.block.BlockAndTintGetter;") }
         // Mobs moved into packages of their own (and the enderman lost its capital M).
         string(mc26) { replace("import net.minecraft.world.entity.animal.Chicken;", "import net.minecraft.world.entity.animal.chicken.Chicken;") }
+        string(mc26) { replace("import net.minecraft.world.entity.animal.IronGolem;", "import net.minecraft.world.entity.animal.golem.IronGolem;") }
+        string(mc26) { replace("import net.minecraft.client.model.IronGolemModel;", "import net.minecraft.client.model.animal.golem.IronGolemModel;") }
         string(mc26) { replace("import net.minecraft.world.entity.animal.horse.AbstractHorse;", "import net.minecraft.world.entity.animal.equine.AbstractHorse;") }
         string(mc26) { replace("import net.minecraft.world.entity.npc.AbstractVillager;", "import net.minecraft.world.entity.npc.villager.AbstractVillager;") }
         string(mc26) { replace("import net.minecraft.world.entity.monster.EnderMan;", "import net.minecraft.world.entity.monster.Enderman;") }

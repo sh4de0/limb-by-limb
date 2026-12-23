@@ -213,7 +213,7 @@ public final class NeckTearRenderer {
                 float gap = -head.m31() - HeadTear.NECK_LENGTH;
                 new SkinStrips(onBody, skin, 0.0F, above, below, gap, body.gore(), null).add(SKIN_FROM, SKIN_TO, seed * 31 + 11, tear::brokenFor);
             }
-            if (tear.kind().isAlive()) spine(body, head, poseStack, target);
+            if (tear.kind().hasSpine()) spine(body, head, poseStack, target);
         }
         // Bone and wood splinter in their own dry colours, whatever the gore setting.
         List<TornMesh.Quad> strands = body.gore() || !flesh ? new ArrayList<>() : onBody;
@@ -230,6 +230,7 @@ public final class NeckTearRenderer {
         LimbTearRenderer.easedOut(body, RenderType.entityTranslucent(body.texture()), skin, box, Math.max(0.0F, out), LimbTearRenderer.soaked(tear.opening()),
                 true, poseStack, target);
         LimbTearRenderer.easedOut(body, wound, mesh.quads(TornMesh.Layer.BREAK), box, Math.max(0.0F, out), 1.0F, true, poseStack, target);
+        Embers.draw(target, poseStack, mesh, mesh.isStump(), body.light(), body.overlay());
         if (body.gore()) LimbTearRenderer.easedOut(body, wound, mesh.quads(TornMesh.Layer.GORE), box, out, 1.0F, true, poseStack, target);
     }
 
@@ -255,7 +256,7 @@ public final class NeckTearRenderer {
         if (kind != BodyKind.FLESH) {
             for (int i = 0; i < SPLINTERS; i++) {
                 float snaps = i == SPLINTERS - 1 ? LAST : 0.7F + 0.3F * (i + random.nextFloat()) / (SPLINTERS - 1);
-                strands.add(strand(half, random, SPLINTER, 0.0F, snaps, kind == BodyKind.BONE ? GoreMaterial.BONE_DRY : GoreMaterial.WOOD_RAW, fromHead));
+                strands.add(strand(half, random, SPLINTER, 0.0F, snaps, splinter(kind), fromHead));
             }
             return strands;
         }
@@ -275,6 +276,14 @@ public final class NeckTearRenderer {
                     GoreMaterial.DISC, fromHead));
         }
         return strands;
+    }
+
+    private static GoreMaterial splinter(BodyKind kind) {
+        return switch (kind) {
+            case BONE -> GoreMaterial.BONE_DRY;
+            case IRON -> GoreMaterial.IRON_RAW;
+            default -> GoreMaterial.WOOD_RAW;
+        };
     }
 
     /** A strand from somewhere near the neck's sides to about the same place across the tear. */

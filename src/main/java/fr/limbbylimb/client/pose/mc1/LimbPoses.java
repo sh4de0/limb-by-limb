@@ -43,7 +43,11 @@ public final class LimbPoses {
         GrabPose grab = GrabPose.of(frame);
         for (Limb arm : new Limb[] {Limb.RIGHT_ARM, Limb.LEFT_ARM}) {
             Vec3 hand = grab.handTarget(arm);
-            if (hand != null) pose.aim(arm, hand, grab.handWeight(arm), grab.armScale());
+            if (hand != null) pose.aim(arm, hand, grab.handWeight(arm), grab.armScale(arm));
+        }
+        for (Limb leg : new Limb[] {Limb.RIGHT_LEG, Limb.LEFT_LEG}) {
+            Vec3 foot = grab.handTarget(leg);
+            if (foot != null) pose.brace(leg, foot, grab.handWeight(leg), grab.knee(leg));
         }
         // The walk's phase as LivingEntityRenderer.render gives it to the model.
         float walkPosition = !player.isPassenger() && player.isAlive() ? player.walkAnimation.position(partialTick) : 0.0F;

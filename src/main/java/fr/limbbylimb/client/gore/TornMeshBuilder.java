@@ -2,6 +2,7 @@ package fr.limbbylimb.client.gore;
 
 import fr.limbbylimb.limb.BodyKind;
 import fr.limbbylimb.limb.Limb;
+import fr.limbbylimb.limb.LimbBuild;
 import fr.limbbylimb.limb.SeveredLimb;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
@@ -25,7 +26,7 @@ import java.util.stream.IntStream;
 final class TornMeshBuilder extends TornFaces {
 
     /** What a column is made of. */
-    private enum Matter { SKIN, FAT, MUSCLE, GROOVE, LIP, HOLE }
+    private enum Matter { SKIN, FAT, MUSCLE, GROOVE, LIP, HOLE, EMBER }
 
     /** Where the spine runs through the neck (model pixels): the columns it leaves a hole in, if the neck is this wide. */
     private static final float SPINE_HOLE_NECK = 3.0F;
@@ -122,11 +123,11 @@ final class TornMeshBuilder extends TornFaces {
             length = part == TornMesh.Part.STUMP ? tearY - top : bottom - tearY;
             skin = box.skin();
             sleeve = box.outer();
-            if (part == TornMesh.Part.SEVERED && kind != BodyKind.WOOD) jointY = box.jointY(limb);
+            if (part == TornMesh.Part.SEVERED && kind.bends()) jointY = box.jointY(limb);
         }
         x1 = x0 + width;
         jointT = bottom - jointY;
-        spineHole = head && width >= SPINE_HOLE_NECK;
+        spineHole = head && width >= SPINE_HOLE_NECK && kind.hasSpine();
         hidden = part == TornMesh.Part.STUMP && limb.isArm() ? (limb.isRight() ? Side.X_MAX : Side.X_MIN) : null;
         columnsX = Math.max(1, Math.round(width / CELL));
         columnsZ = Math.max(1, Math.round((z1 - z0) / CELL));
@@ -139,7 +140,7 @@ final class TornMeshBuilder extends TornFaces {
         outOfJoint = kind == BodyKind.FLESH && !head && hasInside() && outOfJoint(limb, key.seed());
         Vector3f center;
         if (head) {
-            center = part == TornMesh.Part.SEVERED ? new Vector3f(SeveredLimb.HEAD_CENTER) : new Vector3f(0.0F, -length / 2.0F, 0.0F);
+            center = part == TornMesh.Part.SEVERED ? new Vector3f(0.0F, kind == BodyKind.IRON ? LimbBuild.GOLEM.headMiddle() : SeveredLimb.HEAD_CENTER.y(), 0.0F) : new Vector3f(0.0F, -length / 2.0F, 0.0F);
         } else {
             center = new Vector3f((x0 + x1) / 2.0F, part == TornMesh.Part.STUMP ? (top + tearY) / 2.0F : (tearY + bottom) / 2.0F, (z0 + z1) / 2.0F);
         }
@@ -172,10 +173,16 @@ final class TornMeshBuilder extends TornFaces {
             case FLESH -> tearFlesh();
             case BONE -> snapBone();
             case WOOD -> splinterWood();
+            case IRON -> tearIron();
         }
         if (gore) soak();
         boolean collar = head && part == TornMesh.Part.STUMP;
         if (kind == BodyKind.FLESH && !collar) flaps();
+        if (kind == BodyKind.IRON) {
+            wounds = TornMesh.Layer.BREAK;
+            plates();
+            if (!coarse) vines();
+        }
         if (coarse) level();
         for (int i = 0; i + 1 < groupsX.length; i++) ends(groupsX[i], groupsX[i + 1]);
         for (Side side : AROUND) {
@@ -401,6 +408,80 @@ final class TornMeshBuilder extends TornFaces {
         }
     }
 
+    /**
+     * Iron torn open: a shell of plate, its edge jagged, drawn out in tongues here and there; dark behind it; and in the middle the
+     * cast core, broken short, with the ember of what moves it in a crack round it.
+     */
+    private void tearIron() {
+        tearRing(head ? GoreTuning.IRON_NECK_JAG : GoreTuning.IRON_JAG);
+        List<int[]> ring = ringOrder();
+        for (int p = 0; p < ring.size(); p++) {
+            if (random.nextFloat() > 0.16F) continue;
+            int[] cell = ring.get(p);
+            int[] next = ring.get((p + 1) % ring.size());
+            float tongue = snap(between(0.5F, head ? 0.5F * GoreTuning.IRON_TONGUE : GoreTuning.IRON_TONGUE));
+            columns[cell[0]][cell[1]] += tongue;
+            columns[next[0]][next[1]] = columns[cell[0]][cell[1]] - CELL;
+        }
+        float middleX = columnsX / 2.0F;
+        float middleZ = columnsZ / 2.0F;
+        for (int i = 1; i < columnsX - 1; i++) {
+            for (int k = 1; k < columnsZ - 1; k++) {
+                float away = Math.max(Math.abs(i + 0.5F - middleX) / middleX, Math.abs(k + 0.5F - middleZ) / middleZ);
+                float core = GoreTuning.IRON_CORE_SHARE;
+                if (away < core) {
+                    columns[i][k] = Math.max(CELL, length + snap(between(-CELL, GoreTuning.IRON_CORE_OUT)));
+                    matters[i][k] = Matter.MUSCLE;
+                    grains[i][k] = 5;
+                } else {
+                    boolean ember = away < core + 2.2F / Math.min(columnsX, columnsZ) && random.nextFloat() < 0.8F;
+                    columns[i][k] = Math.max(CELL, length - GoreTuning.IRON_HOLLOW + (ember ? CELL : snap(between(0.0F, CELL))));
+                    matters[i][k] = ember ? Matter.EMBER : Matter.HOLE;
+                }
+            }
+        }
+    }
+
+    /** Pieces of plate bent out of the tear, stiffly, their raw inside showing. */
+    private void plates() {
+        for (int f = 0; f < GoreTuning.IRON_FLAPS; f++) {
+            Side side = AROUND[(f + random.nextInt(2)) % AROUND.length];
+            int count = side.isAlongZ() ? columnsZ : columnsX;
+            int width = Math.min(count, 2 + random.nextInt(4));
+            int start = random.nextInt(count - width + 1);
+            float length = between(GoreTuning.IRON_FLAP_MIN, GoreTuning.IRON_FLAP_MAX) * (head ? 0.6F : 1.0F);
+            float lean = between(0.35F, 0.8F);
+            if (side == hidden) continue;
+            float root = Float.MAX_VALUE;
+            for (int p = start; p < start + width; p++) {
+                if (flapped[side.ordinal()][p]) root = -1.0F;
+                root = Math.min(root, skinEndAt(side, p));
+            }
+            if (root < CELL) continue;
+            for (int p = start; p < start + width; p++) {
+                flapped[side.ordinal()][p] = true;
+                int[] cell = ringCell(side, p);
+                columns[cell[0]][cell[1]] = root;
+            }
+            float from = (side.isAlongZ() ? z0 : x0) + start * CELL;
+            strip(side, from, from + width * CELL, root, OVER, SHELL + OVER, 2, length / 2.0F, lean, between(0.1F, 0.35F), Look.SKIN, GoreMaterial.IRON_RAW);
+        }
+    }
+
+    /** The vines that grew over it, torn, hanging from the edge. */
+    private void vines() {
+        for (int v = 0; v < GoreTuning.VINES; v++) {
+            Side side = AROUND[random.nextInt(AROUND.length)];
+            int count = side.isAlongZ() ? columnsZ : columnsX;
+            int at = random.nextInt(count);
+            float length = between(GoreTuning.VINE_MIN, GoreTuning.VINE_MAX) * (head ? 0.4F : 1.0F);
+            float curl = between(-0.15F, 0.3F);
+            if (side == hidden) continue;
+            float from = (side.isAlongZ() ? z0 : x0) + at * CELL;
+            strip(side, from, from + CELL, Math.max(0.0F, skinEndAt(side, at) - 1.0F), 0.2F, 0.18F, 4, (length + 1.0F) / 4.0F, 0.1F, curl, Look.BREAK, GoreMaterial.VINE);
+        }
+    }
+
     /** Wood torn along its grain: every column a splinter of its own length, a few far longer. */
     private void splinterWood() {
         for (int i = 0; i < columnsX; i++) {
@@ -471,7 +552,7 @@ final class TornMeshBuilder extends TornFaces {
             float zb = z0 + to * CELL;
             grain = grains[i][k];
             if (kind != BodyKind.FLESH) {
-                GoreMaterial broken = matter == Matter.HOLE ? GoreMaterial.MARROW_DRY : fresh();
+                GoreMaterial broken = broken(matter);
                 // Out to its sides where they show: those stand off the skin a little.
                 boolean lowerBefore = false;
                 boolean lowerAfter = false;
@@ -480,7 +561,7 @@ final class TornMeshBuilder extends TornFaces {
                     lowerAfter |= columnAt(nextRow, p) < end;
                 }
                 boxFace(Side.END, lowerBefore ? xa - OVER : xa, lowerAfter ? xb + OVER : xb, end, end + OVER,
-                        columnAt(i, k - 1) < end ? za - OVER : za, columnAt(i, to) < end ? zb + OVER : zb, Look.BREAK, broken, null, shade);
+                        columnAt(i, k - 1) < end ? za - OVER : za, columnAt(i, to) < end ? zb + OVER : zb, matter == Matter.EMBER ? Look.GLOW : Look.BREAK, broken, null, matter == Matter.EMBER ? 1.0F : shade);
             } else if (gore) {
                 float lit = matter == Matter.GROOVE ? shade * 0.75F : matter == Matter.MUSCLE ? shade * GoreTuning.MUSCLE_SHADE : shade;
                 boxFace(Side.END, xa, xb, end, end, za, zb, Look.GORE, endOf(matter), null, lit);
@@ -498,7 +579,7 @@ final class TornMeshBuilder extends TornFaces {
             case MUSCLE -> GoreMaterial.MUSCLE_END;
             case GROOVE -> GoreMaterial.FLESH_DARK;
             case LIP -> GoreMaterial.CARTILAGE;
-            case HOLE -> GoreMaterial.CAVITY;
+            case HOLE, EMBER -> GoreMaterial.CAVITY;
         };
     }
 
@@ -560,7 +641,7 @@ final class TornMeshBuilder extends TornFaces {
 
     private void step(Side side, float neighbour, float xa, float xb, float za, float zb, float end, Matter matter) {
         if (kind != BodyKind.FLESH) {
-            boxFace(side, xa - OVER, xb + OVER, neighbour, end + OVER, za - OVER, zb + OVER, Look.BREAK, fresh(), null, 0.8F);
+            boxFace(side, xa - OVER, xb + OVER, neighbour, end + OVER, za - OVER, zb + OVER, Look.BREAK, kind == BodyKind.IRON ? broken(matter == Matter.SKIN ? Matter.HOLE : matter) : fresh(), null, 0.8F);
             return;
         }
         Look look = gore ? Look.GORE : Look.PLAIN;
@@ -632,7 +713,22 @@ final class TornMeshBuilder extends TornFaces {
 
     /** What a broken bone or stick shows, fresh. */
     private GoreMaterial fresh() {
-        return kind == BodyKind.BONE ? GoreMaterial.BONE_DRY : GoreMaterial.WOOD_RAW;
+        return switch (kind) {
+            case BONE -> GoreMaterial.BONE_DRY;
+            case IRON -> GoreMaterial.IRON_RAW;
+            default -> GoreMaterial.WOOD_RAW;
+        };
+    }
+
+    /** What the end of a column of a broken bone, stick or iron shows. */
+    private GoreMaterial broken(Matter matter) {
+        if (kind != BodyKind.IRON) return matter == Matter.HOLE ? GoreMaterial.MARROW_DRY : fresh();
+        return switch (matter) {
+            case HOLE -> GoreMaterial.IRON_HOLLOW;
+            case EMBER -> GoreMaterial.EMBER;
+            case MUSCLE -> GoreMaterial.IRON_CAST;
+            default -> GoreMaterial.IRON_RAW;
+        };
     }
 
     /** How far the blood soaks the skin and the cloth, back from the tear: a wavy front, a few runs further along. */

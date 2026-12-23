@@ -43,6 +43,8 @@ public final class LimbPose {
     private final float[] bend = new float[LIMBS];
     /** How long each limb is drawn while it is posed (multiplier of each segment; a grabber's arms grow). */
     private final float[] lengthScale = new float[LIMBS];
+    /** Which way each limb's joint points, if not as anyone's; null: its {@link #pole}. */
+    private final Vector3fc[] ownPole = new Vector3fc[LIMBS];
     /** Whether each limb's pose was solved for this frame. */
     private final boolean[] solved = new boolean[LIMBS];
     private Vec3 offset = Vec3.ZERO;
@@ -74,6 +76,7 @@ public final class LimbPose {
             present[i] = LimbPresence.isPresent(player, limb);
             weight[i] = 0;
             target[i] = null;
+            ownPole[i] = null;
             lengthScale[i] = 1.0F;
         }
     }
@@ -85,6 +88,12 @@ public final class LimbPose {
         weight[i] = handWeight;
         target[i] = hand;
         lengthScale[i] = armScale;
+    }
+
+    /** A climber's foot, held where it braces: {@code leg}'s end goes to {@code foot} (world) by {@code footWeight}, its knee pointing to {@code knee} (model space). */
+    public void brace(Limb leg, Vec3 foot, float footWeight, Vector3fc knee) {
+        aim(leg, foot, footWeight, 1.0F);
+        ownPole[leg.ordinal()] = knee;
     }
 
     /**
@@ -147,8 +156,9 @@ public final class LimbPose {
 
         Vector3f pivot = vanillaPivot.lerp(limb.pivot(), w, new Vector3f());
         Vector3f reach = aroundPivot(vanillaReach, new Vector3f(modelTarget[i]).sub(limb.pivot()), w);
-        Vector3f pole = vanillaPole.lerp(pole(limb), w, new Vector3f());
-        if (pole.lengthSquared() < 1.0E-6F) pole.set(pole(limb));
+        Vector3fc wanted = ownPole[i] != null ? ownPole[i] : pole(limb);
+        Vector3f pole = vanillaPole.lerp(wanted, w, new Vector3f());
+        if (pole.lengthSquared() < 1.0E-6F) pole.set(wanted);
         TwoBoneIk.Solution solution = TwoBoneIk.solve(limb, axisX, pivot, reach.add(pivot), pole, lengthScale[i]);
         part.setRotation(solution.xRot(), solution.yRot(), solution.zRot());
         part.setPos(pivot.x, pivot.y, pivot.z);

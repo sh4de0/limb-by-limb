@@ -4,6 +4,7 @@ import fr.limbbylimb.client.grab.TearResistance.Kind;
 import fr.limbbylimb.client.grab.TearResistance.Stage;
 import fr.limbbylimb.grab.GrabGeometry;
 import fr.limbbylimb.grab.GrabTuning;
+import fr.limbbylimb.grab.TearTimes;
 import fr.limbbylimb.limb.BodyKind;
 import fr.limbbylimb.limb.Limb;
 import net.minecraft.util.Mth;
@@ -58,7 +59,18 @@ public final class LimbTear {
     private static final TearResistance ARM_BRITTLE = new TearResistance(GrabTuning.ARM_TENSION_TICKS, BRITTLE);
     private static final TearResistance LEG_BRITTLE = new TearResistance(GrabTuning.LEG_TENSION_TICKS, BRITTLE);
 
-    private static final int PULL_START = GrabTuning.TEAR_REACH_TICKS + GrabTuning.TEAR_WINDUP_TICKS;
+    /** Iron holds, groaning, far longer than it takes to give: a rivet, a plate, then the core. */
+    private static final Stage[] IRON = {
+            new Stage(Kind.STRAIN, 5.0F, 0.0F, 0.6F),
+            new Stage(Kind.STRAIN, 9.0F, 0.0F, 1.0F),
+            new Stage(Kind.GIVE, 1.0F, 0.28F, 0.4F),
+            new Stage(Kind.STRAIN, 7.0F, 0.36F, 1.0F),
+            new Stage(Kind.GIVE, 1.0F, 0.66F, 0.45F),
+            new Stage(Kind.STRAIN, 8.0F, 0.78F, 1.0F),
+            new Stage(Kind.GIVE, 1.0F, 1.0F, 0.8F),
+    };
+    private static final TearResistance ARM_IRON = new TearResistance(TearTimes.of(BodyKind.IRON).tension(Limb.RIGHT_ARM), IRON);
+    private static final TearResistance LEG_IRON = new TearResistance(TearTimes.of(BodyKind.IRON).tension(Limb.RIGHT_LEG), IRON);
 
     private final Limb limb;
     private final BodyKind kind;
@@ -93,13 +105,18 @@ public final class LimbTear {
         this.limb = limb;
         this.kind = kind;
         this.sinceSnap = sinceSnap;
-        resistance = kind == BodyKind.FLESH ? (limb.isArm() ? ARM_FLESH : LEG_FLESH) : limb.isArm() ? ARM_BRITTLE : LEG_BRITTLE;
-        pulledFor = since - PULL_START;
+        TearTimes times = TearTimes.of(kind);
+        resistance = switch (kind) {
+            case FLESH -> limb.isArm() ? ARM_FLESH : LEG_FLESH;
+            case IRON -> limb.isArm() ? ARM_IRON : LEG_IRON;
+            default -> limb.isArm() ? ARM_BRITTLE : LEG_BRITTLE;
+        };
+        pulledFor = since - times.pullStart(limb);
         state = resistance.at(Math.max(0.0F, pulledFor));
-        grip = GrabScene.smooth(since / GrabTuning.TEAR_REACH_TICKS);
+        grip = GrabScene.smooth(since / times.reach(limb));
 
         float push = GrabAnimationTuning.WINDUP_PUSH * (pulledFor < 0.0F
-                ? Mth.sin(Mth.HALF_PI * GrabScene.smooth((since - GrabTuning.TEAR_REACH_TICKS) / GrabTuning.TEAR_WINDUP_TICKS))
+                ? Mth.sin(Mth.HALF_PI * GrabScene.smooth((since - times.reach(limb)) / times.windup()))
                 : 1.0F - GrabScene.smooth(pulledFor / GrabAnimationTuning.SLACK_TICKS));
         float strain = state.strain();
         float opening = state.opening();
@@ -128,7 +145,7 @@ public final class LimbTear {
         if (opening <= 0.0F) return;
         // Out of its joint, the limb slips a little aside, and hangs askew.
         float slipped = GrabScene.smooth(opening / GrabAnimationTuning.SLIP_OPENING);
-        Vector3f pull = new Vector3f(GrabGeometry.pullDirection(limb));
+        Vector3f pull = new Vector3f(GrabGeometry.pullDirection(kind, limb));
         Vector3f aside = new Vector3f(pull).cross(0.0F, 0.0F, 1.0F).normalize();
         Vector3f across = new Vector3f(pull).cross(aside).normalize();
         float slip = GrabAnimationTuning.SLIP_MIN + (flesh ? GrabAnimationTuning.JOINT_SLIP : GrabAnimationTuning.CRACK_SLIP) * slipped;
@@ -172,6 +189,7 @@ public final class LimbTear {
 
     /** {@link #gap} just before the limb goes. */
     public float maxGap() {
+        if (kind == BodyKind.IRON) return ClimbAnimationTuning.IRON_GAP;
         if (kind != BodyKind.FLESH) return GrabAnimationTuning.CRACK_GAP;
         return limb.isArm() ? GrabAnimationTuning.ARM_GAP : GrabAnimationTuning.LEG_GAP;
     }

@@ -17,6 +17,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
@@ -70,7 +71,8 @@ public final class TearEffects {
             // Away from a torn arm, towards a missing leg (the body loses its support there); a head jolts it back only.
             if (!limb.isHead()) lean += (limb.isRight() ? 1.0F : -1.0F) * (limb.isArm() ? 1.0F : -0.6F);
         }
-        JOLTS.put(entity.getId(), new Jolt(entity.tickCount, Mth.clamp(lean, -1.0F, 1.0F)));
+        // Iron does not flinch.
+        if (kind != BodyKind.IRON) JOLTS.put(entity.getId(), new Jolt(entity.tickCount, Mth.clamp(lean, -1.0F, 1.0F)));
         if (blood) entity.animateHurt(0.0F);
     }
 
@@ -106,6 +108,11 @@ public final class TearEffects {
                 play(entity, at, SoundEvents.WOOD_BREAK, 1.0F, 0.8F);
                 play(entity, at, SoundEvents.ARMOR_STAND_BREAK, 0.8F, 1.0F);
             }
+            case IRON -> {
+                play(entity, at, SoundEvents.ANVIL_DESTROY, 0.8F, 0.75F);
+                play(entity, at, SoundEvents.IRON_GOLEM_DAMAGE, 1.0F, 0.8F);
+                play(entity, at, SoundEvents.NETHERITE_BLOCK_BREAK, 1.0F, 0.6F);
+            }
         }
     }
 
@@ -118,12 +125,32 @@ public final class TearEffects {
     /** Bits of bone or splinters of wood out of the break, around {@code direction}. */
     private static void shards(LivingEntity entity, Vec3 at, Vec3 direction, BodyKind kind, int count) {
         BlockParticleOption shard = new BlockParticleOption(ParticleTypes.BLOCK,
-                (kind == BodyKind.BONE ? Blocks.BONE_BLOCK : Blocks.OAK_PLANKS).defaultBlockState());
+                shardBlock(kind).defaultBlockState());
+        if (kind == BodyKind.IRON) sparks(entity, at, direction, count);
         for (int i = 0; i < count; i++) {
             Vec3 velocity = direction.scale(GoreTuning.SHARD_SPEED)
                     .add((RANDOM.nextDouble() - 0.5) * GoreTuning.SHARD_SPREAD, RANDOM.nextDouble() * GoreTuning.SHARD_SPREAD,
                             (RANDOM.nextDouble() - 0.5) * GoreTuning.SHARD_SPREAD);
             entity.level().addParticle(shard, at.x, at.y, at.z, velocity.x, velocity.y, velocity.z);
+        }
+    }
+
+    private static Block shardBlock(BodyKind kind) {
+        return switch (kind) {
+            case BONE -> Blocks.BONE_BLOCK;
+            case IRON -> Blocks.IRON_BLOCK;
+            default -> Blocks.OAK_PLANKS;
+        };
+    }
+
+    /** Iron torn from iron: sparks among its splinters. */
+    private static void sparks(LivingEntity entity, Vec3 at, Vec3 direction, int count) {
+        for (int i = 0; i < count; i++) {
+            Vec3 velocity = direction.scale(GoreTuning.SPARK_SPEED * (0.4 + RANDOM.nextDouble()))
+                    .add((RANDOM.nextDouble() - 0.5) * GoreTuning.SPARK_SPREAD, (RANDOM.nextDouble() - 0.3) * GoreTuning.SPARK_SPREAD,
+                            (RANDOM.nextDouble() - 0.5) * GoreTuning.SPARK_SPREAD);
+            entity.level().addParticle(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, velocity.x, velocity.y, velocity.z);
+            if (count >= GoreTuning.SHARDS && i % 7 == 0) entity.level().addParticle(ParticleTypes.LAVA, at.x, at.y, at.z, 0.0, 0.0, 0.0);
         }
     }
 

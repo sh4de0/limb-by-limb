@@ -2,6 +2,7 @@ package fr.limbbylimb.client.corpse;
 
 import com.google.common.collect.Iterables;
 import fr.limbbylimb.client.grab.GrabClient;
+import fr.limbbylimb.client.camera.Quake;
 import fr.limbbylimb.client.limb.LimbPresence;
 import fr.limbbylimb.limb.BodyKind;
 import fr.limbbylimb.limb.Limb;
@@ -209,6 +210,12 @@ public final class Corpses {
 
     private static void thud(ClientLevel level, Corpse corpse) {
         Vec3 at = corpse.pose(0.0F).place;
+        if (Corpse.isStiff(corpse.dead)) {
+            Quake.shake(at, 1.0F);
+            level.playLocalSound(at.x, at.y, at.z, SoundEvents.ANVIL_LAND, SoundSource.NEUTRAL, 0.8F, 0.5F, false);
+            level.playLocalSound(at.x, at.y, at.z, SoundEvents.IRON_GOLEM_DAMAGE, SoundSource.NEUTRAL, 1.0F, 0.6F, false);
+            return;
+        }
         level.playLocalSound(at.x, at.y, at.z, SoundEvents.GENERIC_SMALL_FALL, SoundSource.PLAYERS, 0.8F, 0.7F, false);
     }
 

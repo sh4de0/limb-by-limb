@@ -331,7 +331,7 @@ public final class Blood {
         Limb limb = severed.limb();
         if (limb.isHead()) return HeadPlacement.of(severed, 1.0F).toWorld(new Vector3f(0.0F, limb.tearY(), 0.0F));
         BodyShape.LimbBox box = BodyLooks.of(severed.owner()).shape().limb(limb);
-        float at = severed.bodyKind() == BodyKind.WOOD ? (box.tearY(limb) + box.bottom()) / 2.0F : box.jointY(limb);
+        float at = !severed.bodyKind().bends() ? (box.tearY(limb) + box.bottom()) / 2.0F : box.jointY(limb);
         // Up along the limb (y is down in the model).
         Vector3f toEnd = severed.orientation(1.0F, turn).transform(new Vector3f(0.0F, (at - box.tearY(limb)) * Limb.PIXEL * severed.scale(), 0.0F));
         return SeveredLimbDrawing.place(severed, 1.0F).add(toEnd.x, toEnd.y, toEnd.z);

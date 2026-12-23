@@ -119,6 +119,9 @@ public final class RagdollTuning {
     static final double WAIST_TWIST = 0.6;
     static final double NECK_CONE = 0.8;
     static final double NECK_TWIST = 1.0;
+    static final double RIVET_CONE = 0.5;
+    static final double RIVET_TWIST = 0.12;
+    static final double RIVET_DAMPING = 0.75;
     /** Limp flesh still unfolds, weakly (radians per tick, per tick; the weight of a limb turns it by about 0.13): knees and elbows to this bend. */
     static final double REST_PULL = 0.12;
     static final double REST_SHARE = 0.1;

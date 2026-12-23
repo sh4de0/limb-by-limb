@@ -39,9 +39,9 @@ public final class TornMesh {
     /**
      * Which texture a quad is drawn with: the body's (its limb, or its outer layer) or the gore texture;
      * {@code BREAK}, in the gore texture too, is the pale inside of a broken bone or stick, whatever the
-     * gore setting.
+     * gore setting; {@code GLOW}, what glows in it ({@link Embers}).
      */
-    public enum Layer { SKIN, SLEEVE, GORE, BREAK }
+    public enum Layer { SKIN, SLEEVE, GORE, BREAK, GLOW }
 
     /**
      * A quad: four corners of {x, y, z, u, v} (model pixels; u and v from 0 to 1 over its texture), its
@@ -129,6 +129,10 @@ public final class TornMesh {
     /** Of a torn-off head, only the neck's skin, without the head on it. */
     List<Quad> neck() {
         return quads.get(Layer.SKIN).subList(0, neckQuads);
+    }
+
+    boolean isStump() {
+        return key.part() == Part.STUMP;
     }
 
     public List<Strand> strands() {

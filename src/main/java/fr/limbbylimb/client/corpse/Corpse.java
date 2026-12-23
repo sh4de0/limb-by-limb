@@ -1,6 +1,7 @@
 package fr.limbbylimb.client.corpse;
 
 import fr.limbbylimb.client.gore.GoreTuning;
+import fr.limbbylimb.limb.BodyKind;
 import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.limb.LimbBodies;
 import fr.limbbylimb.ragdoll.Pusher;
@@ -82,12 +83,17 @@ public final class Corpse {
         // The same on every client, and not the same again for a player who dies where they did.
         long seed = dead.getUUID().getLeastSignificantBits() * 31L + earlier * 101L;
         this.boxes = new CorpseRagdoll(measures, pixel, start.stance(measures, scale), before == null ? null : before.stance(measures, scale),
-                before == null ? 0.0 : start.time - before.time, this::isPresent, gaps(earlier), held, seed);
+                before == null ? 0.0 : start.time - before.time, this::isPresent, gaps(earlier), held, isStiff(dead), LimbBodies.build(dead).density(), seed);
         this.ragdoll = boxes.ragdoll;
         this.startHeight = place(1.0).y;
         this.upSide = back().y < 0.0F ? -1.0F : 1.0F;
         // The rest of the tick it died in.
         advance(level, List.of(), Math.max(0.05, 1.0 - Mth.frac(now)));
+    }
+
+    static boolean isStiff(LivingEntity dead) {
+        BodyKind kind = LimbBodies.kind(dead);
+        return kind != null && !kind.bends();
     }
 
     private static float ownScale(LivingEntity entity) {
@@ -171,7 +177,8 @@ public final class Corpse {
 
         Quaternionf pelvis = boxes.pelvis.turn(partial, new Quaternionf());
         Quaternionf chest = boxes.chest.turn(partial, new Quaternionf());
-        drawn.waist.set(CorpseRagdoll.flip(new Quaternionf(pelvis).conjugate().mul(chest)));
+        if (boxes.chest == boxes.pelvis) drawn.waist.identity();
+        else drawn.waist.set(CorpseRagdoll.flip(new Quaternionf(pelvis).conjugate().mul(chest)));
         for (Limb limb : Limb.LIMBS) {
             int i = limb.ordinal();
             Quaternionf turn;
@@ -180,10 +187,12 @@ public final class Corpse {
                 turn = new Quaternionf().slerp(boxes.startTurns[i], loose);
             } else {
                 Quaternionf upper = boxes.upper[i].turn(partial, new Quaternionf());
-                Quaternionf lower = boxes.lower[i].turn(partial, new Quaternionf());
-                Quaternionf bent = new Quaternionf(upper).conjugate().mul(lower);
-                float angle = 2.0F * (float) Math.atan2(bent.w < 0.0F ? -bent.x : bent.x, Math.abs(bent.w));
-                drawn.bend[i] = Math.max(0.0F, limb.isArm() ? angle : -angle);
+                if (boxes.lower[i] != null) {
+                    Quaternionf lower = boxes.lower[i].turn(partial, new Quaternionf());
+                    Quaternionf bent = new Quaternionf(upper).conjugate().mul(lower);
+                    float angle = 2.0F * (float) Math.atan2(bent.w < 0.0F ? -bent.x : bent.x, Math.abs(bent.w));
+                    drawn.bend[i] = Math.max(0.0F, limb.isArm() ? angle : -angle);
+                }
                 turn = CorpseRagdoll.flip(new Quaternionf(limb.isArm() ? chest : pelvis).conjugate().mul(upper));
             }
             Vector3f angles = turn.normalize().getEulerAnglesZYX(new Vector3f());
@@ -239,7 +248,7 @@ public final class Corpse {
 
     /** What it takes up (world), for culling. */
     AABB box(float partialTick) {
-        return around(partial(Corpses.now(partialTick))).inflate(0.4 * pixel / Limb.PIXEL);
+        return around(partial(Corpses.now(partialTick))).inflate((isStiff(dead) ? 1.0 : 0.4) * pixel / Limb.PIXEL);
     }
 
     /** Around the middles of its boxes. */

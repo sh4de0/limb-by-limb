@@ -307,13 +307,19 @@ public final class BodyShape {
         return torsoHalfDepth;
     }
 
+    /** How far behind the middle of the torso the neck stands (model pixels): over it, but on an iron golem. */
+    public float neckZ() {
+        return kind == BodyKind.IRON ? pivot(Limb.HEAD).z() : 0.0F;
+    }
+
     /** Where the torso's box starts above its pivot (model pixels, y down; 0 for a player's): what the neck stands on. */
     public float torsoTop() {
         return torsoTop;
     }
 
-    /** How wide the neck is: a player's, or half a narrow head (an armour stand's stick). */
+    /** How wide the neck is: a player's, an iron golem's wider, or half a narrow head (an armour stand's stick). */
     public float neckWidth() {
+        if (kind == BodyKind.IRON) return GoreTuning.IRON_NECK_WIDTH;
         return Math.min(GoreTuning.NECK_WIDTH, (head.maxX() - head.minX()) / 2.0F);
     }
 }

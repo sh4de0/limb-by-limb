@@ -8,6 +8,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -29,7 +30,8 @@ import java.util.UUID;
  *   <li>a hand whose arm is gone drops what it held, and picks nothing up; a bow or a crossbow needs both
  *       arms, so a skeleton or a pillager with one arm left drops it (a skeleton then fights with its
  *       fists, as vanilla does when it has no bow);</li>
- *   <li>without arms, no melee attack ({@code mixin.MobMixin}).</li>
+ *   <li>without arms, no melee attack ({@code mixin.MobMixin}, {@code mixin.IronGolemMixin}); an iron golem, which swings both, hits half
+ *       as hard with one.</li>
  * </ul>
  * Kept up by {@link EntityLimbs}: on each change, and every tick for what a hand picked up since.
  */
@@ -39,6 +41,7 @@ public final class MobHandicaps {
     //? if <1.20.5 {
     /*private static final UUID MISSING_LIMBS_UUID = UUID.nameUUIDFromBytes(MISSING_LIMBS.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
     *///?}
+    private static final double ONE_ARM_DAMAGE = 0.5;
     /** Whether each mob that lost an arm could pick up loot before, to give it back with the arm. */
     private static final Map<UUID, Boolean> PICKED_UP_LOOT = new HashMap<>();
 
@@ -51,6 +54,7 @@ public final class MobHandicaps {
         //? if >=1.20.5 {
         modify(mob.getAttribute(Attributes.JUMP_STRENGTH), jumpFactor(handicaps));
         //?}
+        if (mob instanceof IronGolem) modify(mob.getAttribute(Attributes.ATTACK_DAMAGE), missing.contains(Limb.RIGHT_ARM) || missing.contains(Limb.LEFT_ARM) ? ONE_ARM_DAMAGE : 1.0);
         boolean armless = missing.contains(Limb.RIGHT_ARM) || missing.contains(Limb.LEFT_ARM);
         if (mob instanceof Mob pickingUp) {
             if (armless && !PICKED_UP_LOOT.containsKey(mob.getUUID())) {

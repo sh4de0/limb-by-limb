@@ -32,7 +32,9 @@ abstract class TornFaces {
         PLAIN,
         GORE,
         /** Inside a broken bone or stick, over the plain face. */
-        BREAK
+        BREAK,
+        /** What glows inside. */
+        GLOW
     }
 
     static final Side[] AROUND = {Side.X_MIN, Side.X_MAX, Side.Z_MIN, Side.Z_MAX};
@@ -69,6 +71,8 @@ abstract class TornFaces {
     /** How far along the piece its elbow or knee is, or not a number. */
     float jointT = Float.NaN;
     TornMesh mesh;
+    /** Which layer the raw side of a curling strip is in: {@link TornMesh.Layer#BREAK}, shown without gore too, if it is nothing red. */
+    TornMesh.Layer wounds = TornMesh.Layer.GORE;
     /** What the body's texels are multiplied by for the faces that follow (RGB): blood soaked into them. */
     int stain = UNSTAINED;
 
@@ -144,8 +148,8 @@ abstract class TornFaces {
                 GoreFaces.skinUv(corners, skin, head ? Direction.UP : end ? Direction.DOWN : direction, Float.NaN);
                 tint *= end ? PLAIN_END_SHADE : PLAIN_INSIDE_SHADE;
             }
-            case GORE, BREAK -> {
-                layer = look == Look.GORE ? TornMesh.Layer.GORE : TornMesh.Layer.BREAK;
+            case GORE, BREAK, GLOW -> {
+                layer = look == Look.GORE ? TornMesh.Layer.GORE : look == Look.BREAK ? TornMesh.Layer.BREAK : TornMesh.Layer.GLOW;
                 if (material.hasGrain()) grainUv(corners, side, material, tb);
                 else GoreFaces.goreUv(corners, direction, material, paint);
                 tint *= 0.94F + 0.06F * paint.nextFloat();
@@ -188,7 +192,7 @@ abstract class TornFaces {
         // Wet flesh catches the light: lit as if turned partly upwards (y is down here), so the torn end of a
         // stump, which faces the ground, is not left in the dark.
         if (layer == TornMesh.Layer.GORE || layer == TornMesh.Layer.BREAK) normal.add(0.0F, -WET_LIFT, 0.0F).normalize();
-        int color = layer == TornMesh.Layer.GORE || layer == TornMesh.Layer.BREAK || stain == UNSTAINED ? GoreFaces.grey(shade) : GoreFaces.tint(stain, shade);
+        int color = layer == TornMesh.Layer.GORE || layer == TornMesh.Layer.BREAK || layer == TornMesh.Layer.GLOW || stain == UNSTAINED ? GoreFaces.grey(shade) : GoreFaces.tint(stain, shade);
         mesh.quads(layer).add(new TornMesh.Quad(wound, normal, color));
     }
 
@@ -198,7 +202,7 @@ abstract class TornFaces {
      * A strip torn loose from {@code side}, from {@code acrossA} to {@code acrossB} along it, rooted at
      * {@code root}, {@code out} off the limb's side and {@code thick}: {@code segments} pieces {@code step} long,
      * each turned {@code curl} radians further out than the one before (the first by {@code lean}). Its
-     * outside in the texels it had on the limb, its inside {@code inside} (null: the same texels, darker).
+     * outside in the texels it had on the limb, its inside {@code inside} (null: the same texels, darker); {@link Look#BREAK}: all of it {@code inside}.
      */
     final void strip(Side side, float acrossA, float acrossB, float root, float out, float thick, int segments, float step, float lean, float curl,
                      Look look, GoreMaterial inside) {
@@ -227,7 +231,7 @@ abstract class TornFaces {
             float no = (float) Math.cos(angle);
             float nt = -(float) Math.sin(angle);
             float shade = 1.0F - 0.05F * i;
-            stripFace(side, acrossA, acrossB, o[i], t[i], o[i + 1], t[i + 1], flatA, flatB, look, null, no, nt, 0.0F, shade);
+            stripFace(side, acrossA, acrossB, o[i], t[i], o[i + 1], t[i + 1], flatA, flatB, look, look == Look.BREAK ? inside : null, no, nt, 0.0F, shade);
             stripFace(side, acrossA, acrossB, innerO[i], innerT[i], innerO[i + 1], innerT[i + 1], flatA, flatB, look, inside, -no, -nt, 0.0F, INSIDE_SHADE);
             for (int edge = 0; edge < 2; edge++) {
                 float across = edge == 0 ? acrossA : acrossB;
@@ -271,8 +275,8 @@ abstract class TornFaces {
         }
     }
 
-    private static TornMesh.Layer layerOf(Look look, GoreMaterial inside) {
-        return inside != null ? TornMesh.Layer.GORE : look == Look.SLEEVE ? TornMesh.Layer.SLEEVE : TornMesh.Layer.SKIN;
+    private TornMesh.Layer layerOf(Look look, GoreMaterial inside) {
+        return inside != null ? wounds : look == Look.SLEEVE ? TornMesh.Layer.SLEEVE : TornMesh.Layer.SKIN;
     }
 
     /** The point {@code across} along {@code side}, {@code out} off it, {@code t} along the piece; its texels left to fill. */

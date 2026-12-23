@@ -58,7 +58,7 @@ public final class SeveredLimbDrawing {
     @Nullable
     public static Piece piece(SeveredLimb severed, float partialTick) {
         Limb limb = severed.limb();
-        if (limb.isHead() && severed.bodyKind().isAlive()) return null;
+        if (limb.isHead() && severed.bodyKind().hasSpine()) return null;
         BodyLooks.Look look = BodyLooks.of(severed.owner());
         Quaternionf turn = severed.orientation(partialTick, new Quaternionf());
         float bend = severed.bend(partialTick);
@@ -91,12 +91,12 @@ public final class SeveredLimbDrawing {
         Limb limb = severed.limb();
         if (limb.isHead()) {
             SkinMap head = shape.head();
-            float middle = SeveredLimb.HEAD_CENTER.y();
+            float middle = severed.build().headMiddle();
             return LimbRagdoll.depth(turn, bend, pixel * (Math.max(-head.minX(), head.maxX()) + HAT_THICKNESS), pixel * (Math.max(-head.minZ(), head.maxZ()) + HAT_THICKNESS),
                     pixel * (middle - head.minY() + HAT_THICKNESS), pixel * (head.maxY() - middle + HAT_THICKNESS), false);
         }
         BodyShape.LimbBox box = shape.limb(limb);
-        boolean bends = severed.bodyKind() != BodyKind.WOOD;
+        boolean bends = severed.bodyKind().bends();
         float layer = box.outer() == null ? 0.0F : Math.max(0.0F, box.outer().maxX() - box.x1());
         float at = bends ? box.jointY(limb) : (box.tearY(limb) + box.bottom()) / 2.0F;
         return LimbRagdoll.depth(turn, bend, pixel * ((box.x1() - box.x0()) / 2.0F + layer), pixel * ((box.z1() - box.z0()) / 2.0F + layer),
@@ -121,6 +121,7 @@ public final class SeveredLimbDrawing {
         GoreQuads.drawClosed(target, poseStack, body, mesh.quads(TornMesh.Layer.SKIN), bend, tint, light, overlay);
         GoreQuads.draw(target, poseStack, body, mesh.quads(TornMesh.Layer.SLEEVE), bend, tint, light, overlay);
         GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.BREAK), GoreQuads.Bend.NONE, tint, light, overlay);
+        Embers.draw(target, poseStack, mesh, false, light, overlay);
         if (piece.gore()) {
             GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.GORE), GoreQuads.Bend.NONE, tint, light, overlay);
             StrandRenderer.draw(target, poseStack, mesh.strands(), sway(piece, place), tint, light, overlay);

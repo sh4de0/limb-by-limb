@@ -1,6 +1,8 @@
 package fr.limbbylimb.server;
 
 import fr.limbbylimb.api.LimbRules;
+import fr.limbbylimb.grab.ClimbGeometry;
+import fr.limbbylimb.grab.ClimbTuning;
 import fr.limbbylimb.grab.GrabGeometry;
 import fr.limbbylimb.grab.GrabTuning;
 import fr.limbbylimb.limb.BodyFrame;
@@ -46,7 +48,7 @@ final class Dismemberment {
                 throwHeadUp(body, frame, random, lifetime);
                 continue;
             }
-            Vec3 at = frame.toWorld(new Vector3f(limb.pivot()).add(limb.axisX(false), placeY(body, limb), 0.0F));
+            Vec3 at = frame.toWorld(new Vector3f(LimbBodies.pivot(body, limb)).add(limb.axisX(false), placeY(body, limb), 0.0F));
             Vec3 side = frame.right().scale(limb.isRight() ? 1.0 : -1.0);
             // Arms fly off sideways; legs drop and kick out a little, forwards or back.
             Vec3 away = limb.isArm() ? side : side.scale(0.4).add(frame.forward().scale(random.nextDouble() - 0.5));
@@ -64,14 +66,16 @@ final class Dismemberment {
      */
     static void pulledOff(LivingEntity body, Limb limb, BodyFrame frame, Vec3 carried) {
         Level level = body.level();
-        Vector3fc pull = GrabGeometry.pullDirection(limb);
+        BodyKind kind = LimbBodies.kind(body);
+        Vector3fc pull = GrabGeometry.pullDirection(kind, limb);
         // Stretched out along the pull.
         Vector3f place = new Quaternionf().rotationTo(new Vector3f(0.0F, 1.0F, 0.0F), pull).transform(new Vector3f(limb.axisX(false), placeY(body, limb), 0.0F))
-                .add(new Vector3f(pull).mul(GrabTuning.TEAR_SNAP_PULL)).add(limb.pivot());
+                .add(new Vector3f(pull).mul(GrabTuning.TEAR_SNAP_PULL)).add(LimbBodies.pivot(body, limb));
         Quaternionf turn = upright(frame).mul(new Quaternionf().rotationTo(new Vector3f(0.0F, -1.0F, 0.0F), new Vector3f(-pull.x(), -pull.y(), pull.z())));
-        Vec3 motion = GrabGeometry.toWorldDirection(frame, GrabGeometry.pullDirection(limb)).normalize()
-                .scale(GrabTuning.TEAR_THROW_SPEED)
-                .add(0.0, GrabTuning.TEAR_THROW_UP, 0.0)
+        boolean heavy = kind == BodyKind.IRON;
+        Vec3 motion = GrabGeometry.toWorldDirection(frame, pull).normalize()
+                .scale(heavy ? ClimbTuning.THROW_SPEED : GrabTuning.TEAR_THROW_SPEED)
+                .add(0.0, heavy ? ClimbTuning.THROW_UP : GrabTuning.TEAR_THROW_UP, 0.0)
                 .add(carried.scale(LimbTuning.CARRIED_MOTION));
         launch(SeveredLimb.create(level, body, limb, frame.toWorld(place), turn, motion, ServerConfig.severedLimbTicks()), body);
     }
@@ -84,7 +88,7 @@ final class Dismemberment {
 
     /** How far down from the pivot of {@code limb} of {@code body} its place is once torn off (model pixels). */
     private static float placeY(LivingEntity body, Limb limb) {
-        return LimbBodies.build(body).placeY(limb, LimbBodies.kind(body) != BodyKind.WOOD);
+        return LimbBodies.build(body).placeY(limb, LimbBodies.kind(body).bends());
     }
 
     /** Hanging straight down from a body placed as {@code frame}. */
@@ -97,7 +101,7 @@ final class Dismemberment {
         double angle = random.nextDouble() * Math.PI * 2.0;
         Vec3 motion = new Vec3(Math.cos(angle) * LimbTuning.HEAD_THROW_SIDE, LimbTuning.HEAD_THROW_UP, Math.sin(angle) * LimbTuning.HEAD_THROW_SIDE)
                 .add(body.getDeltaMovement().scale(LimbTuning.CARRIED_MOTION));
-        spawnHead(body, frame.toWorld(new Vector3f(SeveredLimb.HEAD_CENTER).add(0.0F, LimbBodies.torsoTop(body), 0.0F)), motion, frame, lifetime);
+        spawnHead(body, frame.toWorld(headCenter(body)), motion, frame, lifetime);
     }
 
     /**
@@ -106,12 +110,27 @@ final class Dismemberment {
      * {@code frame} and let down by {@code dropPixels}, carried along with the grabber's {@code carried} motion.
      */
     static void throwHead(LivingEntity body, BodyFrame frame, float pullPixels, float dropPixels, Vec3 carried) {
-        Vector3f center = new Vector3f(GrabGeometry.pullDirection(Limb.HEAD)).mul(pullPixels).add(SeveredLimb.HEAD_CENTER).add(0.0F, dropPixels + LimbBodies.torsoTop(body), 0.0F);
+        Vector3f center = new Vector3f(GrabGeometry.pullDirection(Limb.HEAD)).mul(pullPixels).add(headCenter(body)).add(0.0F, dropPixels, 0.0F);
         Vec3 motion = GrabGeometry.toWorldDirection(frame, GrabGeometry.headThrowDirection()).normalize()
                 .scale(GrabTuning.HEAD_THROW_SPEED)
                 .add(0.0, GrabTuning.HEAD_THROW_UP, 0.0)
                 .add(carried.scale(LimbTuning.CARRIED_MOTION));
         spawnHead(body, frame.toWorld(center), motion, frame, ServerConfig.severedLimbTicks());
+    }
+
+    /**
+     * An iron golem's head, held up in both the climber's hands and thrown behind them: where they held it, over the neck of
+     * the golem placed as {@code frame}.
+     */
+    static void throwGolemHead(LivingEntity body, BodyFrame frame) {
+        Vector3f center = new Vector3f(ClimbGeometry.HEAD_HELD).add(headCenter(body));
+        Vec3 motion = GrabGeometry.toWorldDirection(frame, ClimbGeometry.HEAD_THROW).normalize().scale(ClimbTuning.THROW_SPEED).add(0.0, ClimbTuning.THROW_UP, 0.0);
+        spawnHead(body, frame.toWorld(center), motion, frame, ServerConfig.severedLimbTicks());
+    }
+
+    /** The middle of {@code body}'s head, in its place (model pixels). */
+    private static Vector3f headCenter(LivingEntity body) {
+        return new Vector3f(LimbBodies.pivot(body, Limb.HEAD).x(), LimbBodies.torsoTop(body) + LimbBodies.build(body).headMiddle(), LimbBodies.pivot(body, Limb.HEAD).z());
     }
 
     private static void spawnHead(LivingEntity body, Vec3 center, Vec3 motion, BodyFrame frame, int lifetime) {

@@ -52,6 +52,12 @@ TILES = {
     "brain": (0, 64, 16, 16),
     "gut": (16, 64, 16, 16),
     "lung": (32, 64, 16, 16),
+    # An iron golem, torn: its plates' bright edges, the dark between them and its cast core, the core's ember, its vines.
+    "iron_raw": (0, 96, 32, 16),
+    "iron_cast": (32, 96, 16, 16),
+    "iron_hollow": (48, 96, 16, 16),
+    "ember": (64, 96, 16, 16),
+    "vine": (80, 96, 16, 32),
 }
 
 # Pictures of blood_splatter.png: name -> (u, v, width, height), in texels.
@@ -333,6 +339,50 @@ def wood_raw_tile(rng, width, height):
     return bundles(rng, height, width, ["#c39a5e", "#d3ad70", "#e0c086", "#ecd29d"], "#a37a45", "#f3dfb3", 1, 3).transpose(1, 0, 2)
 
 
+def iron_raw_tile(rng, width, height):
+    """Iron plate torn through: bright, drawn into ridges along the tear, dark pits, a rust fleck or two."""
+    ridges = fibers(rng, height, width, horizontal=False)
+    tone = 0.6 * ridges + 0.4 * smooth_noise(rng, height, width, 2)
+    img = palette(["#6d6863", "#8c8680", "#aea79f", "#cdc6bd", "#e6e0d8", "#fbf8f3"], np.clip(tone + 0.12, 0, 0.999))
+    sprinkle(img, rng, 0.05, "#4c4742", tone < 0.45)
+    sprinkle(img, rng, 0.03, "#8a5a38")
+    return img
+
+
+def iron_cast_tile(rng, size):
+    """Cast iron broken across: coarse dark grains, some catching the light."""
+    tone = 0.5 * smooth_noise(rng, size, size, 1) + 0.5 * smooth_noise(rng, size, size, 4)
+    img = palette(["#322d29", "#433d38", "#554e48", "#6a625b"], np.clip(tone, 0, 0.999))
+    sprinkle(img, rng, 0.07, "#978e85", tone > 0.5)
+    sprinkle(img, rng, 0.04, "#5e3b24")
+    return img
+
+
+def iron_hollow_tile(rng, size):
+    """Between the plates and the core: near black, rusted."""
+    tone = smooth_noise(rng, size, size, 3)
+    img = palette(["#120e0b", "#1b1511", "#261d16", "#33271d"], np.clip(tone, 0, 0.999))
+    sprinkle(img, rng, 0.07, "#4e3220", tone > 0.5)
+    return img
+
+
+def ember_tile(rng, size):
+    """What moves it: a low glow in the cracks of black slag."""
+    warp = smooth_noise(rng, size, size, 4) - 0.5
+    vein = np.abs(smooth_noise(rng, size, size, 5) - 0.5 + 0.25 * warp)
+    img = palette(["#ffd27a", "#ff9a3c", "#e0641f", "#8f3412", "#3f180b", "#23100a"], np.clip(vein * 3.4, 0, 0.999))
+    sprinkle(img, rng, 0.03, "#ffe9b0", vein < 0.1)
+    return img
+
+
+def vine_tile(rng, width, height):
+    """A vine down the tile, its fibres paler towards its torn end."""
+    img = bundles(rng, height, width, ["#39521f", "#4a6a28", "#5d8233", "#739a42"], "#2b3f18", "#8bab58", 1, 3).transpose(1, 0, 2)
+    fade = smooth_noise(rng, height, width, 3) + np.linspace(-0.8, 0.4, height)[:, None]
+    img[fade > 0.7] = hexrgb("#a9b878")
+    return img
+
+
 def brain_tile(rng, size):
     """Brain: greyish pink folds, lit on their upper side, dark winding furrows, a few vessels."""
     yy, xx = np.mgrid[0:size, 0:size].astype(float)
@@ -478,6 +528,11 @@ def write_gore():
     put("brain", brain_tile(rng, 16))
     put("gut", gut_tile(rng, 16))
     put("lung", lung_tile(rng, 16))
+    put("iron_raw", iron_raw_tile(rng, 32, 16))
+    put("iron_cast", iron_cast_tile(rng, 16))
+    put("iron_hollow", iron_hollow_tile(rng, 16))
+    put("ember", ember_tile(rng, 16))
+    put("vine", vine_tile(rng, 16, 32))
     Image.fromarray(atlas, "RGBA").save(os.path.join(OUT, "gore.png"))
 
 

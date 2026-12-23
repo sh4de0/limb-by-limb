@@ -11,10 +11,16 @@ import fr.limbbylimb.client.gore.SplitLanding;
 import fr.limbbylimb.client.gore.SplitRemains;
 import fr.limbbylimb.client.gore.TearEffects;
 import fr.limbbylimb.client.limb.LimbPresence;
+import fr.limbbylimb.client.mob.GolemStance;
+import fr.limbbylimb.grab.Climb;
+import fr.limbbylimb.grab.ClimbTuning;
 import fr.limbbylimb.grab.GrabGeometry;
 import fr.limbbylimb.grab.GrabTuning;
+import fr.limbbylimb.grab.TearTimes;
 import fr.limbbylimb.limb.BodyFrame;
 import fr.limbbylimb.limb.BodyKind;
+import fr.limbbylimb.limb.BodyPlan;
+import fr.limbbylimb.limb.GolemBody;
 import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.limb.LimbBodies;
 import fr.limbbylimb.limb.SeveredLimb;
@@ -67,6 +73,8 @@ public final class GrabClient {
     @Nullable
     private static ClientLevel level;
     private static boolean toldHeld;
+    /** A golem's thrown head may be heard of this much later than its time (ticks). */
+    private static final float HEAD_WAIT_TICKS = 12.0F;
 
     /** One grab as this client sees it. Read by {@link GrabScene}. */
     static final class Hold {
@@ -75,6 +83,10 @@ public final class GrabClient {
         /** Whether this client saw it begin (else it caught up with one under way: no lift). */
         final boolean fresh;
         final float start;
+        /** An iron golem, which the grabber hangs on to; null: a body held up. */
+        @Nullable
+        final Climb climb;
+        final TearTimes times;
         /** Where the held player stood, from where they are held at the start (world), and their body's turn. */
         Vec3 liftFrom = Vec3.ZERO;
         float liftFromYaw;
@@ -95,7 +107,7 @@ public final class GrabClient {
         @Nullable
         private LimbTear.Event tearEvent;
         /** Whether the limb torn off goes on from where the hand had it ({@link #handOver}). */
-        private boolean limbHandedOver;
+        boolean limbHandedOver;
         /** Let go with a limb half torn off: which one, and how far into its tear (ticks). */
         @Nullable
         Limb releasedTear;
@@ -125,11 +137,13 @@ public final class GrabClient {
             return sounds.nextFloat();
         }
 
-        Hold(int grabberId, int heldId, boolean fresh, float start) {
+        Hold(int grabberId, int heldId, boolean fresh, float start, @Nullable Climb climb, TearTimes times) {
             this.grabberId = grabberId;
             this.heldId = heldId;
             this.fresh = fresh;
             this.start = start;
+            this.climb = climb;
+            this.times = times;
         }
 
         boolean isReleased() {
@@ -191,8 +205,13 @@ public final class GrabClient {
         Entity grabber = mc.level.getEntity(state.grabber());
         Entity held = mc.level.getEntity(state.held());
         if (current == null || current.isReleased() || current.heldId != state.held()) {
-            current = new Hold(state.grabber(), state.held(), state.fresh(), received());
-            if (held != null) {
+            Climb climb = held instanceof LivingEntity body && grabber != null && LimbBodies.plan(body).hold() == BodyPlan.Hold.CLIMBED
+                    ? Climb.begin(held, grabber.position()) : null;
+            if (climb != null && !state.fresh()) climb.settle();
+            current = new Hold(state.grabber(), state.held(), state.fresh(), received(), climb, TearTimes.of(held instanceof LivingEntity body ? TearEffects.kindOf(body) : BodyKind.FLESH));
+            if (climb != null) {
+                current.phaseSeed = (held.getUUID().hashCode() & 0xFFFF) / 997.0F;
+            } else if (held != null) {
                 current.phaseSeed = (held.getUUID().hashCode() & 0xFFFF) / 997.0F;
                 current.liftFromYaw = held instanceof LivingEntity living ? living.yBodyRot : held.getYRot();
                 if (grabber instanceof Player grabbing && state.fresh()) {
@@ -216,6 +235,7 @@ public final class GrabClient {
             current.snapAt = Float.NaN;
             current.tearEvent = null;
             current.headEvent = null;
+            if (current.climb != null) current.climb.tear(current.tearing);
             if (current.tearing.isHead() && held != null) HeadGear.forget(held.getUUID());
             current.heave = -1;
             current.limbHandedOver = false;
@@ -230,6 +250,7 @@ public final class GrabClient {
             Entity held = mc.level.getEntity(hold.heldId);
             if (held != null && held.getUUID().equals(player) && hold.tearing != null && limbs.contains(hold.tearing) && Float.isNaN(hold.snapAt)) {
                 hold.snapAt = received();
+                if (hold.climb != null) hold.climb.torn(hold.tearing);
             }
         }
     }
@@ -245,14 +266,14 @@ public final class GrabClient {
                 hold.releasedHands[arm.ordinal()] = last.handWeight(arm) > 0.0F ? last.handModel[arm.ordinal()] : null;
             }
             hold.releasedYaw = last.heldFrame().bodyYaw();
-            hold.releasedOffset = last.heldFrame().feet().subtract(GrabGeometry.heldFeet(grabbing.position(), grabbing.getYRot(), grabbing.getScale()));
-            if (held instanceof LivingEntity living) {
+            if (hold.climb == null) hold.releasedOffset = last.heldFrame().feet().subtract(GrabGeometry.heldFeet(grabbing.position(), grabbing.getYRot(), grabbing.getScale()));
+            if (hold.climb == null && held instanceof LivingEntity living) {
                 living.yBodyRot = living.yBodyRotO = hold.releasedYaw;
             }
         }
         if (hold.tearing != null && Float.isNaN(hold.snapAt)) {
             hold.releasedTear = hold.tearing;
-            hold.releasedTearFor = Math.min(received() - hold.tearStart, GrabTuning.snapTick(hold.tearing));
+            hold.releasedTearFor = Math.min(received() - hold.tearStart, hold.times.snap(hold.tearing));
         }
         hold.tearing = null;
         hold.releasedAt = received();
@@ -262,6 +283,8 @@ public final class GrabClient {
 
     /** The start of a client tick, before vanilla reads its keys: the grab key and the wheel. */
     public static void tickInput(Minecraft mc) {
+        // The golems climbed on move on before the entities do, their climbers with them.
+        if (mc.level != null && !mc.isPaused()) for (Hold hold : HOLDS.values()) if (hold.climb != null) hold.climb.tick();
         LocalPlayer player = mc.player;
         if (player == null) return;
         while (KeyBindings.GRAB.consumeClick()) {
@@ -320,6 +343,7 @@ public final class GrabClient {
     public static void tick(Minecraft mc) {
         if (mc.level != level) {
             HOLDS.clear();
+            Climb.clear(true);
             level = mc.level;
         }
         if (mc.level == null || mc.isPaused()) return;
@@ -328,23 +352,35 @@ public final class GrabClient {
             Hold hold = it.next();
             float now = ticks;
             Entity grabber = mc.level.getEntity(hold.grabberId);
+            // Let go, they are drawn off its back only once they are off it.
+            if (hold.climb != null && hold.isReleased() && (grabber == null || grabber.getVehicle() == null || grabber.getVehicle().getId() != hold.heldId)) {
+                endClimb(mc, hold);
+            }
             if (!(grabber instanceof Player grabbing) || hold.isReleased() && now - hold.releasedAt > GrabAnimationTuning.RELEASE_TICKS) {
+                endClimb(mc, hold);
                 it.remove();
                 continue;
             }
             if (hold.isReleased()) continue;
-            hold.swing(grabbing);
-            // The bodies turn with the grabber's facing (as on the server): wounds and blood are placed from them.
-            grabbing.yBodyRot = grabbing.getYRot();
-            if (mc.level.getEntity(hold.heldId) instanceof LivingEntity held) held.yBodyRot = GrabGeometry.heldYaw(grabbing.getYRot());
+            if (hold.climb == null) {
+                hold.swing(grabbing);
+                // The bodies turn with the grabber's facing (as on the server): wounds and blood are placed from them.
+                grabbing.yBodyRot = grabbing.getYRot();
+                if (mc.level.getEntity(hold.heldId) instanceof LivingEntity held) held.yBodyRot = GrabGeometry.heldYaw(grabbing.getYRot());
+            } else if (mc.level.getEntity(hold.heldId) instanceof LivingEntity golem) {
+                carry(hold.climb, grabbing, golem);
+                if (grabbing instanceof LocalPlayer && hold.tearing != null && now - hold.tearStart < hold.times.pullStart(hold.tearing)) lookAt(grabbing, golem, hold.tearing);
+            }
             if (hold.splitting) splitting(mc, hold, grabbing, now - hold.splitStart);
             if (hold.tearing != null) {
-                int snapTick = GrabTuning.snapTick(hold.tearing);
-                int afterSnap = GrabTuning.totalTicks(hold.tearing) - snapTick;
+                int snapTick = hold.times.snap(hold.tearing);
+                int afterSnap = hold.times.total(hold.tearing) - snapTick;
                 boolean snapDone = !Float.isNaN(hold.snapAt) && now - hold.snapAt >= afterSnap;
                 boolean snapMissed = Float.isNaN(hold.snapAt) && now - hold.tearStart > snapTick + GrabAnimationTuning.SNAP_WAIT_TICKS;
-                if (snapDone || snapMissed) hold.tearing = null;
-                else if (mc.level.getEntity(hold.heldId) instanceof LivingEntity held) {
+                if (snapDone || snapMissed) {
+                    hold.tearing = null;
+                    if (hold.climb != null) hold.climb.tear(null);
+                } else if (mc.level.getEntity(hold.heldId) instanceof LivingEntity held) {
                     GrabScene scene = GrabScene.compute(hold, grabbing, held, 0.0F);
                     if (scene.headTear() == null) {
                         hold.tearEvent = LimbTearEvents.tick(scene, held, hold.tearEvent, hold.random());
@@ -356,6 +392,35 @@ public final class GrabClient {
             }
         }
         tellHeld(mc);
+    }
+
+    /** A climber's body turns with {@code golem}'s; and the local player's view, which may look about from there. */
+    private static void carry(Climb climb, Player climber, LivingEntity golem) {
+        golem.yBodyRot = golem.getYRot();
+        climb.sink(GolemStance.of(golem, 1.0F).sink() * GolemBody.PIXEL * golem.getScale());
+        climber.yBodyRot = golem.getYRot();
+        if (!(climber instanceof LocalPlayer)) return;
+        float turned = Mth.wrapDegrees(golem.getYRot() - golem.yRotO);
+        float aside = Mth.wrapDegrees(climber.getYRot() + turned - golem.getYRot());
+        // Getting on, they come to look the way it does.
+        float mounting = climb.mounted(1.0F) - climb.mounted(0.0F);
+        float allowed = Mth.clamp(aside, -ClimbTuning.VIEW_TURN, ClimbTuning.VIEW_TURN);
+        climber.setYRot(climber.getYRot() + turned + (allowed - aside) * 0.3F - Mth.clamp(aside * mounting * 1.6F, -Math.abs(aside), Math.abs(aside)));
+    }
+
+    /** The climber's view comes round to what their hand goes for, then is theirs again. */
+    private static void lookAt(Player climber, LivingEntity golem, Limb limb) {
+        Vector3f at = new Vector3f(GrabGeometry.pullDirection(BodyKind.IRON, limb)).mul(ClimbAnimationTuning.LOOK_ALONG).add(GolemBody.pivot(limb));
+        Vec3 way = new BodyFrame(golem.position(), golem.getYRot(), LimbBodies.frameScale(golem)).toWorld(at).subtract(climber.getEyePosition());
+        float yaw = (float) Math.toDegrees(Math.atan2(-way.x, way.z));
+        float pitch = (float) Math.toDegrees(-Math.atan2(way.y, Math.sqrt(way.x * way.x + way.z * way.z)));
+        climber.setYRot(climber.getYRot() + Mth.wrapDegrees(yaw - climber.getYRot()) * ClimbAnimationTuning.LOOK_SHARE);
+        climber.setXRot(climber.getXRot() + (Mth.clamp(pitch, -30.0F, 50.0F) - climber.getXRot()) * ClimbAnimationTuning.LOOK_SHARE);
+    }
+
+    private static void endClimb(Minecraft mc, Hold hold) {
+        Entity golem = hold.climb == null || mc.level == null ? null : mc.level.getEntity(hold.heldId);
+        if (golem != null && Climb.of(golem) == hold.climb) Climb.end(golem);
     }
 
     /**
@@ -532,16 +597,18 @@ public final class GrabClient {
      */
     public static void handOver(float partialTick) {
         for (Hold hold : HOLDS.values()) {
-            if (hold.tearing == null || hold.tearing.isHead() || Float.isNaN(hold.snapAt) || hold.limbHandedOver) continue;
-            if (time(partialTick) - hold.snapAt > GrabAnimationTuning.HAND_OVER_TICKS) {
+            if (hold.tearing == null || hold.tearing.isHead() && hold.climb == null || Float.isNaN(hold.snapAt) || hold.limbHandedOver) continue;
+            // A golem's head stays in the hands a while.
+            float held = hold.tearing.isHead() ? hold.times.headThrow() - hold.times.snap(Limb.HEAD) + HEAD_WAIT_TICKS : 0.0F;
+            if (time(partialTick) - hold.snapAt > held + GrabAnimationTuning.HAND_OVER_TICKS) {
                 hold.limbHandedOver = true;
                 continue;
             }
-            if (!(level.getEntity(hold.heldId) instanceof LivingEntity held) || !(level.getEntity(hold.grabberId) instanceof Player grabber)) continue;
+            if (!(level.getEntity(hold.heldId) instanceof LivingEntity body) || !(level.getEntity(hold.grabberId) instanceof Player grabber)) continue;
             for (Entity entity : level.entitiesForRendering()) {
                 if (!(entity instanceof SeveredLimb severed) || severed.limb() != hold.tearing || severed.tickCount > GrabAnimationTuning.HAND_OVER_TICKS
-                        || !severed.owner().equals(held.getUUID())) continue;
-                HeadPlacement at = GrabScene.compute(hold, grabber, held, partialTick).snappedLimb(SeveredLimbDrawing.drawnPoint(severed));
+                        || !severed.owner().equals(body.getUUID())) continue;
+                HeadPlacement at = GrabScene.compute(hold, grabber, body, partialTick).snappedLimb(SeveredLimbDrawing.drawnPoint(severed));
                 if (at != null) SeveredLimbDrawing.goOnFrom(severed, at.center(), at.rotation(), partialTick);
                 hold.limbHandedOver = true;
                 break;
@@ -669,7 +736,7 @@ public final class GrabClient {
     static LivingEntity target(Minecraft mc, LocalPlayer player) {
         Vec3 eye = player.getEyePosition();
         double reach = GrabTuning.REACH * player.getScale();
-        if (mc.crosshairPickEntity instanceof LivingEntity picked && picked != player && LimbBodies.canBeGrabbed(picked)
+        if (mc.crosshairPickEntity instanceof LivingEntity picked && picked != player && picked.isAlive() && LimbBodies.canBeGrabbed(picked)
                 && distanceToBox(eye, picked.getBoundingBox()) <= reach) {
             return picked;
         }
@@ -711,6 +778,7 @@ public final class GrabClient {
     /** Leaving the world. */
     public static void clear() {
         HOLDS.clear();
+        Climb.clear(true);
         level = null;
         toldHeld = false;
     }

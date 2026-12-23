@@ -33,7 +33,7 @@ final class CorpseRagdoll {
     final Ragdoll ragdoll;
     final RigidBox pelvis;
     final RigidBox chest;
-    /** By {@link Limb#LIMBS}, null for a limb it has lost. */
+    /** By {@link Limb#LIMBS}, null for a limb it has lost; {@link #lower} is null too for one of iron, all in {@link #upper}. */
     final RigidBox[] upper = new RigidBox[Limb.LIMBS.size()];
     final RigidBox[] lower = new RigidBox[Limb.LIMBS.size()];
     /** Each limb's turn and place at the start, as if the torso were straight in the model. */
@@ -46,6 +46,8 @@ final class CorpseRagdoll {
     private final Vector3d pelvisMiddle;
     private final Vector3d chestMiddle;
     private final boolean stands;
+    /** Of iron: its trunk is one box ({@link #pelvis} and {@link #chest} the same), and so is each limb. */
+    private final boolean stiff;
     private int ticks;
     // How its legs give way, each its own.
     private final double[] buckle = new double[2];
@@ -55,26 +57,34 @@ final class CorpseRagdoll {
 
     /**
      * {@code before}: how it stood {@code ago} ticks earlier, null if that is not known; {@code gaps}: how far the torso, then
-     * each limb, stays from the ground (model pixels); {@code pushedBack}: someone holds it from the front.
+     * each limb, stays from the ground (model pixels); {@code pushedBack}: someone holds it from the front; {@code stiff}: of iron,
+     * {@code density} times as heavy as flesh.
      */
     CorpseRagdoll(BodyMeasures measures, double pixel, Stance now, Stance before, double ago, Predicate<Limb> has, double[] gaps,
-                  boolean pushedBack, long seed) {
+                  boolean pushedBack, boolean stiff, double density, long seed) {
+        this.stiff = stiff;
         this.measures = measures;
         this.pixel = pixel;
         this.ragdoll = new Ragdoll(pixel / Limb.PIXEL);
         float[] t = measures.torso();
         float waist = measures.waist();
-        pelvisMiddle = middle(t, waist, t[4]);
-        chestMiddle = middle(t, t[1], waist);
-        pelvis = box(t, waist, t[4], gaps[0], RagdollTuning.PELVIS_MASS);
-        chest = box(t, t[1], waist, gaps[0], RagdollTuning.CHEST_MASS);
+        double bottom = stiff ? hips() : t[4];
+        pelvisMiddle = middle(t, stiff ? t[1] : waist, bottom);
+        chestMiddle = stiff ? pelvisMiddle : middle(t, t[1], waist);
+        pelvis = box(t, stiff ? t[1] : waist, bottom, gaps[0], density * (stiff ? RagdollTuning.PELVIS_MASS + RagdollTuning.CHEST_MASS : RagdollTuning.PELVIS_MASS));
+        chest = stiff ? pelvis : box(t, t[1], waist, gaps[0], density * RagdollTuning.CHEST_MASS);
         for (Limb limb : Limb.LIMBS) {
             int i = limb.ordinal();
             if (!has.test(limb)) continue;
             float[] box = measures.limbs()[i];
             float joint = measures.joints()[i];
-            upper[i] = box(box, box[1], joint, gaps[1 + i], limb.isArm() ? RagdollTuning.UPPER_ARM_MASS : RagdollTuning.THIGH_MASS);
-            lower[i] = box(box, joint, box[4], gaps[1 + i], limb.isArm() ? RagdollTuning.FOREARM_MASS : RagdollTuning.SHIN_MASS);
+            if (stiff) {
+                upper[i] = box(box, box[1], box[4], gaps[1 + i], density * (limb.isArm() ? RagdollTuning.UPPER_ARM_MASS + RagdollTuning.FOREARM_MASS
+                        : RagdollTuning.THIGH_MASS + RagdollTuning.SHIN_MASS));
+                continue;
+            }
+            upper[i] = box(box, box[1], joint, gaps[1 + i], density * (limb.isArm() ? RagdollTuning.UPPER_ARM_MASS : RagdollTuning.THIGH_MASS));
+            lower[i] = box(box, joint, box[4], gaps[1 + i], density * (limb.isArm() ? RagdollTuning.FOREARM_MASS : RagdollTuning.SHIN_MASS));
         }
         if (before != null && ago > 0.0) {
             // Where everything was, to know how fast it goes.
@@ -96,14 +106,21 @@ final class CorpseRagdoll {
         Random random = new Random(seed * 0x9E3779B97F4A7C15L);
         Vector3d up = pelvis.turn(1.0, new Quaternionf()).transform(new Vector3d(0.0, 1.0, 0.0));
         stands = up.y > CorpseTuning.STANDING;
-        boolean forwards = !pushedBack && random.nextFloat() < CorpseTuning.FACE_DOWN_CHANCE;
+        boolean forwards = stiff || !pushedBack && random.nextFloat() < CorpseTuning.FACE_DOWN_CHANCE;
         double way = (random.nextDouble() * 2.0 - 1.0) * CorpseTuning.LEAN_ASIDE + (forwards ? Math.PI : 0.0);
-        double strength = CorpseTuning.LEAN * (0.6 + 0.8 * random.nextDouble());
+        double strength = (stiff ? CorpseTuning.TOPPLE : CorpseTuning.LEAN) * (0.6 + 0.8 * random.nextDouble());
         pelvis.turn(1.0, new Quaternionf()).transform(lean.set(Math.sin(way), 0.0, Math.cos(way)).mul(strength));
         lean.y = 0.0;
         slump = (forwards ? -1.0 : 0.35) * CorpseTuning.SLUMP;
         swing = (random.nextDouble() * 2.0 - 1.0) * CorpseTuning.TURN_ASIDE;
         for (int side = 0; side < 2; side++) buckle[side] = CorpseTuning.BUCKLE * (0.2 + 1.2 * random.nextDouble());
+    }
+
+    /** The lowest a leg's box begins: a trunk of iron, waist and all, comes down to there. */
+    private double hips() {
+        double lowest = measures.torso()[4];
+        for (Limb leg : new Limb[] {Limb.RIGHT_LEG, Limb.LEFT_LEG}) lowest = Math.max(lowest, measures.pivots()[leg.ordinal()][1] + measures.limbs()[leg.ordinal()][1]);
+        return lowest;
     }
 
     private static Vector3d middle(float[] box, double top, double bottom) {
@@ -139,7 +156,8 @@ final class CorpseRagdoll {
             int i = limb.ordinal();
             if (upper[i] == null) continue;
             float[] box = measures.limbs()[i];
-            put(upper[i], stance, i, middle(box, box[1], measures.joints()[i]));
+            put(upper[i], stance, i, middle(box, box[1], stiff ? box[4] : measures.joints()[i]));
+            if (lower[i] == null) continue;
             put(lower[i], stance, i, middle(box, measures.joints()[i], box[4]));
         }
     }
@@ -174,7 +192,7 @@ final class CorpseRagdoll {
         float[] box = measures.torso();
         float[] pivot = measures.torsoPivot();
         Vector3d waist = world(now, torso, new Vector3d((box[0] + box[3]) / 2.0 - pivot[0], measures.waist() - pivot[1], (box[2] + box[5]) / 2.0 - pivot[2]));
-        BodyJoints.waist(ragdoll, pelvis, chest, waist.x, waist.y, waist.z);
+        if (!stiff) BodyJoints.waist(ragdoll, pelvis, chest, waist.x, waist.y, waist.z);
         Quaternionf straight = turn(now.turns[torso]).conjugate();
         for (Limb limb : Limb.LIMBS) {
             int i = limb.ordinal();
@@ -184,6 +202,7 @@ final class CorpseRagdoll {
             startTurns[i] = new Quaternionf(straight).mul(turn(now.turns[i]));
             if (upper[i] != null) join(now, limb);
         }
+        if (stiff) return;
         for (int right = 0; right < 4; right += 2) {
             if (upper[right] == null || upper[right + 1] == null) continue;
             if (right > 0) ragdoll.keepApart(upper[right], upper[right + 1]);
@@ -202,11 +221,16 @@ final class CorpseRagdoll {
         Vector3d bend = world(now, i, new Vector3d(0.0, measures.joints()[i], 0.0));
         RigidBox trunk = limb.isArm() ? chest : pelvis;
         Vector3d middle = limb.isArm() ? chestMiddle : pelvisMiddle;
+        float[] rest = measures.pivots()[i];
+        if (stiff) {
+            BodyJoints.rivet(ragdoll, trunk, upper[i], top.x, top.y, top.z)
+                    .moveAnchor(-(rest[0] - middle.x) * pixel, -(rest[1] - middle.y) * pixel, (rest[2] - middle.z) * pixel, CorpseTuning.SETTLE_TICKS);
+            return;
+        }
         Joint joint = limb.isArm() ? BodyJoints.shoulder(ragdoll, trunk, upper[i], limb.isRight(), top.x, top.y, top.z)
                 : BodyJoints.hip(ragdoll, trunk, upper[i], limb.isRight(), top.x, top.y, top.z);
         if (limb.isArm()) BodyJoints.elbow(ragdoll, upper[i], lower[i], bend.x, bend.y, bend.z);
         else BodyJoints.knee(ragdoll, upper[i], lower[i], bend.x, bend.y, bend.z);
-        float[] rest = measures.pivots()[i];
         joint.moveAnchor(-(rest[0] - middle.x) * pixel, -(rest[1] - middle.y) * pixel, (rest[2] - middle.z) * pixel, CorpseTuning.SETTLE_TICKS);
         ragdoll.keepApart(lower[i], chest);
         ragdoll.keepApart(lower[i], pelvis);
@@ -215,8 +239,16 @@ final class CorpseRagdoll {
 
     /** Just before each tick of the {@link #ragdoll}: nothing holds the body up any more, one knee goes before the other, the trunk follows. */
     void giveWay() {
-        if (!stands || ++ticks > CorpseTuning.GIVE_WAY_TICKS) return;
+        if (!stands || ++ticks > (stiff ? CorpseTuning.TOPPLE_TICKS : CorpseTuning.GIVE_WAY_TICKS)) return;
         Vector3d side = pelvis.turn(1.0, new Quaternionf()).transform(new Vector3d(1.0, 0.0, 0.0));
+        if (stiff) {
+            // As if it were hinged at its soles: its top goes first.
+            chest.push(lean.x, 0.0, lean.z);
+            double turn = lean.length() / (SOLES - chestMiddle.y) / pixel;
+            Vector3d axis = new Vector3d(0.0, 1.0, 0.0).cross(lean).normalize().mul(turn);
+            chest.spin(axis.x, 0.0, axis.z);
+            return;
+        }
         for (int i = 0; i < 2; i++) {
             int leg = Limb.RIGHT_LEG.ordinal() + i;
             if (upper[leg] == null) continue;

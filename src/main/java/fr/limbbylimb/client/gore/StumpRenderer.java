@@ -87,6 +87,7 @@ public final class StumpRenderer {
                 StrandRenderer.draw(target, poseStack, mesh.strands(), body.lying() == null ? sway(turn, part) : lie(body, turn, part), GoreQuads.UNTINTED, body.light(), body.overlay());
             }
             GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.BREAK), body.light(), body.overlay());
+            Embers.draw(target, poseStack, mesh, body.lying() == null && present.test(Limb.HEAD), body.light(), body.overlay());
             poseStack.popPose();
             if (body.gore() && limb.isArm()) bloodRun(body, limb, poseStack, target);
         }
@@ -136,6 +137,7 @@ public final class StumpRenderer {
             GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.GORE), body.light(), body.overlay());
         }
         GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.BREAK), body.light(), body.overlay());
+        Embers.draw(target, poseStack, mesh, false, body.light(), body.overlay());
         poseStack.popPose();
     }
 
@@ -191,7 +193,7 @@ public final class StumpRenderer {
     }
 
     /**
-     * Into the torso's space, from the top of its box (where a player's torso has its pivot), at its gore's
+     * Into the torso's space, from the top of its box, under the neck (where a player's torso has its pivot), at its gore's
      * scale: in place of the torso's own scale (a small armour stand's), as for the limbs. With the upper
      * torso, if the body is folded at its waist.
      */
@@ -201,7 +203,8 @@ public final class StumpRenderer {
         Fold waist = waist(body);
         if (waist != null) LimbJoint.turnAt(waist, Float.NEGATIVE_INFINITY, poseStack);
         float top = body.shape().torsoTop();
-        if (top != 0.0F) poseStack.translate(0.0F, top / 16.0F, 0.0F);
+        float z = body.shape().neckZ();
+        if (top != 0.0F || z != 0.0F) poseStack.translate(0.0F, top / 16.0F, z / 16.0F);
     }
 
     /** Into the torso's space, but for its scale. */

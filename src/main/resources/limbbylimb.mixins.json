@@ -6,6 +6,7 @@
   "mixins": [
     "EntityMixin",
     ${jump_attribute ? '' : '"LivingEntityJumpMixin",'}
+    "IronGolemMixin",
     "MobMixin",
     "MinecraftServerMixin",
     "PlayerMixin"
@@ -16,6 +17,8 @@
     "client.HiddenBodyMixin",
     "client.GameRendererMixin",
     "client.IllagerModelAccessor",
+    "client.IronGolemFlowerLayerMixin",
+    "client.IronGolemModelMixin",
     "client.LivingEntityInvoker",
     "client.LivingEntityMixin",
     "client.ModelPartAccessor",

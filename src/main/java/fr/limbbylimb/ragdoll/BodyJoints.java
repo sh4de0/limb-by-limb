@@ -31,6 +31,11 @@ public final class BodyJoints {
                 .rest(right ? 0.12 : -0.12, -1.0, -0.12, RagdollTuning.REST_PULL);
     }
 
+    /** An iron limb on its trunk: it hardly gives, any way. */
+    public static Joint rivet(Ragdoll ragdoll, RigidBox trunk, RigidBox limb, double x, double y, double z) {
+        return ragdoll.join(trunk, limb, x, y, z).cone(0.0, -1.0, 0.0, -1.0, RagdollTuning.RIVET_CONE, RagdollTuning.RIVET_TWIST, RagdollTuning.RIVET_DAMPING);
+    }
+
     /** The chest on the pelvis: it folds forward much further than back. */
     public static Joint waist(Ragdoll ragdoll, RigidBox pelvis, RigidBox chest, double x, double y, double z) {
         return ragdoll.join(pelvis, chest, x, y, z).cone(0.0, 0.88, -0.47, 1.0,

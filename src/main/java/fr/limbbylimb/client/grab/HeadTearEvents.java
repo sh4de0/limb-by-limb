@@ -58,7 +58,9 @@ final class HeadTearEvents {
         }
         float pitch = 0.94F + 0.12F * random;
         if (tear.kind() == BodyKind.FLESH) flesh(held, at, event, blood, pitch);
+        else if (tear.kind() == BodyKind.IRON) IronSounds.neck(held, at, event, random);
         else brittle(held, at, event, tear.kind(), pitch);
+        if (tear.kind() == BodyKind.IRON && event.ordinal() % 2 == 0) TearEffects.chips(held, at, up(scene), CRACK_CHIPS);
         SoundEvent cry = TearEffects.cry(held);
         switch (event) {
             case SLACK -> play(held, at, cry, 0.8F, 1.35F * pitch);

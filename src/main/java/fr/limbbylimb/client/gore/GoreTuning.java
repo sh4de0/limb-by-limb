@@ -139,6 +139,29 @@ public final class GoreTuning {
     public static final int SHARDS = 14;
     public static final double SHARD_SPEED = 0.12;
     public static final double SHARD_SPREAD = 0.18;
+    /** An iron golem's plates torn open: how far their edge strays, how deep it is dark behind them, how far the broken core stands out (model pixels). */
+    public static final float IRON_JAG = 0.9F;
+    public static final float IRON_NECK_JAG = 0.5F;
+    public static final float IRON_TONGUE = 1.5F;
+    public static final float IRON_HOLLOW = 2.5F;
+    public static final float IRON_CORE_OUT = 1.0F;
+    /** Half as wide as its core is, of the limb. */
+    public static final float IRON_CORE_SHARE = 0.42F;
+    /** Plates bent out of the tear: how many, how long; and vines hanging from it. */
+    public static final int IRON_FLAPS = 4;
+    public static final float IRON_FLAP_MIN = 1.0F;
+    public static final float IRON_FLAP_MAX = 2.25F;
+    public static final int VINES = 2;
+    public static final float VINE_MIN = 2.0F;
+    public static final float VINE_MAX = 4.0F;
+    public static final float IRON_NECK_WIDTH = 5.0F;
+    /** What moves it glows in its core this brightly (block light), and pulses this slowly (ticks); put out, only this much of its colour is left. */
+    public static final int EMBER_LIGHT = 13;
+    public static final float EMBER_PERIOD = 38.0F;
+    public static final float EMBER_OUT = 0.22F;
+    /** Iron's sparks, faster. */
+    public static final double SPARK_SPEED = 0.35;
+    public static final double SPARK_SPREAD = 0.7;
     /** The body's jolt: lean away from the wound, then sway back (degrees, a damped swing). */
     public static final float JOLT_ROLL_DEGREES = 16.0F;
     public static final float JOLT_PITCH_DEGREES = 7.0F;

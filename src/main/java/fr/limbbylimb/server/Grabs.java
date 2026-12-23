@@ -2,9 +2,12 @@ package fr.limbbylimb.server;
 
 import fr.limbbylimb.LimbByLimb;
 import fr.limbbylimb.api.LimbRules;
+import fr.limbbylimb.grab.ClimbGeometry;
 import fr.limbbylimb.grab.GrabGeometry;
 import fr.limbbylimb.grab.GrabTuning;
+import fr.limbbylimb.grab.TearTimes;
 import fr.limbbylimb.limb.BodyFrame;
+import fr.limbbylimb.limb.BodyPlan;
 import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.limb.LimbBodies;
 import fr.limbbylimb.network.GrabActionPayload;
@@ -18,6 +21,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -66,6 +70,10 @@ public final class Grabs {
     private static final class Hold {
         final ServerPlayer grabber;
         final LivingEntity held;
+        final TearTimes times;
+        /** An iron golem, which the grabber hangs on to; null: held up. */
+        @Nullable
+        final GolemRide ride;
         float grabberHealth;
         float heldHealth;
         int grabberHurtTime;
@@ -82,6 +90,8 @@ public final class Grabs {
         Hold(ServerPlayer grabber, LivingEntity held) {
             this.grabber = grabber;
             this.held = held;
+            times = TearTimes.of(LimbBodies.kind(held));
+            ride = LimbBodies.plan(held).hold() == BodyPlan.Hold.CLIMBED && held instanceof Mob golem ? new GolemRide(golem, grabber) : null;
             remember();
         }
 
@@ -146,6 +156,10 @@ public final class Grabs {
     }
 
     private static void grab(ServerPlayer grabber, LivingEntity victim) {
+        if (LimbBodies.plan(victim).hold() == BodyPlan.Hold.CLIMBED) {
+            climb(grabber, victim);
+            return;
+        }
         boolean mounted;
         mounting = true;
         try {
@@ -169,15 +183,26 @@ public final class Grabs {
         grabber.connection.send(new ClientboundSetPassengersPacket(grabber));
     }
 
+    /** {@code grabber} hangs on to {@code victim}, too heavy to lift: they ride it. */
+    private static void climb(ServerPlayer grabber, LivingEntity victim) {
+        Hold hold = new Hold(grabber, victim);
+        HOLDS.put(grabber.getUUID(), hold);
+        HELD.add(victim.getUUID());
+        // The hold first, here too: it says where on its back they are from the first tick.
+        broadcast(hold, hold.state(true));
+        if (!hold.ride.mount()) release(hold);
+    }
+
     private static void tear(Hold hold, Limb limb) {
         if (hold.tearing != null || hold.splitting || !LimbBodies.plan(hold.held).canTear(limb) || EntityLimbs.missing(hold.held).contains(limb)) return;
         Set<Limb> grabberMissing = EntityLimbs.missing(hold.grabber);
-        Limb hand = GrabGeometry.nearestHand(grabberFrame(hold), heldFrame(hold), limb);
+        Limb hand = hold.ride != null ? ClimbGeometry.hand(limb) : GrabGeometry.nearestHand(grabberFrame(hold), heldFrame(hold), limb);
         if (grabberMissing.contains(hand)) hand = hand == Limb.RIGHT_ARM ? Limb.LEFT_ARM : Limb.RIGHT_ARM;
         if (grabberMissing.contains(hand)) return;
         hold.tearing = limb;
         hold.hand = hand;
         hold.tearTicks = 0;
+        if (hold.ride != null) hold.ride.climb().tear(limb);
         broadcast(hold, hold.state(true));
     }
 
@@ -204,6 +229,11 @@ public final class Grabs {
             }
             hold.remember();
             face(hold);
+            if (hold.ride != null && !hold.ride.tick()) {
+                release(hold);
+                hold.ride.fling();
+                continue;
+            }
             if (hold.splitting && ++hold.splitTicks >= GrabTuning.SPLIT_KILL_TICK) {
                 // The halves lie on the ground for every client by now: the body goes.
                 release(hold);
@@ -213,13 +243,15 @@ public final class Grabs {
             if (hold.tearing == null) continue;
             hold.tearTicks++;
             boolean head = hold.tearing.isHead();
-            if (hold.tearTicks == GrabTuning.snapTick(hold.tearing)) {
+            if (hold.tearTicks == hold.times.snap(hold.tearing)) {
                 boolean torn = EntityLimbs.pullOff(hold.held, hold.tearing, heldFrame(hold), carried(hold), hold.grabber);
                 hold.headInHand = head && torn;
+                if (torn && hold.ride != null) hold.ride.climb().torn(hold.tearing);
             }
-            if (head && hold.tearTicks == GrabTuning.HEAD_THROW_TICK) throwHead(hold);
-            if (hold.tearTicks >= GrabTuning.totalTicks(hold.tearing)) {
+            if (head && hold.tearTicks == hold.times.headThrow()) throwHead(hold);
+            if (hold.tearTicks >= hold.times.total(hold.tearing)) {
                 hold.tearing = null;
+                if (hold.ride != null) hold.ride.climb().tear(null);
                 // The scene is over: a victim the head's loss kills is let down, and dies then.
                 if (head && DecapitationDeaths.isPending(hold.held)) release(hold);
             }
@@ -230,8 +262,13 @@ public final class Grabs {
         ServerPlayer grabber = hold.grabber;
         LivingEntity held = hold.held;
         return mayKeepHolding(grabber, held) && grabber.isAlive() && held.isAlive() && !grabber.isRemoved() && !held.isRemoved()
-                && !grabber.isSpectator() && !held.isSpectator() && held.getVehicle() == grabber && grabber.level() == held.level()
+                && !grabber.isSpectator() && !held.isSpectator() && isMounted(hold) && grabber.level() == held.level()
                 && hasArm(grabber) && (hold.splitting || !hold.hurt());
+    }
+
+    /** Whether one of the two still rides the other. */
+    private static boolean isMounted(Hold hold) {
+        return hold.ride != null ? hold.grabber.getVehicle() == hold.held : hold.held.getVehicle() == hold.grabber;
     }
 
     /** Another mod's rules are about players: a mob held is the server setting's alone. */
@@ -250,6 +287,8 @@ public final class Grabs {
 
     /** The bodies' turns follow the grabber's facing: the held player faces them, the torn limb is found there. */
     private static void face(Hold hold) {
+        // On its back, the grabber goes where it turns ({@link GolemRide}).
+        if (hold.ride != null) return;
         hold.grabber.yBodyRot = hold.grabber.getYRot();
         float heldYaw = GrabGeometry.heldYaw(hold.grabber.getYRot());
         hold.held.yBodyRot = heldYaw;
@@ -267,7 +306,8 @@ public final class Grabs {
     private static void throwHead(Hold hold) {
         if (!hold.headInHand) return;
         hold.headInHand = false;
-        Dismemberment.throwHead(hold.held, heldFrame(hold), GrabGeometry.headPull(hold.tearTicks), GrabGeometry.headDrop(hold.tearTicks), carried(hold));
+        if (hold.ride != null) Dismemberment.throwGolemHead(hold.held, heldFrame(hold));
+        else Dismemberment.throwHead(hold.held, heldFrame(hold), GrabGeometry.headPull(hold.tearTicks), GrabGeometry.headDrop(hold.tearTicks), carried(hold));
         if (!(hold.held instanceof ServerPlayer)) Dismemberment.decapitated(hold.held, hold.grabber);
     }
 
@@ -280,7 +320,8 @@ public final class Grabs {
         throwHead(hold);
         HOLDS.remove(hold.grabber.getUUID());
         HELD.remove(hold.held.getUUID());
-        slow(hold.grabber, false);
+        if (hold.ride != null) hold.ride.end();
+        else slow(hold.grabber, false);
         // The held player is let down where they were held (mixin.EntityMixin, dismount place).
         if (hold.held.getVehicle() == hold.grabber) {
             hold.held.stopRiding();
@@ -322,7 +363,7 @@ public final class Grabs {
     }
 
     private static BodyFrame heldFrame(Hold hold) {
-        return new BodyFrame(hold.held.position(), GrabGeometry.heldYaw(hold.grabber.getYRot()), LimbBodies.frameScale(hold.held));
+        return new BodyFrame(hold.held.position(), hold.ride != null ? hold.held.getYRot() : GrabGeometry.heldYaw(hold.grabber.getYRot()), LimbBodies.frameScale(hold.held));
     }
 
     private static boolean hasArm(LivingEntity player) {

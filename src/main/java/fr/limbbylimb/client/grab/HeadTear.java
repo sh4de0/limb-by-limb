@@ -4,7 +4,9 @@ import fr.limbbylimb.client.grab.TearResistance.Kind;
 import fr.limbbylimb.client.grab.TearResistance.Stage;
 import fr.limbbylimb.grab.GrabGeometry;
 import fr.limbbylimb.grab.GrabTuning;
+import fr.limbbylimb.grab.TearTimes;
 import fr.limbbylimb.limb.BodyKind;
+import fr.limbbylimb.limb.Limb;
 import net.minecraft.util.Mth;
 
 /**
@@ -41,6 +43,14 @@ public final class HeadTear {
             new Stage(Kind.GIVE, 1.0F, 0.86F, 0.4F),
             new Stage(Kind.STRAIN, 4.0F, 0.9F, 1.0F),
             new Stage(Kind.GIVE, 1.0F, 1.0F, 0.8F));
+    private static final TearResistance NECK_IRON = new TearResistance(TearTimes.of(BodyKind.IRON).headTension(),
+            new Stage(Kind.STRAIN, 5.0F, 0.0F, 0.6F),
+            new Stage(Kind.STRAIN, 10.0F, 0.0F, 1.0F),
+            new Stage(Kind.GIVE, 1.0F, 0.42F, 0.4F),
+            new Stage(Kind.STRAIN, 9.0F, 0.5F, 1.0F),
+            new Stage(Kind.GIVE, 1.0F, 0.72F, 0.45F),
+            new Stage(Kind.STRAIN, 9.0F, 0.82F, 1.0F),
+            new Stage(Kind.GIVE, 1.0F, 1.0F, 0.8F));
     /** The spine coming out: four heaves, the opening being the share of it out. */
     private static final TearResistance SPINE = new TearResistance(GrabTuning.SPINE_PULL_TICKS,
             new Stage(Kind.STRAIN, 1.5F, 0.03F, 0.8F),
@@ -55,9 +65,6 @@ public final class HeadTear {
     static final int LAST_HEAVE = 7;
     /** Nothing in it to pull out: the head just goes up. */
     private static final TearResistance NO_SPINE = new TearResistance(GrabTuning.SPINE_PULL_TICKS, new Stage(Kind.GIVE, 1.0F, 1.0F, 0.0F));
-
-    private static final int PULL_START = GrabTuning.HEAD_REACH_TICKS + GrabTuning.HEAD_WINDUP_TICKS;
-    private static final int THROW = GrabTuning.HEAD_THROW_TICK - GrabTuning.HEAD_SNAP_TICK;
 
     private final BodyKind kind;
     private final TearResistance neckTable;
@@ -97,16 +104,18 @@ public final class HeadTear {
     HeadTear(BodyKind kind, float since, float sinceSnap) {
         this.kind = kind;
         this.sinceSnap = sinceSnap;
-        neckTable = kind == BodyKind.FLESH ? NECK_FLESH : NECK_BRITTLE;
-        spineTable = kind.isAlive() ? SPINE : NO_SPINE;
-        pulledFor = since - PULL_START;
+        TearTimes times = TearTimes.of(kind);
+        int thrown = times.lift() + times.show();
+        neckTable = kind == BodyKind.FLESH ? NECK_FLESH : kind == BodyKind.IRON ? NECK_IRON : NECK_BRITTLE;
+        spineTable = kind.hasSpine() ? SPINE : NO_SPINE;
+        pulledFor = since - times.pullStart(Limb.HEAD);
         neck = neckTable.at(Math.max(0.0F, pulledFor));
         spine = isSnapped() ? spineTable.at(sinceSnap) : null;
-        grip = GrabScene.smooth(since / GrabTuning.HEAD_REACH_TICKS);
+        grip = GrabScene.smooth(since / times.reach(Limb.HEAD));
 
         float pulling = GrabScene.smooth(pulledFor / GrabAnimationTuning.BRACE_TICKS);
         float push = pulledFor < 0.0F
-                ? Mth.sin(Mth.HALF_PI * GrabScene.smooth((since - GrabTuning.HEAD_REACH_TICKS) / GrabTuning.HEAD_WINDUP_TICKS))
+                ? Mth.sin(Mth.HALF_PI * GrabScene.smooth((since - times.reach(Limb.HEAD)) / times.windup()))
                 : 1.0F - GrabScene.smooth(pulledFor / GrabAnimationTuning.SLACK_TICKS);
         float strain = neck.strain();
         boolean open = neck.opening() > 0.0F;
@@ -149,17 +158,21 @@ public final class HeadTear {
         bodyDrag = drag * (1.0F - settled) + heave;
         bodyDrop = Mth.lerp(out, GrabGeometry.headSnapDrop(), GrabGeometry.headHeldDrop());
         tension = Math.max(strain * (1.0F - settled), 0.8F * spine.strain());
-        brace = 1.0F - GrabScene.smooth((sinceSnap - THROW) / (GrabTuning.HEAD_FOLLOW_TICKS + GrabTuning.HEAD_RETURN_TICKS));
+        brace = 1.0F - GrabScene.smooth((sinceSnap - thrown) / (GrabTuning.HEAD_FOLLOW_TICKS + GrabTuning.HEAD_RETURN_TICKS));
         limp = GrabScene.smooth(sinceSnap / GrabAnimationTuning.LIMP_TICKS);
         clutch = pulling * (0.7F + 0.3F * strain) * (1.0F - limp);
-        float held = sinceSnap - GrabTuning.SPINE_PULL_TICKS;
+        float held = sinceSnap - times.lift();
         sag = GrabAnimationTuning.HEAD_SAG * GrabScene.smooth(held / GrabAnimationTuning.HEAD_SAG_TICKS);
-        swingBack = GrabScene.smooth((sinceSnap - THROW + GrabAnimationTuning.HEAD_SWING_BACK_TICKS) / GrabAnimationTuning.HEAD_SWING_BACK_TICKS);
+        swingBack = GrabScene.smooth((sinceSnap - thrown + GrabAnimationTuning.HEAD_SWING_BACK_TICKS) / GrabAnimationTuning.HEAD_SWING_BACK_TICKS);
     }
 
     /** How far up the head of a body made of {@code kind} is as it comes off (model pixels). */
     private static float snapLift(BodyKind kind) {
-        return kind == BodyKind.FLESH ? GrabTuning.HEAD_SNAP_LIFT : GrabAnimationTuning.NECK_CRACK_LIFT;
+        return switch (kind) {
+            case FLESH -> GrabTuning.HEAD_SNAP_LIFT;
+            case IRON -> ClimbAnimationTuning.NECK_SNAP_LIFT;
+            default -> GrabAnimationTuning.NECK_CRACK_LIFT;
+        };
     }
 
     /** A swing out and back, dying away: 0 at 0, first positive. */
@@ -220,7 +233,7 @@ public final class HeadTear {
 
     /** How close the victim's camera watches (0: from its place, 1: closest): in on the neck, back out as the head comes off. */
     public float closeness() {
-        float in = GrabScene.smooth(pulledFor / GrabTuning.HEAD_TENSION_TICKS);
+        float in = GrabScene.smooth(pulledFor / TearTimes.of(kind).headTension());
         return isSnapped() ? in * (1.0F - GrabScene.smooth(sinceSnap / GrabAnimationTuning.HEAD_SETTLE_TICKS)) : in;
     }
 

@@ -42,7 +42,13 @@ public enum GoreMaterial {
     // What a split body holds.
     BRAIN(0, 64, 16, 16),
     GUT(16, 64, 16, 16),
-    LUNG(32, 64, 16, 16);
+    LUNG(32, 64, 16, 16),
+    // An iron golem, torn: its plates' edges, its cast core, the dark between them, the core's ember, its vines.
+    IRON_RAW(0, 96, 32, 16),
+    IRON_CAST(32, 96, 16, 16),
+    IRON_HOLLOW(48, 96, 16, 16),
+    EMBER(64, 96, 16, 16),
+    VINE(80, 96, 16, 32);
 
     public static final ResourceLocation TEXTURE = LimbByLimb.id("textures/entity/gore.png");
     public static final float TEXTURE_SIZE = 128.0F;
@@ -62,7 +68,7 @@ public enum GoreMaterial {
     /** Whether its texels run on from face to face, along a bundle of muscle, a tendon or a bone. */
     boolean hasGrain() {
         return switch (this) {
-            case MUSCLE, MUSCLE_END, TENDON, BONE, BONE_BREAK, FAT, DERMIS, CARTILAGE, BONE_DRY, WOOD_RAW -> true;
+            case MUSCLE, MUSCLE_END, TENDON, BONE, BONE_BREAK, FAT, DERMIS, CARTILAGE, BONE_DRY, WOOD_RAW, IRON_RAW, VINE -> true;
             default -> false;
         };
     }

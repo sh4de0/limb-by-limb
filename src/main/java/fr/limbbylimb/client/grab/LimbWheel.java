@@ -3,6 +3,7 @@ package fr.limbbylimb.client.grab;
 import fr.limbbylimb.LimbByLimb;
 import fr.limbbylimb.client.limb.LimbPresence;
 import fr.limbbylimb.limb.Limb;
+import fr.limbbylimb.limb.BodyPlan;
 import fr.limbbylimb.limb.LimbBodies;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
@@ -13,7 +14,7 @@ import org.jetbrains.annotations.Nullable;
  * The limb wheel's layout and choice, whatever the version (the screens, {@code mc1.LimbWheelScreen} and
  * {@code mc26.LimbWheelScreen}, only draw it and pass the mouse on). Five sectors laid out the way the
  * grabber sees the held player, who faces them: the head on top, their right arm up on the left, their
- * left arm up on the right, the legs below. The cursor's direction from the centre picks a sector; in
+ * left arm up on the right, the legs below; the other way round for an iron golem, held on to from behind. The cursor's direction from the centre picks a sector; in
  * the middle, none. By the ring's bottom left, a button drawn like the sectors splits the held body in
  * half instead. Sizes in GUI pixels.
  */
@@ -64,7 +65,8 @@ public final class LimbWheel {
     }
 
     public Limb sector(int index) {
-        return SECTORS[index];
+        // Climbed on, the body is seen from behind: its right on the right.
+        return LimbBodies.plan(held).hold() == BodyPlan.Hold.CLIMBED ? SECTORS[(SECTORS.length - index) % SECTORS.length] : SECTORS[index];
     }
 
     /** Sector {@code index}'s texture ({@code tools/wheel_texture.py}). */
@@ -89,7 +91,7 @@ public final class LimbWheel {
         float angle = (float) Math.toDegrees(Math.atan2(dy, dx));
         for (int i = 0; i < SECTORS.length; i++) {
             float into = ((angle - SPANS[i][0]) % 360.0F + 360.0F) % 360.0F;
-            if (into < SPANS[i][1] - SPANS[i][0]) return isAvailable(SECTORS[i]) ? SECTORS[i] : null;
+            if (into < SPANS[i][1] - SPANS[i][0]) return isAvailable(sector(i)) ? sector(i) : null;
         }
         return null;
     }

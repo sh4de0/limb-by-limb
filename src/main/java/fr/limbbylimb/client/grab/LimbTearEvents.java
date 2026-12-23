@@ -52,7 +52,9 @@ final class LimbTearEvents {
         }
         Sounds sounds = new Sounds(held, at, (tear.limb().isArm() ? 1.0F : LEG_PITCH) * (0.94F + 0.12F * random));
         if (tear.kind() == BodyKind.FLESH) flesh(sounds, event, blood);
+        else if (tear.kind() == BodyKind.IRON) IronSounds.limb(held, at, event, tear.limb().isArm() ? 1.0F : LEG_PITCH, random);
         else brittle(sounds, event, tear.kind());
+        if (tear.kind() == BodyKind.IRON && event.ordinal() % 2 == 0) TearEffects.chips(held, at, out(scene, tear), CRACK_SHARDS);
         switch (event) {
             case SLACK -> sounds.play(TearEffects.cry(held), 0.8F, 1.35F);
             case JOINT_POPS -> {
@@ -89,7 +91,7 @@ final class LimbTearEvents {
     /** Out of the joint, along the pull and a little up. */
     private static Vec3 out(GrabScene scene, LimbTear tear) {
         HeldFrame frame = scene.heldFrame();
-        return frame.toWorld(GrabGeometry.pullDirection(tear.limb())).subtract(frame.toWorld(new Vector3f())).normalize().add(0.0, 0.5, 0.0);
+        return frame.toWorld(GrabGeometry.pullDirection(tear.kind(), tear.limb())).subtract(frame.toWorld(new Vector3f())).normalize().add(0.0, 0.5, 0.0);
     }
 
     private static void flesh(Sounds sounds, LimbTear.Event event, boolean blood) {

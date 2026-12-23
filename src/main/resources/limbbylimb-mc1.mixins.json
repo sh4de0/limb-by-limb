@@ -16,6 +16,7 @@
     "client.mc1.gore.AgeableListModelAccessor",
     "client.mc1.mob.HierarchicalModelMixin",
     "client.mc1.mob.HumanoidModelMixin",
+    "client.mc1.mob.IronGolemRendererMixin",
     "client.mc1.mob.RenderLayerMixin",
     "client.mc1.pose.AgeableListModelMixin",
     "client.mc1.pose.ItemInHandLayerMixin",

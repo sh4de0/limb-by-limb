@@ -6,6 +6,8 @@ import fr.limbbylimb.client.ClientConfig;
 import fr.limbbylimb.client.gore.BodyLooks;
 import fr.limbbylimb.client.gore.BodyShape;
 import fr.limbbylimb.client.gore.LimbTearRenderer;
+import fr.limbbylimb.client.gore.OffHeadRenderer;
+import fr.limbbylimb.client.grab.GrabScene;
 import fr.limbbylimb.client.gore.NeckTearRenderer;
 import fr.limbbylimb.client.gore.SplitRenderer;
 import fr.limbbylimb.client.gore.StumpRenderer;
@@ -153,6 +155,8 @@ public final class Stumps {
         StumpRenderer.draw(body, limbs.changesModel(), limbs::isPresent, poseStack, new BufferTarget(buffers));
         tornLimb(frame, body, limbs::isPresent, model, poseStack, new BufferTarget(buffers));
         tornNeck(frame, body, limbs::isPresent, model, poseStack, new BufferTarget(buffers));
+        GrabScene.OffHead offHead = GrabPose.offHead(frame);
+        if (offHead != null) OffHeadRenderer.draw(body, offHead, poseStack, new BufferTarget(buffers));
         poseStack.popPose();
     }
 

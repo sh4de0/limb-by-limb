@@ -31,8 +31,9 @@ public final class LimbRagdoll {
     private final RigidBox lower;
     private Joint joint;
     private final boolean hasSpine;
-    /** Half its thickness, how far it reaches up and down from its place, and the gap it keeps around it (blocks). */
+    /** Half its width and depth, how far it reaches up and down from its place, and the gap it keeps around it (blocks). */
     private final double half;
+    private final double halfDepth;
     private final double up;
     private final double down;
     private final double gap;
@@ -49,26 +50,30 @@ public final class LimbRagdoll {
         if (limb.isHead()) {
             double grown = bigHead ? LimbTuning.BABY_HEAD : 1.0;
             half = build.headWidth() / 2.0 * grown * pixel;
-            up = down = 4.0 * grown * pixel;
+            halfDepth = half;
+            up = down = build.headHeight() / 2.0 * grown * pixel;
             gap = LimbTuning.HEAD_GAP * pixel;
-            upper = ragdoll.box(half, up, half, gap, RagdollTuning.HEAD_MASS * grown * grown * grown * build.headWidth() * build.headWidth() * 8.0 / HEAD_VOLUME);
+            upper = ragdoll.box(half, up, half, gap, RagdollTuning.HEAD_MASS * grown * grown * grown * build.headWidth() * build.headWidth()
+                    * build.headHeight() * build.density() / HEAD_VOLUME);
             lower = null;
             return;
         }
-        half = build.thickness() / 2.0 * pixel;
+        LimbBuild.Box size = build.box(limb);
+        half = size.width() / 2.0 * pixel;
+        halfDepth = size.depth() / 2.0 * pixel;
         gap = LimbTuning.LIMB_GAP * pixel;
         double whole = limb.isArm() ? RagdollTuning.UPPER_ARM_MASS + RagdollTuning.FOREARM_MASS : RagdollTuning.THIGH_MASS + RagdollTuning.SHIN_MASS;
-        double massPerPixel = whole * build.thickness() * build.thickness() / LIMB_VOLUME;
+        double massPerPixel = whole * size.width() * size.depth() * build.density() / LIMB_VOLUME;
         double above = build.jointY(limb) - build.tearY(limb);
         double below = build.endY(limb) - build.jointY(limb);
         if (bends) {
             up = above * pixel;
             down = below * pixel;
-            upper = ragdoll.box(half, up / 2.0, half, gap, massPerPixel * above);
-            lower = ragdoll.box(half, down / 2.0, half, gap, massPerPixel * below);
+            upper = ragdoll.box(half, up / 2.0, halfDepth, gap, massPerPixel * above);
+            lower = ragdoll.box(half, down / 2.0, halfDepth, gap, massPerPixel * below);
         } else {
             up = down = (above + below) / 2.0 * pixel;
-            upper = ragdoll.box(half, up, half, gap, massPerPixel * (above + below));
+            upper = ragdoll.box(half, up, halfDepth, gap, massPerPixel * (above + below));
             lower = null;
         }
     }
@@ -141,12 +146,12 @@ public final class LimbRagdoll {
 
     /** No part of it is further from its place than this (blocks). */
     public double reach() {
-        return Math.max(up, down) + 2.0 * (half + gap);
+        return Math.max(up, down) + 2.0 * (Math.max(half, halfDepth) + gap);
     }
 
     /** How far below its place its lowest corner is (blocks), turned and bent so, with the gap it keeps. */
     public double depth(Quaternionf turn, float bend) {
-        return depth(turn, bend, half + gap, half + gap, up + gap, down + gap, lower != null);
+        return depth(turn, bend, half + gap, halfDepth + gap, up + gap, down + gap, lower != null);
     }
 
     /** The same for any piece: half its width and depth, how far it reaches {@code up} and {@code down} from its place. */
@@ -221,7 +226,7 @@ public final class LimbRagdoll {
         Quaternionf turn = box.turn(1.0, new Quaternionf());
         Vector3d reach = turn.transform(new Vector3d(half + gap, 0.0, 0.0)).absolute()
                 .add(turn.transform(new Vector3d(0.0, halfY + gap, 0.0)).absolute())
-                .add(turn.transform(new Vector3d(0.0, 0.0, half + gap)).absolute());
+                .add(turn.transform(new Vector3d(0.0, 0.0, halfDepth + gap)).absolute());
         return pusher.maxX() > middle.x - reach.x && pusher.minX() < middle.x + reach.x && pusher.maxY() > middle.y - reach.y
                 && pusher.minY() < middle.y + reach.y && pusher.maxZ() > middle.z - reach.z && pusher.minZ() < middle.z + reach.z;
     }

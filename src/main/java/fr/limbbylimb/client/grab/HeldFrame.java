@@ -51,6 +51,14 @@ public record HeldFrame(Vec3 feet, float bodyYaw, float scale, float joltPivot, 
         return feet.add(local.x * scale, local.y * scale, local.z * scale);
     }
 
+    /** The place in the model (pixels) that {@link #toWorld} puts at {@code world}. */
+    public Vector3f toModel(Vec3 world) {
+        Vec3 from = world.subtract(feet).scale(1.0 / scale);
+        Vector3f local = new Vector3f((float) from.x, (float) from.y, (float) from.z);
+        new Matrix4f().rotateY((float) Math.toRadians(180.0 - bodyYaw)).mul(tilt(new Matrix4f())).invert().transformPosition(local);
+        return new Vector3f((float) (-local.x / 0.9375 * 16.0), (float) ((MODEL_ORIGIN_HEIGHT - local.y / 0.9375) * 16.0), (float) (local.z / 0.9375 * 16.0));
+    }
+
     /** Height above the feet of a point of the torso {@code modelY} pixels down from the neck (blocks, before the scale). */
     public static float heightOf(float modelY) {
         return (float) ((MODEL_ORIGIN_HEIGHT - modelY / 16.0) * 0.9375);

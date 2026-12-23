@@ -146,6 +146,7 @@ public final class LimbTearRenderer {
         easedOut(body, texture, mesh.quads(TornMesh.Layer.SKIN), box, open * STICKS_OUT, soaked, true, poseStack, target);
         if (outer) easedOut(body, texture, mesh.quads(TornMesh.Layer.SLEEVE), box, TornFaces.SHELL + open * STICKS_OUT, soaked, false, poseStack, target);
         easedOut(body, wound, mesh.quads(TornMesh.Layer.BREAK), box, STICKS_OUT, 1.0F, true, poseStack, target);
+        Embers.draw(target, poseStack, mesh, mesh.isStump(), body.light(), body.overlay());
         if (body.gore()) {
             easedOut(body, wound, mesh.quads(TornMesh.Layer.GORE), box, sticksOut(tear.opening()), 1.0F, true, poseStack, target);
             StrandRenderer.draw(target, poseStack, mesh.strands(), StumpRenderer.sway(turn, part), hanging(tear.opening()),

@@ -1,6 +1,7 @@
 package fr.limbbylimb.grab;
 
 import fr.limbbylimb.limb.BodyFrame;
+import fr.limbbylimb.limb.BodyKind;
 import fr.limbbylimb.limb.Limb;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
@@ -22,6 +23,12 @@ public final class GrabGeometry {
     private static final Vector3fc LEFT_LEG_PULL = new Vector3f(0.6F, 0.75F, -0.45F).normalize();
     /** The head goes up out of the neck, hardly towards the grabber (it would come into their face). */
     private static final Vector3fc HEAD_PULL = new Vector3f(0.0F, -1.0F, -0.12F).normalize();
+    // An iron golem, climbed on: the climber is at its back (+z), and pulls towards themself.
+    private static final Vector3fc CLIMBED_RIGHT_ARM_PULL = new Vector3f(-0.85F, 0.1F, 0.55F).normalize();
+    private static final Vector3fc CLIMBED_LEFT_ARM_PULL = new Vector3f(0.85F, 0.1F, 0.55F).normalize();
+    private static final Vector3fc CLIMBED_RIGHT_LEG_PULL = new Vector3f(-0.5F, 0.45F, 0.75F).normalize();
+    private static final Vector3fc CLIMBED_LEFT_LEG_PULL = new Vector3f(0.5F, 0.45F, 0.75F).normalize();
+    private static final Vector3fc CLIMBED_HEAD_PULL = new Vector3f(0.0F, -1.0F, 0.18F).normalize();
     /** The thrown head goes off to the grabber's right (the held player's left), up and a little towards the grabber. */
     private static final Vector3fc HEAD_THROW = new Vector3f(0.85F, -0.38F, -0.3F).normalize();
 
@@ -75,6 +82,18 @@ public final class GrabGeometry {
             case RIGHT_LEG -> RIGHT_LEG_PULL;
             case LEFT_LEG -> LEFT_LEG_PULL;
             case HEAD -> HEAD_PULL;
+        };
+    }
+
+    /** The same for a body made of {@code kind}: an iron golem's is pulled from behind. */
+    public static Vector3fc pullDirection(BodyKind kind, Limb limb) {
+        if (kind != BodyKind.IRON) return pullDirection(limb);
+        return switch (limb) {
+            case RIGHT_ARM -> CLIMBED_RIGHT_ARM_PULL;
+            case LEFT_ARM -> CLIMBED_LEFT_ARM_PULL;
+            case RIGHT_LEG -> CLIMBED_RIGHT_LEG_PULL;
+            case LEFT_LEG -> CLIMBED_LEFT_LEG_PULL;
+            case HEAD -> CLIMBED_HEAD_PULL;
         };
     }
 

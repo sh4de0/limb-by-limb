@@ -8,6 +8,7 @@ import fr.limbbylimb.client.gore.ModelShapes;
 import fr.limbbylimb.client.gore.NeckPlaces;
 import fr.limbbylimb.client.gore.mc1.Stumps;
 import fr.limbbylimb.client.grab.mc1.GrabPose;
+import fr.limbbylimb.client.mob.GolemStance;
 import fr.limbbylimb.client.mob.ModelChanges;
 import fr.limbbylimb.client.render.Poses;
 import fr.limbbylimb.client.render.mc1.EntityFrame;
@@ -47,6 +48,7 @@ public final class MobModels {
      */
     public static void lieDown(EntityFrame frame, PoseStack poseStack) {
         MobLimbs limbs = MobLimbs.of(frame);
+        if (GrabPose.heldFrame(frame) == null) GolemStance.of(frame.entity(), frame.partialTick()).lean(poseStack);
         if (!limbs.isCrawling()) return;
         Poses.rotateDegrees(poseStack, Axis.XP, -90.0F);
         poseStack.translate(0.0F, -1.0F * limbs.drawScale(), 0.3F * limbs.drawScale());
@@ -63,6 +65,7 @@ public final class MobModels {
         MobParts parts = MobParts.of(renderer.getModel());
         if (parts == null) return;
         float neck = parts.humanoid() != null && parts.humanoid().young ? 0.0F : parts.head().y;
+        if (!frame.body().isCorpse()) GolemStance.of(frame.entity(), frame.partialTick()).pose(parts::part);
         GrabPose.poseHeld(parts::part, frame);
         GrabPose.poseCorpse(parts::part, parts.body(), frame);
         parts.copyOuterLayers();
