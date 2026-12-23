@@ -280,6 +280,11 @@ public final class Corpse {
         sinksAt = Math.min(sinksAt, Corpses.now(0.0F));
     }
 
+    /** For the automatic test: it lies there as long again. */
+    void linger() {
+        sinksAt = Corpses.now(0.0F) + GoreTuning.SPLIT_REMAINS_TICKS;
+    }
+
     boolean isSinking() {
         return Corpses.now(0.0F) >= sinksAt;
     }

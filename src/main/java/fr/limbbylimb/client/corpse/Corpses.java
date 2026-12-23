@@ -256,6 +256,11 @@ public final class Corpses {
         CORPSES.forEach(Corpse::sink);
     }
 
+    /** None sinks for as long again. */
+    public static void lingerAll() {
+        CORPSES.forEach(Corpse::linger);
+    }
+
     /** Leaving the world. */
     public static void clear() {
         CORPSES.clear();
