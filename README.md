@@ -7,7 +7,7 @@ a wheel and tear it off. The head comes last, spine and all.
 
 **Download** on [CurseForge](https://www.curseforge.com/minecraft/mc-mods/limb-by-limb), the only
 official page. This repository holds the source code, the issues and the
-[changelog](CHANGELOG.md). Status: in development (0.1.0).
+[changelog](CHANGELOG.md). Status: in development (0.3.0).
 
 ## Features
 
@@ -38,11 +38,11 @@ One jar per Minecraft version and loader, each doing the same:
 
 | Minecraft | NeoForge | Forge | Fabric |
 |---|---|---|---|
-| 26.3 | 26.3 or newer | | Loader 0.20.1+, Fabric API |
-| 1.21.1 | 21.1 or newer | 52 or newer | Loader 0.16.14+, Fabric API |
-| 1.20.1 | 47 or newer | the NeoForge jar (Forge 47) | Loader 0.16.14+, Fabric API |
+| 26.3 | 26.3 or newer | | Loader 0.19.3+, Fabric API |
+| 1.21.1 | 21.1 or newer | 52 or newer | Loader 0.16.10+, Fabric API |
+| 1.20.1 | 47 or newer | the NeoForge jar (Forge 47) | Loader 0.16.10+, Fabric API |
 
-Take the jar whose name ends with your version and loader (`limbbylimb-0.1.0+1.21.1-neoforge.jar`) and
+Take the jar whose name ends with your version and loader (`limbbylimb-0.3.0+1.21.1-neoforge.jar`) and
 put it in the `mods` folder, on the server too. On Fabric, [Mod Menu](https://modrinth.com/mod/modmenu)
 is optional and opens the settings screen. Shaders: tried with Iris, Sodium and Complementary
 Reimagined on 26.3 and 1.21.1 NeoForge.

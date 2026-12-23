@@ -5,8 +5,11 @@ Every release of Limb by Limb, newest first. Changes waiting for the next releas
 
 ## Unreleased
 
+## 0.3.0
+
 The server and every player must have the same version: tearing takes longer than in 0.2.1, and each
-side counts the time itself.
+side counts the time itself. NeoForge and Forge refuse to connect 0.3.0 with an older version; Fabric does
+not check.
 
 ### Added
 - **A body stays when it loses its head**: a player or a mob dead of it topples, with its armour, its stumps and its
