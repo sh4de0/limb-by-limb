@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Beheaded bodies collapsing on ground of every kind ({@code client.corpse.CorpseRagdoll}), filmed tick by tick: on flat
+ * Beheaded bodies (none that the sun burns) collapsing on ground of every kind ({@code client.corpse.CorpseRagdoll}), filmed tick by tick: on flat
  * ground, bodies of several shapes; over ledges, stairs and slabs; against walls, over a hole and a fence; then
  * the ground under one goes, and a player walks into another. Each must come to rest, held up, in nothing. Screenshots {@code ragdoll-*}.
  */
@@ -42,14 +42,14 @@ final class RagdollSteps {
     private record Body(String kind, String data, double dx, double dy, double dz, float yaw) {}
 
     private static final Body[][] ROWS = {
-            {new Body("zombie", GROWN, 0, 0, 0, FRONT), new Body("skeleton", "", 0, 0, 0, FRONT), new Body("pillager", "", 0, 0, 0, FRONT),
-                    new Body("enderman", "", 0, 0, 0, FRONT), new Body("zombie", ARMOUR, 0, 0, 0, SIDE), new Body("zombie", ",IsBaby:1b", 0, 0, 0, FRONT)},
+            {new Body("husk", GROWN, 0, 0, 0, FRONT), new Body("wither_skeleton", "", 0, 0, 0, FRONT), new Body("pillager", "", 0, 0, 0, FRONT),
+                    new Body("enderman", "", 0, 0, 0, FRONT), new Body("husk", ARMOUR, 0, 0, 0, SIDE), new Body("husk", ",IsBaby:1b", 0, 0, 0, FRONT)},
             // Ledges a block high in front of the first two, a slab under half of the third, stairs down.
-            {new Body("zombie", GROWN, 0, 1, -0.3, FRONT), new Body("husk", GROWN, 0, 1, -0.3, BACK), new Body("zombie", GROWN, 0, 0.5, 0, FRONT),
-                    new Body("zombie", GROWN, 0, 3, 1.0, FRONT), new Body("skeleton", "", 0, 3, 1.0, SIDE)},
+            {new Body("husk", GROWN, 0, 1, -0.3, FRONT), new Body("husk", GROWN, 0, 1, -0.3, BACK), new Body("husk", GROWN, 0, 0.5, 0, FRONT),
+                    new Body("husk", GROWN, 0, 3, 0.35, FRONT), new Body("wither_skeleton", "", 0, 3, 0.35, BACK)},
             // The corner of two walls, a hole two deep in front, a fence behind, a floor that goes.
-            {new Body("zombie", GROWN, 0.1, 0, 0.1, FRONT), new Body("zombie", GROWN, 0, 0, 0.1, FRONT), new Body("husk", GROWN, 0, 0, -0.35, FRONT),
-                    new Body("zombie", GROWN, 0, 2, 0, SIDE)}
+            {new Body("husk", GROWN, 0.1, 0, 0.1, FRONT), new Body("husk", GROWN, 0, 0, 0.1, FRONT), new Body("husk", GROWN, 0, 0, -0.35, FRONT),
+                    new Body("husk", GROWN, 0, 2, 0, SIDE)}
     };
 
     private static final List<LivingEntity> BODIES = new ArrayList<>();
@@ -68,13 +68,11 @@ final class RagdollSteps {
             DevGame.command(mc, format("tp @s %d %d %d 0 5", X + 7, Y, Z - 12));
         }));
         steps.add(new Step("ragdoll-ground", 40, () -> {
-            // The undead would burn in the sun.
-            DevGame.command(mc, format("fill %d %d %d %d %d %d minecraft:sea_lantern", X - 4, Y + 9, Z - 6, X + 20, Y + 9, Z + 30));
             int z = Z + 10;
             DevGame.command(mc, format("fill %d %d %d %d %d %d minecraft:stone", X - 1, Y, z, X + SPACING + 1, Y, z + 2));
             DevGame.command(mc, format("setblock %d %d %d minecraft:stone_slab", X + 2 * SPACING, Y, z));
             for (int step = 0; step < 4; step++) {
-                DevGame.command(mc, format("fill %d %d %d %d %d %d minecraft:stone", X + 3 * SPACING - 1, Y, z + 1 - step + 1, X + 4 * SPACING + 1, Y + 2 - step, z + 3 - step));
+                DevGame.command(mc, format("fill %d %d %d %d %d %d minecraft:stone", X + 3 * SPACING - 1, Y, z + 1 - step, X + 4 * SPACING + 1, Y + 2 - step, z + 3 - step));
                 if (step < 3) DevGame.command(mc, format("fill %d %d %d %d %d %d minecraft:stone_stairs[facing=south]", X + 3 * SPACING - 1, Y + 2 - step, z - step, X + 4 * SPACING + 1, Y + 2 - step, z - step));
             }
             z = Z + 20;

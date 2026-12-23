@@ -25,7 +25,7 @@ import java.util.Locale;
 /**
  * Bodies dead of losing their head, that stay ({@code client.corpse}): a line of them (flesh, bone, an
  * illager, an enderman, a baby, armoured, maimed, crawling) beheaded at once, their fall filmed tick by
- * tick, then each up close; their entities gone, each still drawn once, whole mobs of the same kinds
+ * tick, then each up close; their entities gone, each still drawn, whole mobs of the same kinds
  * unharmed by the models they share; the block under one broken; one between walls, one on a ledge; one let
  * go by a grabber; the local player's, twice, still there once they are back; without gore; and all of them
  * sinking at the end. Screenshots {@code corpse-*}.
@@ -327,7 +327,7 @@ final class CorpseSteps {
         }));
     }
 
-    /** {@code body} died long enough ago for the level to have forgotten it: it lies there, drawn once a frame, in its own colours. */
+    /** {@code body} died long enough ago for the level to have forgotten it: it lies there, drawn, in its own colours. */
     private static void checkKept(Minecraft mc, @Nullable LivingEntity body, String name) {
         if (body == null) return;
         if (Corpses.of(body) == null) {
@@ -335,7 +335,8 @@ final class CorpseSteps {
             return;
         }
         if (mc.level.getEntity(body.getId()) == body) DevAutoTest.fail("the " + name + " is still in the level");
-        if (Corpses.drawn(body) != 1) DevAutoTest.fail("the corpse of the " + name + " was drawn " + Corpses.drawn(body) + " times in a frame");
+        // Twice with a shader pack, once for the shadows.
+        if (Corpses.drawn(body) < 1 || Corpses.drawn(body) > 2) DevAutoTest.fail("the corpse of the " + name + " was drawn " + Corpses.drawn(body) + " times in a frame");
         if (body.hurtTime > 0) DevAutoTest.fail("the corpse of the " + name + " is still red");
     }
 
