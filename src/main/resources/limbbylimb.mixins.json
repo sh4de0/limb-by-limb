@@ -7,7 +7,9 @@
     "EntityMixin",
     ${jump_attribute ? '' : '"LivingEntityJumpMixin",'}
     "IronGolemMixin",
+    "LeapAtTargetGoalMixin",
     "MobMixin",
+    "SpiderMixin",
     "MinecraftServerMixin",
     "PlayerMixin",
     "VillagerTradeMixin",

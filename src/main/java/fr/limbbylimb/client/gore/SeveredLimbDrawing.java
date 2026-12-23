@@ -64,7 +64,7 @@ public final class SeveredLimbDrawing {
         float bend = severed.bend(partialTick);
         float ground = severed.onGround() ? (float) depth(severed, look.shape(), turn, bend) : Float.NaN;
         // The model's x points the other way from the physics'.
-        return new Piece(limb, look.shape(), look.texture(), severed.owner().hashCode(), ClientConfig.gore() && severed.bodyKind().bleeds(), severed.scale(),
+        return new Piece(limb, look.shape(), look.texture(), variant(severed.owner().hashCode(), severed.isSecond()), ClientConfig.gore() && severed.bodyKind().bleeds(), severed.scale(),
                 turn, ground, -bend, severed.drift(partialTick), severed.tickCount + partialTick, severed.decay(partialTick));
     }
 
@@ -120,11 +120,12 @@ public final class SeveredLimbDrawing {
         RenderType body = RenderType.entityTranslucent(piece.texture());
         GoreQuads.drawClosed(target, poseStack, body, mesh.quads(TornMesh.Layer.SKIN), bend, tint, light, overlay);
         GoreQuads.draw(target, poseStack, body, mesh.quads(TornMesh.Layer.SLEEVE), bend, tint, light, overlay);
-        GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.BREAK), GoreQuads.Bend.NONE, tint, light, overlay);
+        GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(BloodLook.of(piece.shape().kind()).gore()), mesh.quads(TornMesh.Layer.BREAK), GoreQuads.Bend.NONE, tint, light, overlay);
         Embers.draw(target, poseStack, mesh, false, light, overlay);
+        if (piece.limb().isHead() && piece.shape().kind() == BodyKind.CHITIN) SpiderGore.eyes(piece.shape(), poseStack, target, light, overlay);
         if (piece.gore()) {
-            GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.GORE), GoreQuads.Bend.NONE, tint, light, overlay);
-            StrandRenderer.draw(target, poseStack, mesh.strands(), sway(piece, place), tint, light, overlay);
+            GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(BloodLook.of(piece.shape().kind()).gore()), mesh.quads(TornMesh.Layer.GORE), GoreQuads.Bend.NONE, tint, light, overlay);
+            StrandRenderer.draw(target, poseStack, BloodLook.of(piece.shape().kind()), mesh.strands(), sway(piece, place), tint, light, overlay);
         }
         poseStack.popPose();
     }
@@ -156,8 +157,13 @@ public final class SeveredLimbDrawing {
 
     /** The point of the piece {@code severed} is that is drawn at its place (its limb's own space, model pixels). */
     public static Vector3fc drawnPoint(SeveredLimb severed) {
-        return place(TornMesh.of(severed.limb(), BodyLooks.of(severed.owner()).shape(), severed.owner().hashCode(), TornMesh.Part.SEVERED,
+        return place(TornMesh.of(severed.limb(), BodyLooks.of(severed.owner()).shape(), variant(severed.owner().hashCode(), severed.isSecond()), TornMesh.Part.SEVERED,
                 ClientConfig.gore() && severed.bodyKind().bleeds()));
+    }
+
+    /** Of a body whose stumps are of the variant {@code seed}, its limbs' ({@code second}: the second leg of a spider's pair, torn its own way). */
+    static int variant(int seed, boolean second) {
+        return second ? ~seed : seed;
     }
 
     /** The middle of its joint, or its own. */

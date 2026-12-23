@@ -11,7 +11,8 @@ public enum LimbBuild {
     SKELETON(2.0F, 12.0F, 12.0F, 8.0F),
     ENDERMAN(2.0F, 30.0F, 30.0F, 8.0F),
     ARMOR_STAND(2.0F, 12.0F, 11.0F, 2.0F),
-    GOLEM(8.0F, 10.0F, GolemBody.DENSITY, GolemBody.ARM, GolemBody.LEG);
+    GOLEM(8.0F, 10.0F, GolemBody.DENSITY, GolemBody.ARM, GolemBody.LEG),
+    SPIDER(2.0F, 16.0F, 16.0F, 8.0F);
 
     /** Length of a player's limb. */
     private static final float PLAYER_LENGTH = 12.0F;

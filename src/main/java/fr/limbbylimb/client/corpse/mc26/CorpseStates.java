@@ -1,6 +1,7 @@
 package fr.limbbylimb.client.corpse.mc26;
 
 import fr.limbbylimb.client.corpse.DrawnBody;
+import fr.limbbylimb.client.corpse.LeggedParts;
 import fr.limbbylimb.limb.Limb;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.entity.state.EndermanRenderState;
@@ -53,5 +54,10 @@ public final class CorpseStates {
     /** A model has just been posed by the game for {@code state}: a corpse's, as it lies. */
     public static void pose(Function<Limb, ModelPart> parts, ModelPart torso, LivingEntityRenderState state) {
         of(state).pose(parts, torso, part -> {});
+    }
+
+    /** The same for a trunk on legs. */
+    public static void pose(LeggedParts parts, LivingEntityRenderState state) {
+        of(state).pose(parts, part -> {});
     }
 }

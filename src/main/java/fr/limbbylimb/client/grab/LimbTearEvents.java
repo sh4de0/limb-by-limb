@@ -2,8 +2,8 @@ package fr.limbbylimb.client.grab;
 
 import fr.limbbylimb.client.ClientConfig;
 import fr.limbbylimb.client.gore.Blood;
+import fr.limbbylimb.client.gore.BloodLook;
 import fr.limbbylimb.client.gore.TearEffects;
-import fr.limbbylimb.grab.GrabGeometry;
 import fr.limbbylimb.limb.BodyKind;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -53,18 +53,19 @@ final class LimbTearEvents {
         Sounds sounds = new Sounds(held, at, (tear.limb().isArm() ? 1.0F : LEG_PITCH) * (0.94F + 0.12F * random));
         if (tear.kind() == BodyKind.FLESH) flesh(sounds, event, blood);
         else if (tear.kind() == BodyKind.IRON) IronSounds.limb(held, at, event, tear.limb().isArm() ? 1.0F : LEG_PITCH, random);
+        else if (tear.kind() == BodyKind.CHITIN) chitin(sounds, event, blood);
         else brittle(sounds, event, tear.kind());
         if (tear.kind() == BodyKind.IRON && event.ordinal() % 2 == 0) TearEffects.chips(held, at, out(scene, tear), CRACK_SHARDS);
         switch (event) {
             case SLACK -> sounds.play(TearEffects.cry(held), 0.8F, 1.35F);
             case JOINT_POPS -> {
                 sounds.play(TearEffects.cry(held), 0.9F, 1.15F);
-                if (blood) spit(at, out(scene, tear), POP_DROPS);
+                if (blood) spit(tear.kind(), at, out(scene, tear), POP_DROPS);
                 else TearEffects.chips(held, at, out(scene, tear), CRACK_SHARDS);
             }
             case MUSCLE_RIPS -> {
                 sounds.play(TearEffects.cry(held), 1.0F, 1.0F);
-                if (blood) spit(at, out(scene, tear), RIP_DROPS);
+                if (blood) spit(tear.kind(), at, out(scene, tear), RIP_DROPS);
                 else TearEffects.chips(held, at, out(scene, tear), BREAK_SHARDS);
             }
             default -> {}
@@ -75,23 +76,23 @@ final class LimbTearEvents {
     /** Between two gives: the wound drips as the skin splits, and each tendon that snaps spits a little blood. */
     private static void between(GrabScene scene, LimbTear tear, Vec3 at, LimbTear.Event event, float random) {
         if (event == LimbTear.Event.SKIN_TEARS || event == LimbTear.Event.TENDONS_HOLD) {
-            Blood.drip(at, new Vec3((random - 0.5) * 0.05, -0.02, (0.5 - random) * 0.04));
+            Blood.drip(BloodLook.of(tear.kind()), at, new Vec3((random - 0.5) * 0.05, -0.02, (0.5 - random) * 0.04));
         }
-        if (event == LimbTear.Event.TENDONS_HOLD && random < 0.6F) spit(at, out(scene, tear), TENDON_DROPS);
+        if (event == LimbTear.Event.TENDONS_HOLD && random < 0.6F) spit(tear.kind(), at, out(scene, tear), TENDON_DROPS);
     }
 
     /** {@code drops} drops out of the joint, around {@code direction}. */
-    private static void spit(Vec3 at, Vec3 direction, int drops) {
+    private static void spit(BodyKind kind, Vec3 at, Vec3 direction, int drops) {
         for (int i = 0; i < drops; i++) {
             Vec3 spread = new Vec3(RANDOM.nextDouble() - 0.5, RANDOM.nextDouble() - 0.5, RANDOM.nextDouble() - 0.5).scale(2.0 * SPIT_SPREAD);
-            Blood.spit(at, direction.scale(SPIT_SPEED * (0.3 + RANDOM.nextDouble())).add(spread));
+            Blood.spit(BloodLook.of(kind), at, direction.scale(SPIT_SPEED * (0.3 + RANDOM.nextDouble())).add(spread));
         }
     }
 
     /** Out of the joint, along the pull and a little up. */
     private static Vec3 out(GrabScene scene, LimbTear tear) {
         HeldFrame frame = scene.heldFrame();
-        return frame.toWorld(GrabGeometry.pullDirection(tear.kind(), tear.limb())).subtract(frame.toWorld(new Vector3f())).normalize().add(0.0, 0.5, 0.0);
+        return frame.toWorld(tear.pull()).subtract(frame.toWorld(new Vector3f())).normalize().add(0.0, 0.5, 0.0);
     }
 
     private static void flesh(Sounds sounds, LimbTear.Event event, boolean blood) {
@@ -134,6 +135,23 @@ final class LimbTearEvents {
                 sounds.play(SoundEvents.TURTLE_EGG_CRACK, 0.45F, 1.5F);
             }
             case LAST_GIVES -> sounds.play(SoundEvents.TURTLE_EGG_CRACK, 0.6F, 1.3F);
+        }
+    }
+
+    /** A thin shell creaking, cracking, and the little there is in it. */
+    private static void chitin(Sounds sounds, LimbTear.Event event, boolean blood) {
+        switch (event) {
+            case SLACK, JOINT_HOLDS -> sounds.play(SoundEvents.TURTLE_EGG_CRACK, 0.5F, event == LimbTear.Event.SLACK ? 1.5F : 1.25F);
+            case JOINT_POPS -> {
+                sounds.play(SoundEvents.TURTLE_EGG_BREAK, 0.9F, 1.1F);
+                sounds.play(SoundEvents.BONE_BLOCK_STEP, 0.7F, 1.2F);
+            }
+            case SKIN_TEARS, TENDONS_HOLD -> sounds.play(blood ? SoundEvents.HONEY_BLOCK_SLIDE : SoundEvents.WOOL_HIT, 0.7F, 1.1F);
+            case MUSCLE_RIPS -> {
+                sounds.play(SoundEvents.TURTLE_EGG_CRACK, 0.9F, 0.8F);
+                if (blood) sounds.play(SoundEvents.SLIME_SQUISH_SMALL, 0.9F, 0.8F);
+            }
+            case LAST_GIVES -> sounds.play(SoundEvents.TURTLE_EGG_CRACK, 0.6F, 1.6F);
         }
     }
 

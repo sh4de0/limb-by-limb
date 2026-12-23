@@ -67,8 +67,8 @@ public final class StumpRenderer {
             ModelPart part = body.parts().apply(limb);
             poseStack.translate(part.x / 16.0F, part.y / 16.0F, part.z / 16.0F);
             // A shoulder moves with the body; both keep a little of the limb's own swing.
-            float swing = GoreTuning.STUMP_SWING;
-            ModelPart torso = limb.isArm() ? body.torso() : null;
+            float swing = body.shape().stumpSwing();
+            ModelPart torso = body.shape().hasShoulder(limb) ? body.torso() : null;
             BodyBends bends = body.lying() == null || !limb.isArm() ? BodyBends.NONE : body.lying().bends();
             Vector3f own = bends.ownTurn(part);
             Quaternionf turn = new Quaternionf(bends.upperTurn()).mul(new Quaternionf().rotationZYX(
@@ -83,13 +83,13 @@ public final class StumpRenderer {
                 GoreQuads.draw(target, poseStack, RenderType.entityTranslucent(body.texture()), mesh.quads(TornMesh.Layer.SLEEVE), body.light(), body.overlay());
             }
             if (body.gore()) {
-                GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.GORE), body.light(), body.overlay());
-                StrandRenderer.draw(target, poseStack, mesh.strands(), body.lying() == null ? sway(turn, part) : lie(body, turn, part), GoreQuads.UNTINTED, body.light(), body.overlay());
+                GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(BloodLook.of(body.shape().kind()).gore()), mesh.quads(TornMesh.Layer.GORE), body.light(), body.overlay());
+                StrandRenderer.draw(target, poseStack, BloodLook.of(body.shape().kind()), mesh.strands(), body.lying() == null ? sway(turn, part) : lie(body, turn, part), GoreQuads.UNTINTED, body.light(), body.overlay());
             }
-            GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.BREAK), body.light(), body.overlay());
+            GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(BloodLook.of(body.shape().kind()).gore()), mesh.quads(TornMesh.Layer.BREAK), body.light(), body.overlay());
             Embers.draw(target, poseStack, mesh, body.lying() == null && present.test(Limb.HEAD), body.light(), body.overlay());
             poseStack.popPose();
-            if (body.gore() && limb.isArm()) bloodRun(body, limb, poseStack, target);
+            if (body.gore() && body.shape().hasShoulder(limb)) bloodRun(body, limb, poseStack, target);
         }
     }
 
@@ -134,9 +134,9 @@ public final class StumpRenderer {
         mesh = seen(body, mesh, poseStack);
         GoreQuads.drawClosed(target, poseStack, RenderType.entityTranslucent(body.texture()), mesh.quads(TornMesh.Layer.SKIN), body.light(), body.overlay());
         if (body.gore()) {
-            GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.GORE), body.light(), body.overlay());
+            GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(BloodLook.of(body.shape().kind()).gore()), mesh.quads(TornMesh.Layer.GORE), body.light(), body.overlay());
         }
-        GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), mesh.quads(TornMesh.Layer.BREAK), body.light(), body.overlay());
+        GoreQuads.drawClosed(target, poseStack, RenderType.entityCutoutNoCull(BloodLook.of(body.shape().kind()).gore()), mesh.quads(TornMesh.Layer.BREAK), body.light(), body.overlay());
         Embers.draw(target, poseStack, mesh, false, body.light(), body.overlay());
         poseStack.popPose();
     }

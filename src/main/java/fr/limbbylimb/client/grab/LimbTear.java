@@ -74,6 +74,7 @@ public final class LimbTear {
 
     private final Limb limb;
     private final BodyKind kind;
+    private final Vector3fc pull;
     private final TearResistance resistance;
     private final TearResistance.State state;
     /** Ticks into the pull (up to the snap), negative before it. */
@@ -102,12 +103,18 @@ public final class LimbTear {
      * the snap, once it has snapped), {@code sinceSnap} ticks after it went (negative: it has not).
      */
     LimbTear(Limb limb, BodyKind kind, float since, float sinceSnap) {
+        this(limb, kind, since, sinceSnap, GrabGeometry.pullDirection(kind, limb));
+    }
+
+    /** The same, pulled towards {@code pull} (model space, unit). */
+    LimbTear(Limb limb, BodyKind kind, float since, float sinceSnap, Vector3fc pull) {
+        this.pull = pull;
         this.limb = limb;
         this.kind = kind;
         this.sinceSnap = sinceSnap;
         TearTimes times = TearTimes.of(kind);
         resistance = switch (kind) {
-            case FLESH -> limb.isArm() ? ARM_FLESH : LEG_FLESH;
+            case FLESH, CHITIN -> limb.isArm() ? ARM_FLESH : LEG_FLESH;
             case IRON -> limb.isArm() ? ARM_IRON : LEG_IRON;
             default -> limb.isArm() ? ARM_BRITTLE : LEG_BRITTLE;
         };
@@ -140,12 +147,11 @@ public final class LimbTear {
         brace = pulling * left;
         agony = pulling * (0.6F + 0.4F * strain) * left;
 
-        boolean flesh = kind == BodyKind.FLESH;
+        boolean flesh = kind.isSoft();
         stretch = 1.0F + (flesh ? GrabAnimationTuning.LIMB_STRETCH * strain * (1.0F - opening) : 0.0F) / (limb.endY() - limb.topY());
         if (opening <= 0.0F) return;
         // Out of its joint, the limb slips a little aside, and hangs askew.
         float slipped = GrabScene.smooth(opening / GrabAnimationTuning.SLIP_OPENING);
-        Vector3f pull = new Vector3f(GrabGeometry.pullDirection(kind, limb));
         Vector3f aside = new Vector3f(pull).cross(0.0F, 0.0F, 1.0F).normalize();
         Vector3f across = new Vector3f(pull).cross(aside).normalize();
         float slip = GrabAnimationTuning.SLIP_MIN + (flesh ? GrabAnimationTuning.JOINT_SLIP : GrabAnimationTuning.CRACK_SLIP) * slipped;
@@ -161,6 +167,11 @@ public final class LimbTear {
 
     public Limb limb() {
         return limb;
+    }
+
+    /** The way it is pulled (model space, unit). */
+    Vector3fc pull() {
+        return pull;
     }
 
     public BodyKind kind() {
@@ -190,7 +201,7 @@ public final class LimbTear {
     /** {@link #gap} just before the limb goes. */
     public float maxGap() {
         if (kind == BodyKind.IRON) return ClimbAnimationTuning.IRON_GAP;
-        if (kind != BodyKind.FLESH) return GrabAnimationTuning.CRACK_GAP;
+        if (!kind.isSoft()) return GrabAnimationTuning.CRACK_GAP;
         return limb.isArm() ? GrabAnimationTuning.ARM_GAP : GrabAnimationTuning.LEG_GAP;
     }
 

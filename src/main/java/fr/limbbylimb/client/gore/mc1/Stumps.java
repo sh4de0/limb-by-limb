@@ -156,7 +156,7 @@ public final class Stumps {
         tornLimb(frame, body, limbs::isPresent, model, poseStack, new BufferTarget(buffers));
         tornNeck(frame, body, limbs::isPresent, model, poseStack, new BufferTarget(buffers));
         GrabScene.OffHead offHead = GrabPose.offHead(frame);
-        if (offHead != null) OffHeadRenderer.draw(body, offHead, poseStack, new BufferTarget(buffers));
+        if (offHead != null) OffHeadRenderer.draw(body, GrabPose.headTear(frame), offHead, poseStack, new BufferTarget(buffers));
         poseStack.popPose();
     }
 

@@ -7,6 +7,7 @@ import fr.limbbylimb.grab.GrabGeometry;
 import fr.limbbylimb.grab.GrabTuning;
 import fr.limbbylimb.limb.BodyFrame;
 import fr.limbbylimb.limb.BodyKind;
+import fr.limbbylimb.limb.BodyPlan;
 import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.limb.LimbBodies;
 import fr.limbbylimb.limb.LimbTuning;
@@ -44,6 +45,10 @@ final class Dismemberment {
         RandomSource random = body.getRandom();
         int lifetime = ServerConfig.severedLimbTicks();
         for (Limb limb : limbs) {
+            if (LimbBodies.plan(body) == BodyPlan.SPIDER) {
+                SpiderLimbs.tear(body, limb);
+                continue;
+            }
             if (limb.isHead()) {
                 throwHeadUp(body, frame, random, lifetime);
                 continue;
@@ -81,7 +86,7 @@ final class Dismemberment {
     }
 
     /** Against a wall the limb's place may be inside it: it starts from the middle of the body instead. */
-    private static void launch(SeveredLimb severed, LivingEntity body) {
+    static void launch(SeveredLimb severed, LivingEntity body) {
         if (!body.level().noCollision(severed)) severed.setPos(body.getX(), severed.getY(), body.getZ());
         body.level().addFreshEntity(severed);
     }
@@ -92,7 +97,7 @@ final class Dismemberment {
     }
 
     /** Hanging straight down from a body placed as {@code frame}. */
-    private static Quaternionf upright(BodyFrame frame) {
+    static Quaternionf upright(BodyFrame frame) {
         return new Quaternionf().rotationY((float) Math.toRadians(180.0F - frame.bodyYaw()));
     }
 
@@ -110,11 +115,15 @@ final class Dismemberment {
      * {@code frame} and let down by {@code dropPixels}, carried along with the grabber's {@code carried} motion.
      */
     static void throwHead(LivingEntity body, BodyFrame frame, float pullPixels, float dropPixels, Vec3 carried) {
-        Vector3f center = new Vector3f(GrabGeometry.pullDirection(Limb.HEAD)).mul(pullPixels).add(headCenter(body)).add(0.0F, dropPixels, 0.0F);
         Vec3 motion = GrabGeometry.toWorldDirection(frame, GrabGeometry.headThrowDirection()).normalize()
                 .scale(GrabTuning.HEAD_THROW_SPEED)
                 .add(0.0, GrabTuning.HEAD_THROW_UP, 0.0)
                 .add(carried.scale(LimbTuning.CARRIED_MOTION));
+        if (LimbBodies.plan(body) == BodyPlan.SPIDER) {
+            SpiderLimbs.throwHeldHead(body, frame, pullPixels, motion);
+            return;
+        }
+        Vector3f center = new Vector3f(GrabGeometry.pullDirection(Limb.HEAD)).mul(pullPixels).add(SeveredLimb.HEAD_CENTER).add(0.0F, dropPixels + LimbBodies.torsoTop(body), 0.0F);
         spawnHead(body, frame.toWorld(center), motion, frame, ServerConfig.severedLimbTicks());
     }
 

@@ -5,8 +5,9 @@ import fr.limbbylimb.client.corpse.Corpses;
 import fr.limbbylimb.client.grab.GrabClient;
 import fr.limbbylimb.client.grab.GrabScene;
 import fr.limbbylimb.client.limb.LimbPresence;
+import fr.limbbylimb.client.mob.SpiderStance;
 import fr.limbbylimb.limb.BodyFrame;
-import fr.limbbylimb.limb.BodyKind;
+import fr.limbbylimb.limb.BodyPlan;
 import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.limb.LimbBodies;
 import fr.limbbylimb.limb.SeveredLimb;
@@ -58,6 +59,7 @@ public final class Blood {
         public final boolean bit;
         /** What makes a bit unlike the others: its material, its sides, its turn. */
         final int look = RANDOM.nextInt(1 << 20);
+        final BloodLook blood;
         /** Whether it feeds the pool where it lands, rather than splatter. */
         boolean pools;
         int age;
@@ -66,7 +68,8 @@ public final class Blood {
         /** A splatter fallen off a block that went: the size it splats at again (0: as a drop's splatter). */
         float splatSize;
 
-        Drop(Vec3 at, Vec3 velocity, float size, boolean bit) {
+        Drop(BloodLook blood, Vec3 at, Vec3 velocity, float size, boolean bit) {
+            this.blood = blood;
             x = xo = at.x;
             y = yo = at.y;
             z = zo = at.z;
@@ -95,12 +98,15 @@ public final class Blood {
     private static final class Bleed {
         final LivingEntity entity;
         final Limb limb;
+        /** The second leg of a spider's pair. */
+        final boolean second;
         final long start = now;
         long lastBeat = now - GoreTuning.HEARTBEAT_TICKS;
 
-        Bleed(LivingEntity entity, Limb limb) {
+        Bleed(LivingEntity entity, Limb limb, boolean second) {
             this.entity = entity;
             this.limb = limb;
+            this.second = second;
         }
     }
 
@@ -139,18 +145,23 @@ public final class Blood {
 
     /** A burst of {@code drops} drops (and {@code bits} bits of flesh) out of {@code at}, around {@code direction}. */
     public static void burst(Vec3 at, Vec3 direction, Vec3 carried, int drops, int bits) {
+        burst(BloodLook.RED, at, direction, carried, drops, bits);
+    }
+
+    /** The same, of {@code blood}. */
+    public static void burst(BloodLook blood, Vec3 at, Vec3 direction, Vec3 carried, int drops, int bits) {
         for (int i = 0; i < drops + bits; i++) {
             boolean bit = i >= drops;
             double speed = Mth.lerp(RANDOM.nextDouble(), GoreTuning.BURST_SPEED_MIN, GoreTuning.BURST_SPEED_MAX) * (bit ? 0.7 : 1.0);
             Vec3 velocity = cone(direction, GoreTuning.BURST_CONE).scale(speed).add(carried);
             float size = bit ? Mth.lerp(RANDOM.nextFloat(), 0.05F, 0.08F) : dropSize();
-            add(new Drop(at, velocity, size, bit));
+            add(new Drop(blood, at, velocity, size, bit));
         }
     }
 
-    /** {@code entity}'s wound where {@code limb} was keeps bleeding for a while. */
-    public static void bleed(LivingEntity entity, Limb limb) {
-        BLEEDS.add(new Bleed(entity, limb));
+    /** {@code entity}'s wound where {@code limb} was (the {@code second} leg of a spider's pair) keeps bleeding for a while. */
+    public static void bleed(LivingEntity entity, Limb limb, boolean second) {
+        BLEEDS.add(new Bleed(entity, limb, second));
     }
 
     /**
@@ -160,7 +171,13 @@ public final class Blood {
      * outwards and down for an arm, down for a leg, up for the neck, turned with the body.
      */
     public static Vec3 wound(LivingEntity entity, Limb limb, float partialTick, Vector3f direction) {
+        return wound(entity, limb, false, partialTick, direction);
+    }
+
+    /** The same, {@code second} for the second leg of a spider's pair. */
+    static Vec3 wound(LivingEntity entity, Limb limb, boolean second, float partialTick, Vector3f direction) {
         Function<Vector3fc, Vec3> toWorld = drawnBody(entity, partialTick);
+        if (LimbBodies.plan(entity) == BodyPlan.SPIDER) return SpiderGore.wound(limb, second, toWorld, direction);
         // A mob not built to a player's measure (an enderman) bleeds from its own shoulders; a baby's are not where its model has them.
         BodyShape shape = entity.isBaby() ? null : BodyLooks.drawnShape(entity.getUUID());
         Vector3fc pivot = shape == null ? limb.pivot() : shape.pivot(limb);
@@ -199,6 +216,7 @@ public final class Blood {
         Vec3 feet = new Vec3(Mth.lerp(partialTick, entity.xOld, entity.getX()), Mth.lerp(partialTick, entity.yOld, entity.getY()),
                 Mth.lerp(partialTick, entity.zOld, entity.getZ()));
         float yaw = Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot);
+        if (LimbBodies.plan(entity) == BodyPlan.SPIDER) feet = feet.subtract(0.0, SpiderStance.sunk(entity), 0.0);
         return new BodyFrame(feet, yaw, LimbBodies.frameScale(entity))::toWorld;
     }
 
@@ -227,7 +245,7 @@ public final class Blood {
         List<Drop> fallen = new ArrayList<>();
         BloodStains.fallOffGone(level, splatter -> {
             Vec3 out = new Vec3(splatter.face().step()).scale(GoreTuning.FALLEN_OFF);
-            Drop drop = new Drop(splatter.center().add(out), new Vec3(0.0, -0.02, 0.0), GoreTuning.DROP_MIN, false);
+            Drop drop = new Drop(splatter.blood(), splatter.center().add(out), new Vec3(0.0, -0.02, 0.0), GoreTuning.DROP_MIN, false);
             drop.splatSize = splatter.width();
             fallen.add(drop);
         });
@@ -261,7 +279,8 @@ public final class Blood {
                 it.remove();
                 continue;
             }
-            Vec3 at = wound(entity, bleed.limb, 1.0F, direction);
+            Vec3 at = wound(entity, bleed.limb, bleed.second, 1.0F, direction);
+            BloodLook blood = BloodLook.of(TearEffects.kindOf(entity));
             Vec3 carried = Corpses.of(entity) != null ? Vec3.ZERO : entity.position().subtract(entity.xo, entity.yo, entity.zo);
             // The heart slows down as the body empties.
             boolean beat = now - bleed.lastBeat >= GoreTuning.HEARTBEAT_TICKS * (1.0F + age / GoreTuning.HEART_SLOWS_TICKS);
@@ -271,7 +290,7 @@ public final class Blood {
                 int count = Math.max(1, Math.round(GoreTuning.SPURT_DROPS * strength));
                 for (int i = 0; i < count; i++) {
                     Vec3 velocity = cone(new Vec3(direction), 0.35).scale(GoreTuning.SPURT_SPEED * (0.5 + strength) * (0.6 + 0.4 * RANDOM.nextDouble()));
-                    add(new Drop(at, velocity.add(carried), dropSize(), false));
+                    add(new Drop(blood, at, velocity.add(carried), dropSize(), false));
                 }
                 if (age < GoreTuning.HEARTBEAT_TICKS * 3) {
                     level.playLocalSound(at.x, at.y, at.z, SoundEvents.HONEY_BLOCK_STEP, SoundSource.PLAYERS, 0.5F * strength + 0.2F,
@@ -283,7 +302,7 @@ public final class Blood {
             float pulse = now - bleed.lastBeat < GoreTuning.PULSE_TICKS ? GoreTuning.PULSE_DRIPS : GoreTuning.BETWEEN_DRIPS;
             if (RANDOM.nextFloat() < GoreTuning.DRIP_CHANCE * dripping * pulse) {
                 Vec3 drip = new Vec3((RANDOM.nextDouble() - 0.5) * 0.02, -0.02, (RANDOM.nextDouble() - 0.5) * 0.02);
-                drip(at, drip.add(carried));
+                drip(blood, at, drip.add(carried));
             }
         }
     }
@@ -309,7 +328,7 @@ public final class Blood {
             if (!severed.onGround()) {
                 if (RANDOM.nextFloat() < GoreTuning.TRAIL_CHANCE) {
                     Vec3 velocity = severed.motion().scale(0.5).add((RANDOM.nextDouble() - 0.5) * 0.04, 0.0, (RANDOM.nextDouble() - 0.5) * 0.04);
-                    add(new Drop(end, velocity, dropSize(), false));
+                    add(new Drop(BloodLook.of(severed.bodyKind()), end, velocity, dropSize(), false));
                 }
                 continue;
             }
@@ -320,8 +339,9 @@ public final class Blood {
             BlockHitResult ground = level.clip(new ClipContext(end.add(0.0, 0.1, 0.0), end.add(0.0, -0.5, 0.0), ClipContext.Block.COLLIDER,
                     ClipContext.Fluid.NONE, severed));
             if (ground.getType() != HitResult.Type.BLOCK || ground.getDirection() != Direction.UP) continue;
-            if (feeds) BloodStains.feed(level, ground, 1.0F);
-            else BloodStains.drag(ground, before, GoreTuning.SMEAR_WIDTH * severed.scale());
+            BloodLook blood = BloodLook.of(severed.bodyKind());
+            if (feeds) BloodStains.feed(level, blood, ground, 1.0F);
+            else BloodStains.drag(blood, ground, before, GoreTuning.SMEAR_WIDTH * severed.scale());
         }
         DRAGGED.keySet().removeIf(id -> level.getEntity(id) == null);
     }
@@ -370,8 +390,8 @@ public final class Blood {
             if (!drop.bit) {
                 float size = drop.splatSize > 0.0F ? drop.splatSize
                         : Math.min(GoreTuning.SPLAT_MAX, drop.size * (GoreTuning.SPLAT_SCALE + GoreTuning.SPLAT_SPEED_SCALE * (float) drop.speed()));
-                if (drop.pools && hit.getDirection() == Direction.UP) BloodStains.feed(level, hit, 1.0F);
-                else BloodStains.land(level, hit, new Vec3(drop.vx, drop.vy, drop.vz), size);
+                if (drop.pools && hit.getDirection() == Direction.UP) BloodStains.feed(level, drop.blood, hit, 1.0F);
+                else BloodStains.land(level, drop.blood, hit, new Vec3(drop.vx, drop.vy, drop.vz), size);
                 if (RANDOM.nextFloat() < 0.08F) {
                     level.playLocalSound(at.x, at.y, at.z, SoundEvents.POINTED_DRIPSTONE_DRIP_LAVA, SoundSource.PLAYERS, 0.35F,
                             0.8F + RANDOM.nextFloat() * 0.4F, false);
@@ -391,21 +411,25 @@ public final class Blood {
             drop.vz = (drop.vz - (1 + GoreTuning.BIT_BOUNCE) * into * normal.z) * 0.5;
             if (face == Direction.UP && drop.speed() < 0.05) {
                 drop.restingSince = now;
-                BloodStains.splat(hit, BloodPicture.SPLAT, drop.size * 3.0F, drop.size * 3.0F, RANDOM.nextFloat() * Mth.TWO_PI);
+                BloodStains.splat(drop.blood, hit, BloodPicture.SPLAT, drop.size * 3.0F, drop.size * 3.0F, RANDOM.nextFloat() * Mth.TWO_PI);
             }
         }
     }
 
     /** A drop falling off {@code at} (a stump, the end of a spine, a joint coming apart), moving at {@code velocity}: it pools with the others. */
     public static void drip(Vec3 at, Vec3 velocity) {
-        Drop drop = new Drop(at, velocity, dropSize(), false);
+        drip(BloodLook.RED, at, velocity);
+    }
+
+    public static void drip(BloodLook blood, Vec3 at, Vec3 velocity) {
+        Drop drop = new Drop(blood, at, velocity, dropSize(), false);
         drop.pools = true;
         add(drop);
     }
 
     /** A drop thrown out of {@code at} at {@code velocity}: it splatters where it lands. */
-    public static void spit(Vec3 at, Vec3 velocity) {
-        add(new Drop(at, velocity, dropSize(), false));
+    public static void spit(BloodLook blood, Vec3 at, Vec3 velocity) {
+        add(new Drop(blood, at, velocity, dropSize(), false));
     }
 
     /** Mostly small, a few heavy ones. */
@@ -417,7 +441,7 @@ public final class Blood {
     /** {@code drops} drops' worth of blood spreading on the ground just under {@code at}; nothing if there is no ground there. */
     static void pool(ClientLevel level, Entity source, Vec3 at, float drops) {
         BlockHitResult ground = level.clip(new ClipContext(at, at.add(0.0, -0.6, 0.0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, source));
-        if (ground.getType() == HitResult.Type.BLOCK && ground.getDirection() == Direction.UP) BloodStains.feed(level, ground, drops);
+        if (ground.getType() == HitResult.Type.BLOCK && ground.getDirection() == Direction.UP) BloodStains.feed(level, BloodLook.RED, ground, drops);
     }
 
     private static void add(Drop drop) {

@@ -3,12 +3,14 @@ package fr.limbbylimb.client.grab.mc1;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import fr.limbbylimb.client.corpse.LeggedParts;
 import fr.limbbylimb.client.gore.HeadGear;
 import fr.limbbylimb.client.grab.GrabClient;
 import fr.limbbylimb.client.grab.GrabScene;
 import fr.limbbylimb.client.grab.HeadTear;
 import fr.limbbylimb.client.grab.HeldFrame;
 import fr.limbbylimb.client.grab.LimbTear;
+import fr.limbbylimb.client.grab.SpiderPose;
 import fr.limbbylimb.client.grab.SplitPose;
 import fr.limbbylimb.client.mob.ModelChanges;
 import fr.limbbylimb.client.mob.GolemStance;
@@ -33,6 +35,7 @@ import org.joml.Vector3fc;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
@@ -151,13 +154,14 @@ public final class GrabPose {
      */
     public static void tilt(EntityFrame frame, PoseStack poseStack) {
         GrabScene grabbing = of(frame).asGrabber;
-        if (grabbing != null && grabbing.climber() != null) lean(grabbing.climber(), poseStack);
+        if (grabbing != null && grabbing.climber() != null) lean(grabbing.climber(), 1.0F, poseStack);
         GrabScene held = of(frame).asHeld;
-        if (held != null && held.holdsBody()) lean(held.heldFrame(), poseStack);
+        // A spider, turned belly up, rights itself as it is let go.
+        if (held != null && (held.holdsBody() || held.spider() != null)) lean(held.heldFrame(), held.tiltScale(), poseStack);
     }
 
-    private static void lean(HeldFrame heldFrame, PoseStack poseStack) {
-        float pivot = heldFrame.tiltPivot();
+    private static void lean(HeldFrame heldFrame, float scale, PoseStack poseStack) {
+        float pivot = heldFrame.tiltPivot() * scale;
         poseStack.translate(0.0F, pivot, 0.0F);
         Poses.rotateDegrees(poseStack, Axis.ZP, heldFrame.tiltRollPitch()[0]);
         Poses.rotateDegrees(poseStack, Axis.XP, heldFrame.tiltRollPitch()[1]);
@@ -242,6 +246,16 @@ public final class GrabPose {
     /** The parts of a corpse's model as it lies ({@code client.corpse.DrawnBody}), put back with the held body's. */
     public static void poseCorpse(Function<Limb, ModelPart> parts, ModelPart torso, EntityFrame frame) {
         frame.body().pose(parts, torso, of(frame)::remember);
+    }
+
+    /** What to hand each part of the held body's model to, before posing it: put back once it is drawn. */
+    public static Consumer<ModelPart> remembering(EntityFrame frame) {
+        return of(frame)::remember;
+    }
+
+    /** The same for a trunk on legs. */
+    public static void poseCorpse(LeggedParts parts, EntityFrame frame) {
+        frame.body().pose(parts, of(frame)::remember);
     }
 
     /** Keeps {@code part} as vanilla posed it this frame, the first time the held pose changes it; returns that pose. */
@@ -355,6 +369,13 @@ public final class GrabPose {
             frame.layerType = type;
             return buffers.getBuffer(type);
         };
+    }
+
+    /** How the grab has a spider's legs and head; null for any other body, or free. */
+    @Nullable
+    public static SpiderPose spider(EntityFrame frame) {
+        GrabScene held = of(frame).asHeld;
+        return held == null ? null : held.spider();
     }
 
     /** How much the held body's limbs follow the grab (1 while held, down to 0 once let go). */

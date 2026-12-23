@@ -21,7 +21,8 @@ import java.util.stream.IntStream;
  * and hollow, or the joint it came out of: the ball at the end of one piece, its socket in the other
  * ({@link #outOfJoint}, the same for both). The outer layer (sleeve or trouser leg) is a thin shell torn
  * elsewhere than the skin, in tatters. What lies deep is darker. A body of bone or wood breaks on its own
- * way, in its own texels: a hollow shaft snapped at a slant and cracked, or long splinters.
+ * way, in its own texels: a hollow shaft snapped at a slant and cracked, or long splinters; a shell cracks round
+ * its pale flesh.
  */
 final class TornMeshBuilder extends TornFaces {
 
@@ -50,6 +51,7 @@ final class TornMeshBuilder extends TornFaces {
     private final TornMesh.Part part;
     private final boolean gore;
     private final BodyKind kind;
+    private final BloodLook blood;
     /** Nominal length of the piece, from its kept end to the tear. */
     private final float length;
     /** The side against the torso, never seen (stumps of arms only). */
@@ -96,6 +98,7 @@ final class TornMeshBuilder extends TornFaces {
         part = key.part();
         gore = key.gore();
         kind = shape.kind();
+        blood = BloodLook.of(kind);
         float width;
         float tearY;
         float jointY = Float.NaN;
@@ -127,8 +130,8 @@ final class TornMeshBuilder extends TornFaces {
         }
         x1 = x0 + width;
         jointT = bottom - jointY;
-        spineHole = head && width >= SPINE_HOLE_NECK && kind.hasSpine();
-        hidden = part == TornMesh.Part.STUMP && limb.isArm() ? (limb.isRight() ? Side.X_MAX : Side.X_MIN) : null;
+        spineHole = head && kind.hasSpine() && width >= SPINE_HOLE_NECK;
+        hidden = part == TornMesh.Part.STUMP && shape.hasShoulder(limb) ? (limb.isRight() ? Side.X_MAX : Side.X_MIN) : null;
         columnsX = Math.max(1, Math.round(width / CELL));
         columnsZ = Math.max(1, Math.round((z1 - z0) / CELL));
         columns = new float[columnsX][columnsZ];
@@ -174,9 +177,11 @@ final class TornMeshBuilder extends TornFaces {
             case BONE -> snapBone();
             case WOOD -> splinterWood();
             case IRON -> tearIron();
+            case CHITIN -> crackShell();
         }
         if (gore) soak();
         boolean collar = head && part == TornMesh.Part.STUMP;
+        // A shell has no flaps: it breaks.
         if (kind == BodyKind.FLESH && !collar) flaps();
         if (kind == BodyKind.IRON) {
             wounds = TornMesh.Layer.BREAK;
@@ -194,18 +199,20 @@ final class TornMeshBuilder extends TornFaces {
         // A neck's kept end is inside the head, or on the torso's top: never seen.
         if (!head) {
             // The kept end: the top of the shoulder, or the underside of the hand or foot (a leg stump's is under the body).
-            if (part == TornMesh.Part.SEVERED || limb.isArm()) face(Side.BASE, x0, x1, 0, 0, z0, z1, Look.SKIN, null, null, 1.0F);
+            if (part == TornMesh.Part.SEVERED || limb.isArm() || kind == BodyKind.CHITIN) face(Side.BASE, x0, x1, 0, 0, z0, z1, Look.SKIN, null, null, 1.0F);
             if (sleeve != null) sleeve();
         }
         layPatches();
         mesh.neckQuads = mesh.quads(TornMesh.Layer.SKIN).size();
         if (head && part == TornMesh.Part.SEVERED) headCube();
         if (gore) {
-            float boneEnd = head ? windpipe() : outOfJoint ? joint() : bone();
+            float boneEnd = kind == BodyKind.CHITIN ? length : head ? windpipe() : outOfJoint ? joint() : bone();
             // Sinews hang: none stand up out of the collar on the torso.
             boolean hangs = !collar && hasInside();
-            if (hangs) sinews();
-            chunks(boneEnd);
+            // Little flesh in a thin shell: nothing to hide the break.
+            boolean lean = kind == BodyKind.CHITIN && !head;
+            if (hangs && !lean) sinews();
+            if (!lean) chunks(boneEnd);
             if (hangs && !coarse) strands(boneEnd);
         }
         return mesh;
@@ -281,6 +288,19 @@ final class TornMeshBuilder extends TornFaces {
         }
     }
 
+    /** A shell cracked across, jagged, a point or two sticking out, the pale flesh it was full of swelling out of it. */
+    private void crackShell() {
+        tearRing(head ? GoreTuning.NECK_JAG : GoreTuning.SNAP_JAG);
+        int inside = (columnsX - 2) * (columnsZ - 2);
+        if (inside > 0) muscles(Math.max(1, inside / CELLS_PER_BUNDLE));
+        if (head) return;
+        List<int[]> ring = ringOrder();
+        for (int p = 0; p < GoreTuning.BONE_POINTS; p++) {
+            int[] cell = ring.get(random.nextInt(ring.size()));
+            columns[cell[0]][cell[1]] += snap(between(0.5F, 1.25F));
+        }
+    }
+
     /** Inside the ring, {@code count} bundles of muscle, each with its own length, a little domed, a groove where two meet. */
     private void muscles(int count) {
         float[][] middles = new float[count][];
@@ -298,7 +318,7 @@ final class TornMeshBuilder extends TornFaces {
                 }
             }
             // The neck's flesh stays about level with its skin: a collar, not a bulge.
-            lengths[b] = head ? between(-CELL, CELL) : between(0.0F, GoreTuning.FLESH_BULGE + GoreTuning.BUNDLE_EXTRA);
+            lengths[b] = head || kind == BodyKind.CHITIN ? between(-CELL, CELL) : between(0.0F, GoreTuning.FLESH_BULGE + GoreTuning.BUNDLE_EXTRA);
         }
         for (int i = 1; i < columnsX - 1; i++) {
             for (int k = 1; k < columnsZ - 1; k++) {
@@ -553,7 +573,7 @@ final class TornMeshBuilder extends TornFaces {
             float za = z0 + k * CELL;
             float zb = z0 + to * CELL;
             grain = grains[i][k];
-            if (kind != BodyKind.FLESH) {
+            if (!kind.isSoft()) {
                 GoreMaterial broken = broken(matter);
                 // Out to its sides where they show: those stand off the skin a little.
                 boolean lowerBefore = false;
@@ -598,7 +618,7 @@ final class TornMeshBuilder extends TornFaces {
         float za = z0 + cell[1] * CELL;
         float xb = side.isAlongZ() ? xa + CELL : x0 + next * CELL;
         float zb = side.isAlongZ() ? z0 + next * CELL : za + CELL;
-        if (kind != BodyKind.FLESH) {
+        if (!kind.isSoft()) {
             cracked(side, xa, xb, end, za, zb, along);
             return;
         }
@@ -642,7 +662,7 @@ final class TornMeshBuilder extends TornFaces {
     }
 
     private void step(Side side, float neighbour, float xa, float xb, float za, float zb, float end, Matter matter) {
-        if (kind != BodyKind.FLESH) {
+        if (!kind.isSoft()) {
             boxFace(side, xa - OVER, xb + OVER, neighbour, end + OVER, za - OVER, zb + OVER, Look.BREAK, kind == BodyKind.IRON ? broken(matter == Matter.SKIN ? Matter.HOLE : matter) : fresh(), null, 0.8F);
             return;
         }
@@ -666,7 +686,7 @@ final class TornMeshBuilder extends TornFaces {
         float deep = Math.round(edge - soaked[side.ordinal()][along]);
         float light = Math.round(edge - stained[side.ordinal()][along]);
         float[] cuts = {ta, Math.min(tb, Math.max(ta, light)), Math.min(tb, Math.max(ta, deep)), tb};
-        int[] stains = {UNSTAINED, GoreTuning.STAIN_LIGHT, GoreTuning.STAIN_DEEP};
+        int[] stains = {UNSTAINED, blood.soakedLight(), blood.soakedDeep()};
         for (int c = 0; c < 3; c++) {
             if (cuts[c + 1] > cuts[c]) patch(new Patch(side, xa, xb, cuts[c], cuts[c + 1], za, zb, look, gore ? stains[c] : UNSTAINED));
         }
@@ -774,7 +794,7 @@ final class TornMeshBuilder extends TornFaces {
                 columns[cell[0]][cell[1]] = root;
             }
             float from = (side.isAlongZ() ? z0 : x0) + start * CELL;
-            stain = gore ? GoreTuning.STAIN_LIGHT : UNSTAINED;
+            stain = gore ? blood.soakedLight() : UNSTAINED;
             if (coarse) {
                 // One piece, the way it goes on the whole.
                 lean += curl * (segments - 1) / 2.0F;

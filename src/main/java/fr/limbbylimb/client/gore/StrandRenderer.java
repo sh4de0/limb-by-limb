@@ -34,15 +34,15 @@ final class StrandRenderer {
 
     private StrandRenderer() {}
 
-    static void draw(DrawTarget target, PoseStack poseStack, List<TornMesh.Strand> strands, @Nullable Sway sway, int tint, int light, int overlay) {
-        draw(target, poseStack, strands, sway, 1.0F, tint, light, overlay);
+    static void draw(DrawTarget target, PoseStack poseStack, BloodLook blood, List<TornMesh.Strand> strands, @Nullable Sway sway, int tint, int light, int overlay) {
+        draw(target, poseStack, blood, strands, sway, 1.0F, tint, light, overlay);
     }
 
     /** The same, only {@code out} (0 to 1) of their length out of the wound yet. */
-    static void draw(DrawTarget target, PoseStack poseStack, List<TornMesh.Strand> strands, @Nullable Sway sway, float out, int tint, int light,
+    static void draw(DrawTarget target, PoseStack poseStack, BloodLook blood, List<TornMesh.Strand> strands, @Nullable Sway sway, float out, int tint, int light,
                      int overlay) {
         if (strands.isEmpty() || sway == null || out <= 0.0F) return;
-        target.draw(poseStack, RenderType.entityCutoutNoCull(GoreMaterial.TEXTURE), (pose, buffer) -> {
+        target.draw(poseStack, RenderType.entityCutoutNoCull(blood.gore()), (pose, buffer) -> {
             List<TornMesh.Quad> quads = new ArrayList<>(strands.size() * (PIECES * 4 + 1));
             add(quads, strands, sway, out);
             GoreQuads.emit(quads, pose, buffer, light, overlay, tint);

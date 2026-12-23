@@ -133,6 +133,11 @@ public final class Corpses {
         BodyPose before = seen && last.kept > 1 && last.pose.time - last.before.time <= CorpseTuning.LAST_DRAWN_TICKS ? last.before : null;
         BodyPose start = seen ? last.pose
                 : BodyPose.standing(entity.position(), Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot));
+        if (LeggedBuild.of(LimbBodies.plan(entity)) != null) {
+            // Its boxes are known from its model alone: never drawn, it dies as the game has it.
+            if (last == null || last.pose.legged == null) return;
+            start.legged = last.pose.legged;
+        }
         LivingEntity body = entity instanceof LocalPlayer player ? standIn(level, player) : entity;
         int earlier = 0;
         for (Corpse corpse : CORPSES) if (corpse.dead.getUUID().equals(entity.getUUID())) earlier++;
@@ -230,7 +235,7 @@ public final class Corpses {
         for (int i = 0; i < Corpse.ARMOUR.length; i++) last.armour[i] = entity.getItemBySlot(Corpse.ARMOUR[i]);
         float now = now(partialTick);
         // About to be drawn again: how it was is kept, now and then.
-        if (last.pose.measures != null && (last.kept == 0 || last.pose.time - last.next.time >= CorpseTuning.SPEED_TICKS)) {
+        if (last.pose.isMeasured() && (last.kept == 0 || last.pose.time - last.next.time >= CorpseTuning.SPEED_TICKS)) {
             BodyPose oldest = last.before;
             last.before = last.next;
             last.next = oldest;

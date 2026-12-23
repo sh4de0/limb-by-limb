@@ -1,7 +1,9 @@
 package fr.limbbylimb.server;
 
+import fr.limbbylimb.grab.GrabTuning;
 import fr.limbbylimb.limb.BodyFrame;
 import fr.limbbylimb.limb.LimbBodies;
+import fr.limbbylimb.limb.SpiderBody;
 import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.network.LimbStatePayload;
 import fr.limbbylimb.network.ModNetwork;
@@ -71,6 +73,7 @@ public final class EntityLimbs {
     /**
      * Tears {@code limb} off by {@code grabber}'s pull, the body placed as {@code frame} (held, it faces the
      * grabber whatever its own rotation): a limb is thrown the pull's way ({@link Dismemberment#pulledOff}),
+     * (the first of a spider's two legs: {@link Grabs} has the second follow),
      * the head stays in the grabber's hand ({@code Grabs} throws it later; a mob dies once its spine is
      * out and its head thrown, {@link Grabs}). Returns whether it was there.
      */
@@ -79,6 +82,7 @@ public final class EntityLimbs {
         if (!missing.add(limb)) return false;
         set(entity, missing, true);
         if (limb.isHead() && entity instanceof ServerPlayer) Dismemberment.decapitated(entity, grabber);
+        else if (GrabTuning.tearsLegs(LimbBodies.plan(entity), limb)) SpiderLimbs.pulledOff(entity, SpiderBody.leg(limb, false), frame, carried);
         else if (!limb.isHead()) Dismemberment.pulledOff(entity, limb, frame, carried);
         return true;
     }

@@ -13,7 +13,9 @@ public enum BodyKind {
     /** Armour stands, wooden sticks: splinters, no spine, nothing to kill. */
     WOOD(false, false, false, false),
     /** Iron golems: plates over a cast core, stiff and heavy; nothing runs out of them, but losing the head puts out what moves them. */
-    IRON(false, true, false, false);
+    IRON(false, true, false, false),
+    /** Spiders: a brittle shell, pale flesh in it and dark green blood; no bone, no spine, legs that do not go limp. */
+    CHITIN(true, true, false, false);
 
     private final boolean bleeds;
     private final boolean alive;
@@ -45,5 +47,10 @@ public enum BodyKind {
     /** Whether its limbs have elbows and knees that give, and its trunk a waist, once it is limp. */
     public boolean bends() {
         return bends;
+    }
+
+    /** Whether it is soft inside: it stretches and tears, shreds hanging, where bone and wood crack. */
+    public boolean isSoft() {
+        return this == FLESH || this == CHITIN;
     }
 }

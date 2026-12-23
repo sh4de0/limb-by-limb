@@ -2,7 +2,9 @@ package fr.limbbylimb.client.mob.mc26;
 
 import fr.limbbylimb.client.limb.LimbPresence;
 import fr.limbbylimb.client.mob.GolemStance;
+import fr.limbbylimb.client.mob.SpiderStance;
 import fr.limbbylimb.limb.BodyKind;
+import fr.limbbylimb.limb.BodyPlan;
 import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.limb.LimbBodies;
 import net.minecraft.client.renderer.entity.state.ArmedEntityRenderState;
@@ -15,6 +17,7 @@ import net.minecraft.client.renderer.entity.state.WitchRenderState;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Witch;
 import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.UUID;
@@ -45,7 +48,10 @@ public final class MobLimbs {
     private boolean crawling;
     private boolean drinking;
     private float drawScale = 1.0F;
-    private GolemStance.Stance stance = GolemStance.Stance.WHOLE;
+    private GolemStance.Stance golemStance = GolemStance.Stance.WHOLE;
+    /** How a spider stands on its legs; null for any other body. */
+    @Nullable
+    private SpiderStance stance;
 
     public MobLimbs() {
         Arrays.fill(present, true);
@@ -66,7 +72,8 @@ public final class MobLimbs {
         limbs.active = kind != null;
         Arrays.fill(limbs.present, true);
         limbs.crawling = false;
-        limbs.stance = GolemStance.of(entity, partialTick);
+        limbs.golemStance = GolemStance.of(entity, partialTick);
+        limbs.stance = null;
         limbs.drinking = entity instanceof Witch witch && witch.isDrinkingPotion() && !witch.getMainHandItem().isEmpty();
         if (kind == null) return;
         limbs.kind = kind;
@@ -75,6 +82,7 @@ public final class MobLimbs {
         limbs.variantSeed = entity.getUUID().hashCode();
         limbs.drawScale = LimbBodies.frameScale(entity) * Limb.PIXEL * 16.0F;
         for (Limb limb : Limb.values()) limbs.present[limb.ordinal()] = LimbPresence.isPresent(entity, limb);
+        if (LimbBodies.plan(entity) == BodyPlan.SPIDER) limbs.stance = SpiderStance.of(entity, partialTick);
         if (state instanceof ArmedEntityRenderState armed) {
             if (!limbs.isPresent(Limb.RIGHT_ARM)) armed.rightHandItemState.clear();
             if (!limbs.isPresent(Limb.LEFT_ARM)) armed.leftHandItemState.clear();
@@ -101,8 +109,8 @@ public final class MobLimbs {
     }
 
     /** How it stands, an iron golem without a leg or both. */
-    public GolemStance.Stance stance() {
-        return stance;
+    public GolemStance.Stance golemStance() {
+        return golemStance;
     }
 
     /** Whether this is a mob that can lose its limbs (never a player). */
@@ -141,6 +149,11 @@ public final class MobLimbs {
     /** Whether it is drawn crawling, without legs: lying down, its arms paddling. */
     public boolean isCrawling() {
         return crawling;
+    }
+
+    @Nullable
+    public SpiderStance stance() {
+        return stance;
     }
 
     /** Whether it is a witch lifting a potion to her mouth. */

@@ -2,9 +2,15 @@ package fr.limbbylimb.grab;
 
 import fr.limbbylimb.limb.BodyFrame;
 import fr.limbbylimb.limb.BodyKind;
+import fr.limbbylimb.limb.BodyPlan;
 import fr.limbbylimb.limb.Limb;
+import fr.limbbylimb.limb.LimbBodies;
+import fr.limbbylimb.limb.SpiderBody;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
@@ -54,6 +60,26 @@ public final class GrabGeometry {
         double forward = (longArms ? GrabTuning.LONG_ARMS_HOLD_FORWARD : GrabTuning.HOLD_FORWARD) * scale;
         double height = (longArms ? GrabTuning.LONG_ARMS_HOLD_HEIGHT : GrabTuning.HOLD_HEIGHT) * scale;
         return grabberFeet.add(-Math.sin(yaw) * forward, height, Math.cos(yaw) * forward);
+    }
+
+    /** The same for whoever is {@code held}: a spider, wide and flat, is held up by its thorax. */
+    public static Vec3 heldFeet(Vec3 grabberFeet, float grabberYaw, float scale, @Nullable Entity held) {
+        if (!(held instanceof LivingEntity living) || LimbBodies.plan(held) != BodyPlan.SPIDER) return heldFeet(grabberFeet, grabberYaw, scale);
+        double yaw = Math.toRadians(grabberYaw);
+        double forward = (longArms ? GrabTuning.LONG_ARMS_SPIDER_FORWARD : GrabTuning.SPIDER_FORWARD) * scale;
+        BodyFrame standing = new BodyFrame(Vec3.ZERO, 0.0F, LimbBodies.frameScale(living));
+        double height = (longArms ? GrabTuning.LONG_ARMS_SPIDER_HEIGHT : GrabTuning.SPIDER_HEIGHT) * scale - standing.toWorld(SpiderBody.THORAX).y;
+        return grabberFeet.add(-Math.sin(yaw) * forward, height, Math.cos(yaw) * forward);
+    }
+
+    /** How far a held spider's face is turned up (degrees). */
+    public static float spiderPitch() {
+        return longArms ? GrabTuning.LONG_ARMS_SPIDER_PITCH : GrabTuning.SPIDER_PITCH;
+    }
+
+    /** The way {@code leg} of a held spider ({@link SpiderBody}) is pulled to be torn off (model space, unit). */
+    public static Vector3f spiderPull(int leg) {
+        return SpiderBody.pull(leg, !longArms);
     }
 
     //? if <1.20.5 {

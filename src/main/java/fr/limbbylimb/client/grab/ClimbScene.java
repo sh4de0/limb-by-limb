@@ -84,7 +84,7 @@ final class ClimbScene {
         float limp = tear.limp;
         if (!LimbPresence.isPresent(golem, Limb.HEAD) && tear.limb == null) limp = 1.0F;
         for (Limb arm : ARMS) swat(scene, arm, now + hold.phaseSeed, limp);
-        Vector3f grip = tear.apply(scene, frame, hold.limbHandedOver);
+        Vector3f grip = tear.apply(scene, frame, hold.headHandedOver);
 
         for (Limb arm : ARMS) {
             Vector3f hand = hand(arm, tear, grip, place);

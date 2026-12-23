@@ -60,7 +60,7 @@ public final class HeadRenderer {
             RenderType bones = SpineMesh.isInGoreTexture(gore, look.shape()) ? wound : RenderType.entityTranslucent(skin);
             if (gore) GoreQuads.drawClosed(target, view, wound, mesh.quads(TornMesh.Layer.GORE), light, overlay);
             GoreQuads.drawClosed(target, view, wound, mesh.quads(TornMesh.Layer.BREAK), light, overlay);
-            if (gore) StrandRenderer.draw(target, view, mesh.strands(), sway(head.placement().rotation(), StumpRenderer.time(level)), GoreQuads.UNTINTED, light, overlay);
+            if (gore) StrandRenderer.draw(target, view, BloodLook.of(head.kind()), mesh.strands(), sway(head.placement().rotation(), StumpRenderer.time(level)), GoreQuads.UNTINTED, light, overlay);
             HeadGear.draw(target, view, head.gear(), light, overlay);
             if (head.tear() != null) GoreQuads.draw(target, view, inside, NeckTearRenderer.shredsUnderHead(head.tear(), look.shape(), seed, gore), light, overlay);
             view.popPose();

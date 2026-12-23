@@ -15,6 +15,15 @@ final class CorpseTuning {
     /** A body of iron does not fold: it topples over, forwards, pushed so for this long, this much faster every tick. */
     static final int TOPPLE_TICKS = 20;
     static final double TOPPLE = 0.017;
+    /** A trunk on legs turns about its feet as it goes over: this much for a speed of one (radians per block, for a player's size). */
+    static final double TIP = 1.2;
+    /** A long trunk steeper than this (the sine) is on end; how often it goes over onto its back. */
+    static final double ON_END = 0.42;
+    static final float ON_BACK_CHANCE = 0.65F;
+    /** Its trunk's boxes give this much against each other (radians), and its joints slow their turning by so much (share per tick). */
+    static final double TRUNK_GIVE = 0.12;
+    static final double TRUNK_DAMPING = 0.5;
+    static final double LEG_DAMPING = 0.35;
     /** How often a body falls forwards, when nothing pushes it back. */
     static final float FACE_DOWN_CHANCE = 0.5F;
     /** Its limbs come to where they hang at rest, whatever the pose it died in had done with them, in this long. */
@@ -35,6 +44,8 @@ final class CorpseTuning {
      * by as much as two of what they are drawn with do (sleeves 0.25, leggings 0.4 and 0.5, boots 0.9, chestplate 1).
      */
     static final float[] LIMB_LIFTS = {0.08F, 0.4F, 0.04F, 0.37F};
+    /** The same for a trunk's legs, each this much further than the one before. */
+    static final float LEG_LIFT = 0.04F;
     /** Bodies lying across each other are not at the same height either: one of so many, this far apart. */
     static final int BODY_LIFTS = 8;
     static final float BODY_LIFT_STEP = 0.05F;

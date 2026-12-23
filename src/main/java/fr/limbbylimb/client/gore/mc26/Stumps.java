@@ -141,7 +141,7 @@ public final class Stumps {
         tornLimb(state, body, limbs::isPresent, model, poseStack, new SubmitTarget(collector));
         tornNeck(state, body, limbs::isPresent, model, poseStack, new SubmitTarget(collector));
         GrabScene.OffHead offHead = GrabPose.offHead(state);
-        if (offHead != null) OffHeadRenderer.draw(body, offHead, poseStack, new SubmitTarget(collector));
+        if (offHead != null) OffHeadRenderer.draw(body, GrabPose.headTear(state), offHead, poseStack, new SubmitTarget(collector));
     }
 
     /** This client's entity of {@code id}, if it has it. */

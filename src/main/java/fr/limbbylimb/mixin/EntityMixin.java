@@ -34,7 +34,7 @@ public abstract class EntityMixin {
             return;
         }
         if (!((Object) this instanceof Player grabber) || !LimbBodies.canLoseLimbs(passenger)) return;
-        Vec3 feet = GrabGeometry.heldFeet(grabber.position(), grabber.getYRot(), grabber.getScale());
+        Vec3 feet = GrabGeometry.heldFeet(grabber.position(), grabber.getYRot(), grabber.getScale(), passenger);
         move.accept(passenger, feet.x, feet.y, feet.z);
         ci.cancel();
     }

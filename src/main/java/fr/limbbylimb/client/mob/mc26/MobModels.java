@@ -3,6 +3,7 @@ package fr.limbbylimb.client.mob.mc26;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import fr.limbbylimb.client.corpse.LeggedParts;
 import fr.limbbylimb.client.corpse.mc26.CorpseStates;
 import fr.limbbylimb.client.gore.BodyLooks;
 import fr.limbbylimb.client.gore.BodyShape;
@@ -13,6 +14,7 @@ import fr.limbbylimb.client.gore.mc26.Stumps;
 import fr.limbbylimb.client.grab.SplitPose;
 import fr.limbbylimb.client.grab.mc26.GrabPose;
 import fr.limbbylimb.client.mob.ModelChanges;
+import fr.limbbylimb.client.mob.SpiderParts;
 import fr.limbbylimb.client.mob.VillagerClothes;
 import fr.limbbylimb.client.pose.BodyBends;
 import fr.limbbylimb.client.render.Poses;
@@ -68,8 +70,9 @@ public final class MobModels {
      * crawling does ({@code AvatarRenderer.setupRotations}), at its own size.
      */
     public static void lieDown(LivingEntityRenderState state, PoseStack poseStack) {
+        SpiderModels.stand(state, poseStack);
         MobLimbs limbs = MobLimbs.of(state);
-        if (GrabPose.heldFrame(state) == null) limbs.stance().lean(poseStack);
+        if (GrabPose.heldFrame(state) == null) limbs.golemStance().lean(poseStack);
         if (!limbs.isCrawling()) return;
         poseStack.rotateDegrees(Axis.XP, -90.0F);
         float lift = state instanceof HumanoidRenderState ? CRAWL_LIFT : CRAWL_LIFT + ROBE_LIFT;
@@ -88,13 +91,21 @@ public final class MobModels {
         MobLimbs limbs = MobLimbs.of(state);
         if (!limbs.isActive()) return;
         Model<?> model = renderer.getModel();
+        SpiderParts spider = SpiderParts.of(model);
+        if (spider != null) SpiderModels.submit(renderer, spider, state, poseStack, collector);
         MobParts parts = MobParts.of(model);
         if (parts == null) return;
         float neck = parts.head().y;
-        if (!CorpseStates.of(state).isCorpse()) limbs.stance().pose(parts::part);
+        if (!CorpseStates.of(state).isCorpse()) limbs.golemStance().pose(parts::part);
         GrabPose.poseHeld(parts::part, state);
-        CorpseStates.pose(parts::part, parts.body(), state);
-        CorpseStates.of(state).posed(parts::part, parts.body());
+        LeggedParts legged = LeggedModels.of(model);
+        if (legged != null) {
+            CorpseStates.pose(legged, state);
+            CorpseStates.of(state).posed(legged);
+        } else {
+            CorpseStates.pose(parts::part, parts.body(), state);
+            CorpseStates.of(state).posed(parts::part, parts.body());
+        }
         GrabPose.cut(state, model);
         BodyShape shape = ModelShapes.of(parts.body(), parts::part);
         if (shape == null) return;
@@ -118,11 +129,15 @@ public final class MobModels {
     public static ModelChanges draw(Model<?> model, LivingEntityRenderState state) {
         MobLimbs limbs = MobLimbs.of(state);
         if (!limbs.isActive()) return null;
+        SpiderParts spider = SpiderParts.of(model);
+        if (spider != null) return SpiderModels.draw(spider, state);
         MobParts parts = MobParts.of(model);
         if (parts == null) return null;
-        if (!CorpseStates.of(state).isCorpse()) limbs.stance().pose(parts::part);
+        if (!CorpseStates.of(state).isCorpse()) limbs.golemStance().pose(parts::part);
         GrabPose.poseHeld(parts::part, state);
-        CorpseStates.pose(parts::part, parts.body(), state);
+        LeggedParts legged = LeggedModels.of(model);
+        if (legged != null) CorpseStates.pose(legged, state);
+        else CorpseStates.pose(parts::part, parts.body(), state);
         // Split in half, the head and torso are drawn cut apart by the mod.
         ModelChanges changes = GrabPose.hideSplit(state, parts.head(), parts.body());
         if (uncrossesArms(state)) changes = uncross(limbs, parts, changes);

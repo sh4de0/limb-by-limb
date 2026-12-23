@@ -8,6 +8,7 @@ import fr.limbbylimb.client.config.SettingsScreen;
 import fr.limbbylimb.client.corpse.Corpses;
 import fr.limbbylimb.client.limb.LimbPresence;
 import fr.limbbylimb.client.mob.GolemStance;
+import fr.limbbylimb.client.mob.SpiderStance;
 import fr.limbbylimb.client.gore.Blood;
 import fr.limbbylimb.client.gore.BloodRenderer;
 import fr.limbbylimb.client.gore.BodyLooks;
@@ -110,5 +111,6 @@ public final class ClientEvents {
         GolemStance.clear();
         VictimCamera.clear();
         BodyLooks.clear();
+        SpiderStance.clear();
     }
 }
