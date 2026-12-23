@@ -397,7 +397,7 @@ public final class RagdollChecks {
             Run run = run(t, wide, 250, tick -> tick > 40 ? List.of() : List.of(walker(x, -3.0 + speed * tick, 0.0, speed)));
             travelled[k / 4][i] = Math.hypot(run.end.x - run.start.x, run.end.z - run.start.z);
             report(run, 0.05, String.format(Locale.ROOT, "%.2f blocks away", travelled[k / 4][i]));
-            expect(travelled[k / 4][i] > 0.02, "did not move at all");
+            expect(travelled[k / 4][i] > (i == 3 ? 0.5 : i == 2 ? 1.0 : 0.02), "hardly moved");
         }
         if (only.isEmpty()) {
             current = "walked and run through";

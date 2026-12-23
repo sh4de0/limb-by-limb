@@ -59,6 +59,21 @@ public final class RagdollTuning {
     static final double PUSH_ASIDE = 0.6;
     /** The most a walker gives in a tick (body masses times blocks per tick): a heavy body starts slowly. */
     static final double PUSH_STRENGTH = 0.08;
+    /**
+     * Something heavy is shoved along instead: not at all up to the first weight (a leg torn off weighs less), wholly from the
+     * second on (half a body). It goes at this share of the walker's speed, times that speed, over its weight and
+     * {@code HAUL_WEIGHT} more; at most at that share of it.
+     */
+    static final double HAUL_FROM = 0.25;
+    static final double HAUL_WHOLE = 0.45;
+    static final double HAUL_SHARE = 5.9;
+    static final double HAUL_WEIGHT = 0.9;
+    static final double HAUL_MOST = 0.97;
+    /** The most a walker gives it in a tick (body masses times blocks per tick). */
+    static final double HAUL_STRENGTH = 0.35;
+    /** No longer shoved, what lies on the ground stops: this share of its speed lost per tick, for so long. */
+    static final double HAUL_BRAKE = 0.3;
+    static final int HAUL_TICKS = 8;
 
     // --- Fluids ---
 

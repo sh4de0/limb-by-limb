@@ -190,6 +190,13 @@ public final class RigidBox {
         wz *= spinKept;
     }
 
+    /** Slower across the ground. */
+    void brake(double kept) {
+        vx *= kept;
+        vz *= kept;
+        wy *= kept;
+    }
+
     void limitSpeed() {
         double speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
         double spin = Math.sqrt(wx * wx + wy * wy + wz * wz);

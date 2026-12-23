@@ -35,6 +35,8 @@ public final class Ragdoll {
 
     private boolean asleep;
     private int calm;
+    /** Heavy and shoved along just now: for how many ticks more it is braked. */
+    private int hauled;
     private int sleptFor;
     private double impact;
     /** Around it when it fell asleep: where it watches the blocks. */
@@ -89,9 +91,11 @@ public final class Ragdoll {
         for (Joint joint : joints) joint.startTick();
         double fastest = 0.0;
         for (RigidBox box : boxes) {
+            if (hauled > 0 && box.held) box.brake(1.0 - RagdollTuning.HAUL_BRAKE * ticks);
             box.held = false;
             fluid(world, box, ticks);
         }
+        if (hauled > 0) hauled--;
         for (Pusher pusher : pushers) push(pusher);
         for (RigidBox box : boxes) {
             box.limitSpeed();
@@ -211,6 +215,14 @@ public final class Ragdoll {
         double lightness = 1.0 / (1.0 + whole / RagdollTuning.PUSH_WEIGHT);
         double wanted = Math.min(RagdollTuning.PUSH_MOST, RagdollTuning.PUSH_KICK * speed * speed * speed) * lightness;
         double most = RagdollTuning.PUSH_STRENGTH / touched;
+        // Light, it is kicked; heavy, it is shoved along by the legs, what they touch first and the rest after it.
+        double haul = Math.max(0.0, Math.min(1.0, (whole - RagdollTuning.HAUL_FROM) / (RagdollTuning.HAUL_WHOLE - RagdollTuning.HAUL_FROM)));
+        if (haul > 0.0) {
+            double share = Math.min(RagdollTuning.HAUL_MOST, RagdollTuning.HAUL_SHARE * speed / (RagdollTuning.HAUL_WEIGHT + whole));
+            wanted += (speed * share - wanted) * haul;
+            most += (RagdollTuning.HAUL_STRENGTH / touched - most) * haul;
+            hauled = RagdollTuning.HAUL_TICKS;
+        }
         for (RigidBox box : boxes) {
             if (!isInTheWay(pusher, box, wayX, wayZ)) continue;
             double offX = box.x - x;
@@ -223,10 +235,11 @@ public final class Ragdoll {
             toZ /= length;
             double given = Math.min(most, wanted - box.vx * toX - box.vz * toZ);
             if (given <= 0.0) continue;
-            // On the side of it they come from, low down: it rolls over their foot.
+            // On the side of it they come from, low down: it rolls over their foot. Something heavy only slides.
             double push = given / box.inverseMass;
-            double reach = Math.min(box.hull.reach[0], box.hull.reach[2]);
-            box.kick(-toX * reach, -0.3 * box.hull.reach[1], -toZ * reach, toX * push, RagdollTuning.PUSH_UP * push * lightness, toZ * push);
+            double rolls = 1.0 - haul;
+            double reach = Math.min(box.hull.reach[0], box.hull.reach[2]) * rolls;
+            box.kick(-toX * reach, -0.3 * box.hull.reach[1] * rolls, -toZ * reach, toX * push, RagdollTuning.PUSH_UP * push * lightness * rolls, toZ * push);
         }
     }
 
