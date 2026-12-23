@@ -5,6 +5,7 @@ import fr.limbbylimb.client.corpse.Corpses;
 import fr.limbbylimb.client.corpse.DrawnBody;
 import fr.limbbylimb.client.dev.DevAutoTest.Step;
 import fr.limbbylimb.client.gore.Blood;
+import fr.limbbylimb.client.render.ClientTime;
 import fr.limbbylimb.limb.Limb;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
@@ -80,6 +81,9 @@ final class JointSteps {
 
     /** The step {@link #show} starts at. */
     static final String SHOW = "joints-show";
+    /** The step {@link #lit} starts at. */
+    static final String LIT = "joints-lit";
+    private static final int LIT_FILMED = 60;
     /** The rows of the show: how far apart, the pose of each; the last opens and closes its joints, one after another. */
     private static final double ROWS = 5.0;
     private static final int[] ROW_POSES = {2, 3, 4};
@@ -90,6 +94,7 @@ final class JointSteps {
     private record Place(Vec3 at, int row) {}
 
     private static final Map<LivingEntity, Place> PLACES = new IdentityHashMap<>();
+    private static long movingSince;
     private static int fov;
     @Nullable
     private static LocalPlayer dead;
@@ -131,6 +136,51 @@ final class JointSteps {
     }
 
     /**
+     * For a shader pack, whose light goes by the normal of each face: still bodies next to a living one, near and far,
+     * then the same bodies moving, close up, tick by tick.
+     */
+    static List<Step> lit(Minecraft mc) {
+        List<Step> steps = new ArrayList<>();
+        bodies(steps, mc, LIT, 1);
+        steps.add(new Step(LIT + "-living", 40, () -> {
+            DevAutoTest.watch(Corpses::lingerAll);
+            summon(mc, "husk", x(1) + SPACING / 2, Z, TAG + "_living", GROWN);
+            Blood.clear();
+        }));
+        Vec3 middle = new Vec3(x(1) + SPACING / 2, Y + RAISED + 0.6, Z);
+        Vec3 near = middle.add(-1.0, 0.9, -5.0);
+        for (int still = 0; still <= 2; still += 2) {
+            Pose pose = POSES.get(still);
+            steps.add(new Step(LIT + "-still", 5, () -> {
+                DrawnBody.setTestPose((body, lying) -> lay(lying, place(body, 0).at(), pose));
+                DevCamera.lookAt(near, middle);
+            }));
+            steps.add(new Step(LIT + "-near", 5, () -> DevAutoTest.shot(mc, LIT + "-" + pose.name() + "-near")));
+            steps.add(new Step(LIT + "-back", 5, () -> DevCamera.lookAt(middle.add(-3.0, 3.0, -18.0), middle)));
+            steps.add(new Step(LIT + "-far", 5, () -> DevAutoTest.shot(mc, LIT + "-" + pose.name() + "-far")));
+        }
+        steps.add(new Step(LIT + "-moving", 5, () -> {
+            movingSince = mc.level.getGameTime();
+            DrawnBody.setTestPose((body, lying) -> lay(lying, place(body, 0).at(), moving(mc)));
+            DevCamera.lookAt(near, middle);
+        }));
+        for (int i = 0; i < LIT_FILMED; i++) {
+            String name = format("%s-moving-%03d", LIT, i);
+            steps.add(new Step(LIT + "-film", 0, () -> DevAutoTest.shot(mc, name)));
+        }
+        steps.add(new Step(LIT + "-end", 5, () -> {
+            DevAutoTest.watch(() -> {});
+            DrawnBody.setTestPose(null);
+            PLACES.clear();
+            Corpses.clear();
+            ready(mc);
+            DevGame.command(mc, "kill @e[tag=" + TAG + "]");
+            DevGame.command(mc, "difficulty peaceful");
+        }));
+        return steps;
+    }
+
+    /**
      * The same bodies in rows, to fly around: elbows and knees at a right angle, folded tight, folded at the waist, and a
      * last row whose joints open and close. The game stays open ({@link DevAutoTest}).
      */
@@ -140,8 +190,9 @@ final class JointSteps {
         steps.add(new Step(SHOW + "-ready", 0, () -> {
             DrawnBody.setTestPose((body, lying) -> {
                 Place place = place(body, MOVING);
-                lay(lying, place.at(), place.row() == MOVING ? moving() : POSES.get(ROW_POSES[place.row()]));
+                lay(lying, place.at(), place.row() == MOVING ? moving(mc) : POSES.get(ROW_POSES[place.row()]));
             });
+            movingSince = mc.level.getGameTime();
             DevAutoTest.watch(Corpses::lingerAll);
             ready(mc);
             Blood.clear();
@@ -219,8 +270,10 @@ final class JointSteps {
     }
 
     /** Elbows and knees, then the waist forwards, backwards, to a side and twisted, each open, closed and open again. */
-    private static Pose moving() {
-        double cycles = System.nanoTime() / 1.0E9 / CYCLE_SECONDS;
+    private static Pose moving(Minecraft mc) {
+        // The frame's own time: a shader pack has each body drawn twice in a frame, and it must be the same body.
+        double ticks = mc.level.getGameTime() + ClientTime.partialTick() - movingSince;
+        double cycles = ticks / 20.0 / CYCLE_SECONDS;
         float closed = (float) (0.5 - 0.5 * Math.cos(2.0 * Math.PI * cycles));
         return switch ((int) (cycles % 5.0)) {
             case 0 -> new Pose("", 130.0F * closed, new Quaternionf(), 0.0F, 0.0F);
