@@ -12,6 +12,7 @@ import org.joml.Vector3d;
 import org.joml.Vector3f;
 
 import java.util.Random;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /**
@@ -76,20 +77,7 @@ final class CorpseRagdoll {
             upper[i] = box(box, box[1], joint, gaps[1 + i], limb.isArm() ? RagdollTuning.UPPER_ARM_MASS : RagdollTuning.THIGH_MASS);
             lower[i] = box(box, joint, box[4], gaps[1 + i], limb.isArm() ? RagdollTuning.FOREARM_MASS : RagdollTuning.SHIN_MASS);
         }
-        if (before != null && ago > 0.0) {
-            // Where everything was, to know how fast it goes.
-            place(before);
-            Vector3d[] places = new Vector3d[ragdoll.boxes().size()];
-            Quaternionf[] turns = new Quaternionf[places.length];
-            for (int i = 0; i < places.length; i++) {
-                places[i] = ragdoll.boxes().get(i).position(1.0, new Vector3d());
-                turns[i] = ragdoll.boxes().get(i).turn(1.0, new Quaternionf());
-            }
-            place(now);
-            for (int i = 0; i < places.length; i++) carryOn(ragdoll.boxes().get(i), places[i], turns[i], ago);
-        } else {
-            place(now);
-        }
+        start(ragdoll, now, before, ago, this::place);
         join(now);
 
         // Seeds close to each other would start alike.
@@ -104,6 +92,24 @@ final class CorpseRagdoll {
         slump = (forwards ? -1.0 : 0.35) * CorpseTuning.SLUMP;
         swing = (random.nextDouble() * 2.0 - 1.0) * CorpseTuning.TURN_ASIDE;
         for (int side = 0; side < 2; side++) buckle[side] = CorpseTuning.BUCKLE * (0.2 + 1.2 * random.nextDouble());
+    }
+
+    /** Has {@code place} put the boxes of {@code ragdoll} as {@code now} has them, going as fast as from {@code before}, {@code ago} ticks earlier (null: still). */
+    static void start(Ragdoll ragdoll, Stance now, Stance before, double ago, Consumer<Stance> place) {
+        if (before == null || ago <= 0.0) {
+            place.accept(now);
+            return;
+        }
+        // Where everything was, to know how fast it goes.
+        place.accept(before);
+        Vector3d[] places = new Vector3d[ragdoll.boxes().size()];
+        Quaternionf[] turns = new Quaternionf[places.length];
+        for (int i = 0; i < places.length; i++) {
+            places[i] = ragdoll.boxes().get(i).position(1.0, new Vector3d());
+            turns[i] = ragdoll.boxes().get(i).turn(1.0, new Quaternionf());
+        }
+        place.accept(now);
+        for (int i = 0; i < places.length; i++) carryOn(ragdoll.boxes().get(i), places[i], turns[i], ago);
     }
 
     private static Vector3d middle(float[] box, double top, double bottom) {
@@ -121,8 +127,12 @@ final class CorpseRagdoll {
     }
 
     /** A place in the model as one from between the soles, in the body's axes (blocks). */
-    private Vector3d own(double x, double y, double z) {
+    static Vector3d own(double x, double y, double z, double pixel) {
         return new Vector3d(-x * pixel, (SOLES - y) * pixel, z * pixel);
+    }
+
+    private Vector3d own(double x, double y, double z) {
+        return own(x, y, z, pixel);
     }
 
     private static Quaternionf turn(float[] turn) {
@@ -147,14 +157,23 @@ final class CorpseRagdoll {
     /** {@code middle}: in the part's own space. */
     private void put(RigidBox box, Stance stance, int part, Vector3d middle) {
         Vector3d at = world(stance, part, middle);
-        box.place(at.x, at.y, at.z, new Quaterniond(stance.turn).mul(new Quaterniond(flip(turn(stance.turns[part])))));
+        box.place(at.x, at.y, at.z, worldTurn(stance, part));
     }
 
-    /** A place in the space of a part of the model, in the world. */
-    private Vector3d world(Stance stance, int part, Vector3d place) {
+    /** How a part of the model is turned in the world, in the body's axes. */
+    static Quaterniond worldTurn(Stance stance, int part) {
+        return new Quaterniond(stance.turn).mul(new Quaterniond(flip(turn(stance.turns[part]))));
+    }
+
+    /** A place in the space of a part of the model, whose pixels are {@code pixel} blocks, in the world. */
+    static Vector3d world(Stance stance, int part, Vector3d place, double pixel) {
         turn(stance.turns[part]).transform(place);
         float[] pivot = stance.pivots[part];
-        return stance.turn.transform(own(place.x + pivot[0], place.y + pivot[1], place.z + pivot[2])).add(stance.feet);
+        return stance.turn.transform(own(place.x + pivot[0], place.y + pivot[1], place.z + pivot[2], pixel)).add(stance.feet);
+    }
+
+    private Vector3d world(Stance stance, int part, Vector3d place) {
+        return world(stance, part, place, pixel);
     }
 
     /** {@code box}, there {@code ago} ticks before, goes on as fast; a jump from one place to another is no speed. */

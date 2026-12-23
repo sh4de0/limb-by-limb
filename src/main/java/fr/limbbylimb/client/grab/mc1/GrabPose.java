@@ -3,6 +3,7 @@ package fr.limbbylimb.client.grab.mc1;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import fr.limbbylimb.client.corpse.LeggedParts;
 import fr.limbbylimb.client.gore.HeadGear;
 import fr.limbbylimb.client.grab.GrabClient;
 import fr.limbbylimb.client.grab.GrabScene;
@@ -229,6 +230,11 @@ public final class GrabPose {
     /** What to hand each part of the held body's model to, before posing it: put back once it is drawn. */
     public static Consumer<ModelPart> remembering(EntityFrame frame) {
         return of(frame)::remember;
+    }
+
+    /** The same for a trunk on legs. */
+    public static void poseCorpse(LeggedParts parts, EntityFrame frame) {
+        frame.body().pose(parts, of(frame)::remember);
     }
 
     /** Keeps {@code part} as vanilla posed it this frame, the first time the held pose changes it; returns that pose. */
