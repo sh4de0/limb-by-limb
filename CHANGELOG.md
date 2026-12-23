@@ -5,8 +5,11 @@ Every release of Limb by Limb, newest first. Changes waiting for the next releas
 
 ## Unreleased
 
+## 0.3.0
+
 The server and every player must have the same version: tearing takes longer than in 0.2.1, and each
-side counts the time itself.
+side counts the time itself. NeoForge and Forge refuse to connect 0.3.0 with an older version; Fabric does
+not check.
 
 ### Added
 - **A body stays when it loses its head**: a player or a mob dead of it topples, with its armour, its stumps and its
@@ -28,6 +31,8 @@ side counts the time itself.
 - Stumps and torn limbs are drawn more simply from afar, which is faster with many of them in view.
 
 ### Fixed
+- With Sodium, Iris and a shader pack (Minecraft 1.21.1 and 26.3), parts of bodies drawn by the mod no longer turn
+  black or flicker.
 - Skeletons: the neck and the spine show when the head is torn off.
 - An enderman split in half keeps its legs with its hips.
 - The grabber's arms no longer jump when they let go, nor when a split begins.
