@@ -74,11 +74,13 @@ final class GoreFaces {
      */
     static void skinUv(float[][] corners, SkinMap box, Direction direction, float y) {
         float[][] texels = new float[corners.length][];
+        float within = 0.0F;
+        for (float[] corner : corners) within += (Float.isNaN(y) ? corner[1] : y) / corners.length;
         for (int i = 0; i < corners.length; i++) {
             float[] corner = corners[i];
-            texels[i] = box.uv(direction, corner[0], Float.isNaN(y) ? corner[1] : y, corner[2]);
+            texels[i] = box.uv(direction, corner[0], Float.isNaN(y) ? corner[1] : y, corner[2], within);
         }
-        float[] middle = box.uv(direction, (box.minX() + box.maxX()) / 2, (box.minY() + box.maxY()) / 2, (box.minZ() + box.maxZ()) / 2);
+        float[] middle = box.uv(direction, (box.minX() + box.maxX()) / 2, (box.minY() + box.maxY()) / 2, (box.minZ() + box.maxZ()) / 2, within);
         for (int axis = 0; axis < 2; axis++) {
             float value = texels[0][axis];
             boolean single = true;

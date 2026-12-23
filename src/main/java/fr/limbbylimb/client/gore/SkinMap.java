@@ -29,4 +29,14 @@ public interface SkinMap {
 
     /** Texels of the point x, y, z of the face looking {@code direction}. */
     float[] uv(Direction direction, float x, float y, float z);
+
+    /** The height at which the sides go from one place of the texture to another (a sleeve's texels, then a hand's); NaN: they do not. */
+    default float seam() {
+        return Float.NaN;
+    }
+
+    /** The same as {@link #uv(Direction, float, float, float)}, for a face that lies on {@code within}'s side of the {@link #seam}. */
+    default float[] uv(Direction direction, float x, float y, float z, float within) {
+        return uv(direction, x, y, z);
+    }
 }

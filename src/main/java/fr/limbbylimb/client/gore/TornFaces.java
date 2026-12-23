@@ -97,12 +97,18 @@ abstract class TornFaces {
         for (Side side : AROUND) boxFace(side, xa, xb, ta, tb, za, zb, Look.GORE, sides, null, shade);
     }
 
-    /** The face of a box on {@code side}: its sides span {@code ta}-{@code tb} (cut at the joint, to bend), its ends lie at one of them. */
+    /** The face of a box on {@code side}: its sides span {@code ta}-{@code tb} (cut at the joint, to bend, and at the texture's seam), its ends lie at one of them. */
     final void boxFace(Side side, float xa, float xb, float ta, float tb, float za, float zb, Look look, GoreMaterial material, Direction from,
                        float shade) {
         if (side != Side.END && side != Side.BASE && jointT > ta && jointT < tb) {
             boxFace(side, xa, xb, ta, jointT, za, zb, look, material, from, shade);
             boxFace(side, xa, xb, jointT, tb, za, zb, look, material, from, shade);
+            return;
+        }
+        float seamT = head || look != Look.SKIN && look != Look.PLAIN ? Float.NaN : downward ? skin.seam() - top : bottom - skin.seam();
+        if (side != Side.END && side != Side.BASE && seamT > ta && seamT < tb) {
+            boxFace(side, xa, xb, ta, seamT, za, zb, look, material, from, shade);
+            boxFace(side, xa, xb, seamT, tb, za, zb, look, material, from, shade);
             return;
         }
         switch (side) {
