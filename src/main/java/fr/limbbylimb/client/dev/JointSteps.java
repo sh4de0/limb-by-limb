@@ -145,6 +145,7 @@ final class JointSteps {
             DevAutoTest.watch(Corpses::lingerAll);
             ready(mc);
             Blood.clear();
+            mc.particleEngine.setLevel(mc.level);
             DevGame.command(mc, format("tp @s %.2f %.2f %.2f 0 15", x(5), Y + 3.0, Z - 8.0));
             DevGame.command(mc, "difficulty peaceful");
             mc.player.getAbilities().flying = true;
@@ -192,8 +193,9 @@ final class JointSteps {
             mc.player.respawn();
             DevAutoTest.waitUntil("the player back", 60, () -> mc.player != dead && mc.player.isAlive());
         }));
-        steps.add(new Step(name + "-away", 30, () -> {
-            DevGame.command(mc, format("tp @s %.2f %.2f %.2f 0 0", x(6), Y, Z - 20.0));
+        steps.add(new Step(name + "-away", 40, () -> DevGame.command(mc, format("tp @s %.2f %.2f %.2f 0 0", x(6), Y, Z - 20.0))));
+        // Once what is there is loaded again.
+        steps.add(new Step(name + "-clear", 30, () -> {
             DevGame.command(mc, "kill @e[type=limbbylimb:severed_limb]");
             DevGame.command(mc, "kill @e[type=minecraft:item]");
             roof(mc, "air", last);
