@@ -34,7 +34,7 @@ public final class SeveredLimbRenderer extends EntityRenderer<SeveredLimb> {
 
     @Override
     public Vec3 getRenderOffset(SeveredLimb severed, float partialTick) {
-        return severed.drawnOffset(partialTick);
+        return SeveredLimbDrawing.offset(severed, partialTick);
     }
 
     @Override

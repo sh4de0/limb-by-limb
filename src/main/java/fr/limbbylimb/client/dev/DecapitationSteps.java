@@ -472,7 +472,7 @@ final class DecapitationSteps {
             DevAutoTest.fail("no thrown head");
             return;
         }
-        DevAutoTest.log(format("the thrown head %.2f blocks from the grabber, moving %s", head.distanceTo(grabber), head.getDeltaMovement()));
+        DevAutoTest.log(format("the thrown head %.2f blocks from the grabber, moving %s", head.distanceTo(grabber), head.motion()));
         if (head.distanceTo(grabber) > 6.0) DevAutoTest.fail("the head was thrown from far off the grabber");
         if (!Decapitations.isFollowed(held.getUUID())) DevAutoTest.fail("the thrown head has no spine");
     }

@@ -390,7 +390,7 @@ final class GrabSteps {
         }
         Vec3 away = thrown.position().subtract(held.position());
         double along = new Vec3(away.x, 0, away.z).dot(new Vec3(pull.x, 0, pull.z));
-        DevAutoTest.log(format("the torn-off %s is %.2f blocks along the pull, moving %s", limb.id(), along, thrown.getDeltaMovement()));
+        DevAutoTest.log(format("the torn-off %s is %.2f blocks along the pull, moving %s", limb.id(), along, thrown.motion()));
         if (along <= 0) DevAutoTest.fail("the torn-off " + limb.id() + " did not go the pull's way");
     }
 

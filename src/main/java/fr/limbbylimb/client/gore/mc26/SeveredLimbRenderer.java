@@ -31,7 +31,7 @@ public final class SeveredLimbRenderer extends EntityRenderer<SeveredLimb, Sever
     @Override
     public void extractRenderState(SeveredLimb severed, SeveredLimbRenderState state, float partialTick) {
         super.extractRenderState(severed, state, partialTick);
-        Vec3 offset = severed.drawnOffset(partialTick);
+        Vec3 offset = SeveredLimbDrawing.offset(severed, partialTick);
         state.x += offset.x;
         state.y += offset.y;
         state.z += offset.z;

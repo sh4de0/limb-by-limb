@@ -214,6 +214,7 @@ final class Spine {
             }
             Vec3 before = previous[i] == null ? null : previous[i].subtract(previous[i - 1]);
             if (before != null && before.lengthSqr() > 1.0E-12) way = turned(before.normalize(), way, SpineTuning.MAX_TURN);
+            way = alongWalls(level, from, way, link);
             Vec3 at = from.add(way.scale(link));
             double top = ground(level, at, 0.0);
             if (!Double.isNaN(top) && at.y < top + rest) {
@@ -230,6 +231,23 @@ final class Spine {
             position[i] = at;
             above = way;
         }
+    }
+
+    /** {@code way}, or along the wall a link from {@code from} would go into that way: too high to rise onto. */
+    private static Vec3 alongWalls(Level level, Vec3 from, Vec3 way, double link) {
+        Vec3 at = from.add(way.scale(link));
+        BlockPos pos = BlockPos.containing(at);
+        for (AABB box : level.getBlockState(pos).getCollisionShape(level, pos).toAabbs()) {
+            AABB placed = box.move(pos);
+            if (!placed.contains(at) || placed.maxY <= from.y + link) continue;
+            boolean acrossX = from.x <= placed.minX || from.x >= placed.maxX;
+            if (!acrossX && from.z > placed.minZ && from.z < placed.maxZ) continue;
+            Vec3 along = acrossX ? new Vec3(0.0, way.y, way.z) : new Vec3(way.x, way.y, 0.0);
+            // Straight into it: to one side.
+            if (along.horizontalDistanceSqr() < 0.01) along = along.add(acrossX ? new Vec3(0.0, 0.0, 0.3) : new Vec3(0.3, 0.0, 0.0));
+            return along.normalize();
+        }
+        return way;
     }
 
     /** The way from {@code from} to {@code to} (units), turned at most {@code most} radians. */

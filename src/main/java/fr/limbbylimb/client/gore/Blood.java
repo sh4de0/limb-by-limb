@@ -6,6 +6,7 @@ import fr.limbbylimb.client.grab.GrabClient;
 import fr.limbbylimb.client.grab.GrabScene;
 import fr.limbbylimb.client.limb.LimbPresence;
 import fr.limbbylimb.limb.BodyFrame;
+import fr.limbbylimb.limb.BodyKind;
 import fr.limbbylimb.limb.Limb;
 import fr.limbbylimb.limb.LimbBodies;
 import fr.limbbylimb.limb.SeveredLimb;
@@ -307,7 +308,7 @@ public final class Blood {
             Vec3 before = DRAGGED.remove(severed.getId());
             if (!severed.onGround()) {
                 if (RANDOM.nextFloat() < GoreTuning.TRAIL_CHANCE) {
-                    Vec3 velocity = severed.getDeltaMovement().scale(0.5).add((RANDOM.nextDouble() - 0.5) * 0.04, 0.0, (RANDOM.nextDouble() - 0.5) * 0.04);
+                    Vec3 velocity = severed.motion().scale(0.5).add((RANDOM.nextDouble() - 0.5) * 0.04, 0.0, (RANDOM.nextDouble() - 0.5) * 0.04);
                     add(new Drop(end, velocity, dropSize(), false));
                 }
                 continue;
@@ -329,10 +330,11 @@ public final class Blood {
     private static Vec3 tornEnd(SeveredLimb severed, Quaternionf turn) {
         Limb limb = severed.limb();
         if (limb.isHead()) return HeadPlacement.of(severed, 1.0F).toWorld(new Vector3f(0.0F, limb.tearY(), 0.0F));
-        // From the piece's middle to its torn end, in model pixels: up along the limb (y is down in the model).
-        float toEnd = (limb.endY() - limb.tearY()) / 2.0F * Limb.PIXEL * severed.scale();
-        Vector3f offset = severed.orientation(1.0F, turn).transform(new Vector3f(0.0F, toEnd, 0.0F));
-        return severed.position().add(offset.x, SeveredLimbDrawing.middleHeight(severed, BodyLooks.of(severed.owner()).shape(), 1.0F) - severed.sink(1.0F) + offset.y, offset.z);
+        BodyShape.LimbBox box = BodyLooks.of(severed.owner()).shape().limb(limb);
+        float at = severed.bodyKind() == BodyKind.WOOD ? (box.tearY(limb) + box.bottom()) / 2.0F : box.jointY(limb);
+        // Up along the limb (y is down in the model).
+        Vector3f toEnd = severed.orientation(1.0F, turn).transform(new Vector3f(0.0F, (at - box.tearY(limb)) * Limb.PIXEL * severed.scale(), 0.0F));
+        return SeveredLimbDrawing.place(severed, 1.0F).add(toEnd.x, toEnd.y, toEnd.z);
     }
 
     private static void tickDrops(Minecraft mc, ClientLevel level) {

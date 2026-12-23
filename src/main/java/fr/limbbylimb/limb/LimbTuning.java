@@ -23,45 +23,46 @@ public final class LimbTuning {
     /** Share of the player's own motion the limb keeps. */
     public static final double CARRIED_MOTION = 0.8;
 
-    // --- Flight and landing ---
+    // --- Flight, landing and rest (the physics are the ragdolls': ragdoll.RagdollTuning) ---
 
-    public static final double GRAVITY = 0.04;
-    public static final double AIR_DRAG = 0.98;
-    /** Horizontal speed kept per tick on the ground. */
-    public static final double GROUND_FRICTION = 0.62;
-    /** Share of the falling speed sent back up when it lands. */
-    public static final double BOUNCE = 0.38;
-    /** Below this falling speed it stays down instead of bouncing. */
-    public static final double MIN_BOUNCE_SPEED = 0.09;
-    /** Share of the speed sent back off a wall it hits. */
-    public static final double WALL_BOUNCE = 0.3;
-
-    /** A server's correction of where it is closes this much per tick on a client (share kept). */
-    public static final double CORRECTION_KEPT = 0.55;
-
-    // --- Tumbling (drawn only, each client on its own) ---
-
-    /** Spin while flying, radians per tick. */
+    /** It keeps this far from what it touches (model pixels): the outer layer over the skin, a head's hat. */
+    public static final float LIMB_GAP = 0.25F;
+    public static final float HEAD_GAP = 0.5F;
+    /** A baby's head, against its body's size. */
+    public static final double BABY_HEAD = 1.5;
+    /** Spin it is thrown off with, radians per tick. */
     public static final float MIN_SPIN = 0.3F;
     public static final float MAX_SPIN = 0.6F;
-    /** Spin kept per tick once it touches the ground. */
-    public static final float GROUND_SPIN_KEPT = 0.55F;
-    /** On the ground, how strongly it is pulled over onto a side (per tick, per radian left), and the spin it keeps. */
-    public static final float SETTLE_PULL = 0.16F;
-    public static final float SETTLE_DAMPING = 0.62F;
-    /** How far below it the ground is looked for (blocks): further, it turns freely. */
-    public static final float GROUND_PROBE = 1.0F;
-    /** Limp: how far an elbow or a knee is bent at rest (radians), a bare bone's share of it, and at most. */
-    public static final float MIN_LIMP = 0.35F;
-    public static final float MAX_LIMP = 0.95F;
-    public static final float BONE_LIMP = 0.6F;
-    public static final float LIMP_LIMIT = 1.4F;
-    /** How it gives: pulled to rest (per tick, per radian left), kicked by a landing (radians per block per tick), the speed kept. */
-    public static final float LIMP_PULL = 0.14F;
-    public static final float LIMP_IMPACT = 1.2F;
-    public static final float LIMP_DAMPING = 0.72F;
+    /** Nobody pushes it for this long after it is torn off (ticks): it comes out of their own body, or hand. */
+    public static final int PUSH_GRACE = 6;
+    /** Walked into at least this fast (blocks per tick), it goes: as the ragdolls have it. */
+    public static final double KICK_SPEED = 0.03;
+    /** The fastest a player pushes it, on the server: a late packet brings two ticks' way at once, and a cheat any. */
+    public static final double MAX_PUSH_SPEED = 0.36;
+    public static final double MOVED_AFAR = 3.0;
+    /** A head whose neck points this much up or down (cosine) tips over, its spine pulling it this many times as hard as its weight holds it. */
+    public static final double TIP_UPRIGHT = 0.72;
+    public static final double TIP = 1.3;
     /** How fast what hangs from it follows its motion (share per tick). */
     public static final double DRIFT_FOLLOW = 0.4;
+
+    // --- The clients keeping to the server's ---
+
+    /** While it moves, the server tells where it is this often (ticks), and more often while someone kicks it. */
+    public static final int SYNC_TICKS = 5;
+    public static final int KICKED_SYNC_TICKS = 2;
+    /** Not pushed for this long, being pushed again is a new kick. */
+    public static final int KICK_APART = 4;
+    /** The server's place and the client's own this near (blocks, radians) are the same: nothing is put right. */
+    public static final double SAME_PLACE = 0.02;
+    public static final double SAME_ANGLE = 0.06;
+    /** A client waits this long (ticks) for the server to see its own player's kick, before it does as the server says. */
+    public static final int KICK_WAIT = 20;
+    /** Ahead of the server by at most this (ticks), a client goes over what it did since again, from where the server says it was. */
+    public static final int MAX_REPLAY = 12;
+    /** What is put right is drawn as a gap that closes: the share of it left after a tick. Further than this (blocks), it is not closed but jumped. */
+    public static final double CORRECTION_KEPT = 0.78;
+    public static final double MAX_CORRECTION = 6.0;
 
     // --- A head: thrown off the body by the limb command (pulled off by a grabber, see grab.GrabTuning) ---
 

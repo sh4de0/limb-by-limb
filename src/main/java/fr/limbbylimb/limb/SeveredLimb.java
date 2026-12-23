@@ -1,6 +1,9 @@
 package fr.limbbylimb.limb;
 
 import fr.limbbylimb.ModContent;
+import fr.limbbylimb.ragdoll.Pusher;
+import fr.limbbylimb.ragdoll.level.LevelWorld;
+import fr.limbbylimb.ragdoll.level.Pushers;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -15,14 +18,15 @@ import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
-import net.minecraft.world.entity.MoverType;
-import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Quaterniond;
 import org.joml.Quaternionf;
 import org.joml.Quaternionfc;
+import org.joml.Vector3d;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
@@ -41,9 +45,12 @@ import net.minecraft.nbt.CompoundTag;
  * A limb (or a head) torn off a player or a mob ({@code server.Dismemberment} throws it off the body), lying
  * where it fell for the server's set time ({@code server.ServerConfig}), then sinking into the ground and
  * gone. Never saved. Synced to the clients: which limb, whose (by UUID: they draw it in that player's skin,
- * or as that mob was drawn), what that body is made of ({@link BodyKind}) and how big, and when it goes. It flies, bounces and slides with simple physics, run alike on the server and the clients (the
- * server's positions correct them); each client tumbles it on its own while it flies and lays it flat on
- * a side once it rests ({@link #orientation}), which only changes how it is drawn.
+ * or as that mob was drawn), what that body is made of ({@link BodyKind}), its build and how big, and when it goes.
+ *
+ * <p>It falls, bends and lies as a {@link LimbRagdoll}, and players walking into it kick it away. The server's run of it is
+ * the one that counts: it tells where it is and how it moves ({@link LimbState}) now and then while it moves, and
+ * nothing while it lies still. Each client runs the same in between, with its own player's kicks, which show at once; when the
+ * server says otherwise it does as told, and what is drawn joins it over a few ticks ({@link LimbPrediction}).
  */
 public class SeveredLimb extends Entity {
 
@@ -52,65 +59,79 @@ public class SeveredLimb extends Entity {
     private static final EntityDataAccessor<Long> DATA_EXPIRES = SynchedEntityData.defineId(SeveredLimb.class, EntityDataSerializers.LONG);
     private static final EntityDataAccessor<Byte> DATA_BODY = SynchedEntityData.defineId(SeveredLimb.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Float> DATA_SCALE = SynchedEntityData.defineId(SeveredLimb.class, EntityDataSerializers.FLOAT);
+    /** Which {@link LimbBuild}. */
+    private static final EntityDataAccessor<Byte> DATA_BUILD = SynchedEntityData.defineId(SeveredLimb.class, EntityDataSerializers.BYTE);
+    /** Its {@link LimbState#pack packed} state, after how many of its ticks that was, and when it was last kicked. */
+    private static final List<EntityDataAccessor<Long>> DATA_STATE = List.of(
+            SynchedEntityData.defineId(SeveredLimb.class, EntityDataSerializers.LONG), SynchedEntityData.defineId(SeveredLimb.class, EntityDataSerializers.LONG),
+            SynchedEntityData.defineId(SeveredLimb.class, EntityDataSerializers.LONG), SynchedEntityData.defineId(SeveredLimb.class, EntityDataSerializers.LONG));
+    private static final EntityDataAccessor<Integer> DATA_AGE = SynchedEntityData.defineId(SeveredLimb.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_KICKED = SynchedEntityData.defineId(SeveredLimb.class, EntityDataSerializers.INT);
 
     /** The middle of a head (model pixels, from the neck): what it turns about and lies on. */
-    public static final Vector3fc HEAD_CENTER = new Vector3f(0.0F, -4.0F, 0.0F);
+    public static final Vector3fc HEAD_CENTER = new Vector3f(0.0F, LimbBuild.HEAD_MIDDLE, 0.0F);
     /** A head's size (blocks): its 8 pixels and its hat layer. */
     private static final EntityDimensions HEAD_SIZE = EntityDimensions.fixed(0.5F, 0.5F);
-    /** Falling at least this fast, a landing is heard. */
+    /** Hitting something at least this fast, it is heard, and not again for a few ticks. */
     private static final double AUDIBLE_LANDING = 0.12;
-    /**
-     * Moved by its own physics on the server and on every client: {@code PLAYER} is the mover type vanilla
-     * treats as simulated on both sides (since 26.1, {@code SELF} on a client trips an assertion when the
-     * game runs from an IDE, as NeoForge's development runs do); for an entity that is not a player it
-     * moves exactly as {@code SELF} does.
-     */
-    private static final MoverType OWN_PHYSICS = MoverType.PLAYER;
+    private static final int SOUNDS_APART = 4;
+    private static final double KICK_SOUND = 0.2;
+    /** Pushed less than this (blocks per tick, squared) by a stream or a blast, it does not wake. */
+    private static final double LEAST_PUSH = 1.0E-7;
+    /** Added to {@link #DATA_BUILD} for a baby. */
+    private static final int BABY = 16;
     private static final UUID NO_OWNER = new UUID(0L, 0L);
 
-    /** How it is drawn: turned from hanging straight down, the hand or foot below, facing like the body it left. */
-    private final Quaternionf orientation = new Quaternionf();
-    private final Quaternionf previousOrientation = new Quaternionf();
-    /** Turn per tick while it flies: axis times radians. */
-    private final Vector3f spin = new Vector3f();
-    private boolean oriented;
-    /** Client: how far its elbow or knee gives (radians), and the speed it does; how it moves, a little late; how high it is over the ground (blocks). */
-    private float bend;
-    private float previousBend;
-    private float bendSpeed;
+    /** Null until the first tick or frame that needs it: {@link #body}. */
+    @Nullable
+    private LimbRagdoll body;
+    /** On a client: how it keeps to the server's. */
+    @Nullable
+    private LimbPrediction prediction;
+    private boolean ticking;
+    private int ticks;
+    /** Its ticks when someone last walked into it, and when they began to. */
+    private int touchedAt = -LimbTuning.KICK_APART - 1;
+    private int kickedAt;
+    /** Server: what was last said, and after how many ticks. */
+    private int saidAt;
+    private boolean saidAsleep;
+    /** Client: how it moves, a little late. */
     private Vec3 drift = Vec3.ZERO;
     private Vec3 previousDrift = Vec3.ZERO;
-    private float clearance = LimbTuning.GROUND_PROBE;
-    private float previousClearance = LimbTuning.GROUND_PROBE;
-    /**
-     * Client: how far from its place it is drawn, at the start and the end of this tick. The server's
-     * corrections (its own run of the physics is a tick or so apart, and they arrive between any two
-     * frames) are drawn as a gap that closes, not a jump.
-     */
-    private Vec3 correctionBefore = Vec3.ZERO;
-    private Vec3 correction = Vec3.ZERO;
-    /** Whether it has ticked on this client, and is ticking now (its own moves are not corrections). */
-    private boolean ticked;
-    private boolean ticking;
+    private int soundAt = -SOUNDS_APART;
 
     public SeveredLimb(EntityType<? extends SeveredLimb> type, Level level) {
         super(type, level);
     }
 
-    /** A limb thrown off {@code owner}'s body from {@code at} (its feet), not yet added to the level. */
-    public static SeveredLimb create(Level level, LivingEntity owner, Limb limb, Vec3 at, Vec3 motion, float bodyYaw, int lifetimeTicks) {
+    /**
+     * A limb thrown off {@code owner}'s body, not yet added to the level: its {@link LimbState#place place} at {@code place}, turned by
+     * {@code turn}, spinning a little askew the way it flies.
+     */
+    public static SeveredLimb create(Level level, LivingEntity owner, Limb limb, Vec3 place, Quaternionfc turn, Vec3 motion, int lifetimeTicks) {
         SeveredLimb severed = new SeveredLimb(ModContent.severedLimb(), level);
-        severed.setPos(at);
-        severed.setDeltaMovement(motion);
-        severed.setYRot(bodyYaw);
         severed.entityData.set(DATA_LIMB, (byte) limb.ordinal());
         severed.entityData.set(DATA_OWNER, owner.getUUID().toString());
         BodyKind kind = LimbBodies.kind(owner);
         severed.entityData.set(DATA_BODY, (byte) (kind == null ? BodyKind.FLESH : kind).ordinal());
+        severed.entityData.set(DATA_BUILD, (byte) (LimbBodies.build(owner).ordinal() + (owner.isBaby() ? BABY : 0)));
         severed.entityData.set(DATA_SCALE, LimbBodies.frameScale(owner));
         severed.entityData.set(DATA_EXPIRES, level.getGameTime() + lifetimeTicks);
+        severed.say(new LimbState(new Vector3d(place.x, place.y, place.z), new Quaterniond(turn), 0.0, new Vector3d(motion.x, motion.y, motion.z),
+                tumbling(motion, owner.getRandom()), 0.0, false));
+        severed.body();
+        severed.moveAlong();
         severed.refreshDimensions();
         return severed;
+    }
+
+    /** The spin of something thrown off along {@code motion}. */
+    private static Vector3d tumbling(Vec3 motion, RandomSource random) {
+        Vector3d spin = new Vector3d(motion.z, 0.0, -motion.x);
+        if (spin.lengthSquared() < 1.0E-6) spin.set(1.0, 0.0, 0.0);
+        return spin.normalize().add(random.nextDouble() - 0.5, random.nextDouble() - 0.5, random.nextDouble() - 0.5).normalize()
+                .mul(Mth.lerp(random.nextDouble(), LimbTuning.MIN_SPIN, LimbTuning.MAX_SPIN));
     }
 
     //? if >=1.20.5 {
@@ -121,6 +142,10 @@ public class SeveredLimb extends Entity {
         builder.define(DATA_EXPIRES, 0L);
         builder.define(DATA_BODY, (byte) 0);
         builder.define(DATA_SCALE, 1.0F);
+        builder.define(DATA_BUILD, (byte) 0);
+        for (EntityDataAccessor<Long> part : DATA_STATE) builder.define(part, 0L);
+        builder.define(DATA_AGE, 0);
+        builder.define(DATA_KICKED, 0);
     }
     //?} else {
     /*@Override
@@ -130,16 +155,12 @@ public class SeveredLimb extends Entity {
         entityData.define(DATA_EXPIRES, 0L);
         entityData.define(DATA_BODY, (byte) 0);
         entityData.define(DATA_SCALE, 1.0F);
+        entityData.define(DATA_BUILD, (byte) 0);
+        for (EntityDataAccessor<Long> part : DATA_STATE) entityData.define(part, 0L);
+        entityData.define(DATA_AGE, 0);
+        entityData.define(DATA_KICKED, 0);
     }
     *///?}
-
-    /**
-     * How high above the ground the middle of {@code limb} is once it lies on a side (blocks): half a
-     * limb's 4 pixels, half a head's 8 and its hat layer.
-     */
-    public static float halfThickness(Limb limb) {
-        return (limb.isHead() ? 4.5F : 2.0F) * Limb.PIXEL;
-    }
 
     /** A head is bigger than a limb: its box follows the part it is (synced, set once). */
     @Override
@@ -190,69 +211,96 @@ public class SeveredLimb extends Entity {
         return entityData.get(DATA_EXPIRES) - (level().getGameTime() + partialTick);
     }
 
-    /**
-     * How high its middle is drawn above its place (client), {@code halfSize} being half its box (blocks):
-     * near the ground, raised as it turns so that no end of it goes through.
-     */
-    public float middleHeight(float partialTick, Vector3fc halfSize) {
-        Quaternionf turn = orientation(partialTick, new Quaternionf());
-        float reach = Math.abs(turn.transform(new Vector3f(1.0F, 0.0F, 0.0F)).y) * halfSize.x()
-                + Math.abs(turn.transform(new Vector3f(0.0F, 1.0F, 0.0F)).y) * halfSize.y()
-                + Math.abs(turn.transform(new Vector3f(0.0F, 0.0F, 1.0F)).y) * halfSize.z();
-        return Math.max(reach - Mth.lerp(partialTick, previousClearance, clearance), Math.min(reach, halfThickness(limb()) * scale()));
+    // --- Where it is drawn (client) ---
+
+    /** Its {@link LimbState#place place} at {@code partialTick}, in the world. */
+    public Vec3 place(float partialTick) {
+        Vector3d at = drawn().place(partialTick, new Vector3d());
+        return new Vec3(at.x, at.y, at.z);
     }
 
-    /** How far its elbow or knee is bent, radians (client): limp, it gives in flight and as it lands. */
+    /** Its turn at {@code partialTick}, from hanging straight down, facing away ({@link LimbState#turn}). */
+    public Quaternionf orientation(float partialTick, Quaternionf into) {
+        return drawn().turn(partialTick, into);
+    }
+
+    /** How far its elbow (above 0) or knee (below) is bent, radians. */
     public float bend(float partialTick) {
-        return Mth.lerp(partialTick, previousBend, bend);
+        return drawn().bend(partialTick);
     }
 
-    /** The way it goes, blocks per tick, a little late (client): what hangs from it trails behind. */
+    private LimbPrediction drawn() {
+        body();
+        return prediction;
+    }
+
+    /** How far below its place what it lies on is, turned and bent so (blocks). */
+    public double depth(Quaternionf turn, float bend) {
+        return body().depth(turn, bend);
+    }
+
+    /** The way it goes, blocks per tick, a little late: what hangs from it trails behind. */
     public Vec3 drift(float partialTick) {
         return previousDrift.lerp(drift, partialTick);
     }
 
-    /** Its turn for drawing, at {@code partialTick} (client); before its first tick, facing like the body it left. */
-    public Quaternionf orientation(float partialTick, Quaternionf into) {
-        if (!oriented) return into.rotationY((float) Math.toRadians(180.0F - getYRot()));
-        return previousOrientation.slerp(orientation, partialTick, into);
-    }
-
     /**
-     * A move from the server, on a client: the frames go on from where they were (the whole tick's way
-     * shifted with it, the shift drawn back as an offset that closes over the next ticks).
+     * On a client, as it shows up: it is drawn with its place at {@code place} and turned by {@code turn}, where the client
+     * had the limb while it was still on the body, and joins its own place over the next ticks.
      */
-    @Override
-    public void setPos(double x, double y, double z) {
-        if (ticked && !ticking && level().isClientSide()) {
-            Vec3 moved = new Vec3(x - getX(), y - getY(), z - getZ());
-            xo += moved.x;
-            yo += moved.y;
-            zo += moved.z;
-            correctionBefore = correctionBefore.subtract(moved);
-            correction = correction.subtract(moved);
-        }
-        super.setPos(x, y, z);
+    public void goOnFrom(Vec3 place, Quaternionfc turn, float partialTick) {
+        drawn().drawFrom(new Vector3d(place.x, place.y, place.z), turn, partialTick);
     }
 
-    /** How far from its place it is drawn at {@code partialTick} (client): a server's correction closing. */
-    public Vec3 drawnOffset(float partialTick) {
-        return correctionBefore.lerp(correction, partialTick);
-    }
+    // --- How it moves ---
 
-    /**
-     * On a client, as it shows up: it is drawn with its middle at {@code middle} and turned by {@code turn},
-     * where the client had the limb while it was still on the body, and joins its own place over the next
-     * ticks; {@code halfSize} is half its box (blocks).
-     */
-    public void goOnFrom(Vec3 middle, Quaternionfc turn, Vector3fc halfSize) {
-        startTumbling(turn);
-        correctionBefore = correction = middle.subtract(position()).subtract(0.0, middleHeight(1.0F, halfSize), 0.0);
+    /** How fast it goes (blocks per tick). */
+    public Vec3 motion() {
+        Vector3d speed = body().speed();
+        return new Vec3(speed.x, speed.y, speed.z);
     }
 
     /** Whether it lies still on the ground. */
     public boolean isResting() {
-        return onGround() && getDeltaMovement().horizontalDistanceSqr() < 1.0E-4;
+        return onGround() && motion().lengthSqr() < 1.0E-4;
+    }
+
+    /** Its physics, going on from what the server said. */
+    private LimbRagdoll body() {
+        if (body == null) {
+            BodyKind kind = bodyKind();
+            int build = entityData.get(DATA_BUILD);
+            body = new LimbRagdoll(limb(), LimbBuild.byId(build % BABY), !limb().isHead() && kind != BodyKind.WOOD, limb().isHead() && kind.isAlive(), build >= BABY, scale());
+            LimbState start = told();
+            if (start == null) start = new LimbState(new Vector3d(getX(), getY() + body.halfThickness(), getZ()), new Quaterniond(), 0.0, new Vector3d(), new Vector3d(), 0.0, false);
+            body.set(start);
+            if (level().isClientSide()) prediction = new LimbPrediction(body, entityData.get(DATA_AGE), entityData.get(DATA_KICKED));
+        }
+        return body;
+    }
+
+    /** Its box goes with its joint or middle, never in the block it hangs over. */
+    private void moveAlong() {
+        Vector3d at = body.place(1.0, new Vector3d());
+        super.setPos(at.x, at.y - body.halfThickness(), at.z);
+        setOnGround(body.isHeld());
+    }
+
+    /** Moved from outside (a command, a piston): on the server it goes on from there; a client waits to be told. */
+    @Override
+    public void setPos(double x, double y, double z) {
+        if (body == null || ticking) {
+            super.setPos(x, y, z);
+        } else if (level().isClientSide()) {
+            super.setPos(getX(), getY(), getZ());
+        } else {
+            Vector3d moved = new Vector3d(x - getX(), y - getY(), z - getZ());
+            super.setPos(x, y, z);
+            if (moved.lengthSquared() < 1.0E-12) return;
+            LimbState now = body.state();
+            body.set(new LimbState(moved.add(now.place()), now.turn(), now.bend(), now.speed(), now.spin(), now.bendSpeed(), false));
+            say(body.state());
+        }
     }
 
     // --- Ticking ---
@@ -261,139 +309,89 @@ public class SeveredLimb extends Entity {
     public void tick() {
         ticking = true;
         super.tick();
-        if (!level().isClientSide() && level().getGameTime() >= entityData.get(DATA_EXPIRES)) {
-            discard();
-            return;
-        }
-        if (level().isClientSide()) {
-            correctionBefore = correction;
-            correction = correction.scale(LimbTuning.CORRECTION_KEPT);
-        }
-        xo = getX();
-        yo = getY();
-        zo = getZ();
-        Vec3 before = getDeltaMovement().add(0.0, -LimbTuning.GRAVITY, 0.0);
-        move(OWN_PHYSICS, before);
-        Vec3 after = getDeltaMovement();
-        // Moving zeroes what a block stopped: send it back off walls, bounce it off the ground.
-        double x = before.x != 0.0 && after.x == 0.0 ? -before.x * LimbTuning.WALL_BOUNCE : before.x;
-        double z = before.z != 0.0 && after.z == 0.0 ? -before.z * LimbTuning.WALL_BOUNCE : before.z;
-        double y = before.y;
-        boolean landed = verticalCollision && before.y < 0.0;
-        if (landed) y = -before.y > LimbTuning.MIN_BOUNCE_SPEED ? -before.y * LimbTuning.BOUNCE : 0.0;
-        else if (verticalCollision) y = 0.0;
-        double friction = onGround() ? LimbTuning.GROUND_FRICTION : 1.0;
-        setDeltaMovement(x * LimbTuning.AIR_DRAG * friction, y * LimbTuning.AIR_DRAG, z * LimbTuning.AIR_DRAG * friction);
-        ticking = false;
-        if (level().isClientSide()) {
-            ticked = true;
-            measureClearance();
-            tumble(landed);
-            flop(landed ? (float) -before.y : 0.0F);
-            if (landed && -before.y > AUDIBLE_LANDING) landingSound(-before.y);
-        } else if (landed && y != 0.0) {
-            //? if >=26.1 {
-            /*needsSync = true;
-            *///?} else {
-            hasImpulse = true;
-            //?}
-        }
-    }
-
-    /** Turns it for drawing: spinning in the air, settling flat on a side on the ground. */
-    private void tumble(boolean landed) {
-        if (!oriented) startTumbling(new Quaternionf().rotationY((float) Math.toRadians(180.0F - getYRot())));
-        previousOrientation.set(orientation);
-        if (landed) spin.mul(LimbTuning.GROUND_SPIN_KEPT);
-        if (onGround()) {
-            // It falls over onto a side as something heavy does: slowly at first, then rocking a little.
-            Quaternionf left = lyingFlat().mul(new Quaternionf(orientation).conjugate()).normalize();
-            if (left.w < 0.0F) left.set(-left.x, -left.y, -left.z, -left.w);
-            float sine = (float) Math.sqrt(left.x * left.x + left.y * left.y + left.z * left.z);
-            if (sine > 1.0E-5F) {
-                float angle = 2.0F * (float) Math.atan2(sine, left.w);
-                spin.add(new Vector3f(left.x, left.y, left.z).mul(LimbTuning.SETTLE_PULL * angle / sine));
+        boolean client = level().isClientSide();
+        if (!client && level().getGameTime() >= entityData.get(DATA_EXPIRES)) discard();
+        if (!isRemoved()) {
+            body();
+            LevelWorld world = new LevelWorld(level());
+            if (client && prediction.follow(this::told, entityData.get(DATA_AGE), entityData.get(DATA_KICKED), world)) landingSound(KICK_SOUND);
+            boolean slept = body.isAsleep();
+            // A stream or a blast: nothing else gives it a speed of its own.
+            Vec3 pushed = getDeltaMovement();
+            if (pushed.lengthSqr() > LEAST_PUSH) body.push(pushed.x, pushed.y, pushed.z);
+            setDeltaMovement(Vec3.ZERO);
+            List<Pusher> pushers = pushers();
+            boolean touched = body.tick(world, pushers);
+            ticks++;
+            boolean kicked = touched && ticks - touchedAt > LimbTuning.KICK_APART;
+            if (touched) touchedAt = ticks;
+            if (kicked) kickedAt = ticks;
+            moveAlong();
+            if (client) {
+                prediction.ticked(pushers, touched, kicked, body.isAsleep() && !slept);
+                previousDrift = drift;
+                drift = drift.lerp(motion(), LimbTuning.DRIFT_FOLLOW);
+                double impact = Math.max(body.impact(), kicked ? KICK_SOUND : 0.0);
+                if (impact > AUDIBLE_LANDING && ticks - soundAt >= SOUNDS_APART) landingSound(impact);
+            } else if (body.isAsleep() ? !saidAsleep : saidAsleep || kicked || ticks - saidAt >= syncTicks()) {
+                say(body.state());
             }
-            spin.mul(LimbTuning.SETTLE_DAMPING);
         }
-        float angle = spin.length();
-        if (angle > 1.0E-4F) orientation.premul(new Quaternionf().rotationAxis(angle, spin.x / angle, spin.y / angle, spin.z / angle)).normalize();
+        ticking = false;
     }
 
-    /** How far the ground is below it, for {@link #middleHeight}. */
-    private void measureClearance() {
-        previousClearance = ticked && tickCount > 1 ? clearance : LimbTuning.GROUND_PROBE;
-        if (onGround()) {
-            clearance = 0.0F;
-            return;
+    /** The players who walk into it: all of them on the server; on a client its own, the others' kicks are the server's to tell. */
+    private List<Pusher> pushers() {
+        if ((prediction == null ? ticks : prediction.age()) < LimbTuning.PUSH_GRACE || ticksLeft(0.0F) < LimbTuning.SINK_TICKS) return List.of();
+        AABB around = getBoundingBox().inflate(body.reach());
+        if (!level().isClientSide()) return Pushers.in(level(), around).stream().map(SeveredLimb::believable).toList();
+        for (Player player : level().players()) {
+            AABB box = player.getBoundingBox();
+            if (!player.isLocalPlayer() || !box.intersects(around)) continue;
+            return Pushers.in(level(), box).stream().filter(pusher -> pusher.minX() == box.minX && pusher.minZ() == box.minZ).toList();
         }
-        Vec3 from = position().add(0.0, 0.01, 0.0);
-        BlockHitResult hit = level().clip(new ClipContext(from, from.add(0.0, -LimbTuning.GROUND_PROBE, 0.0), ClipContext.Block.COLLIDER,
-                ClipContext.Fluid.NONE, this));
-        clearance = hit.getType() == HitResult.Type.MISS ? LimbTuning.GROUND_PROBE : (float) Math.max(0.0, getY() - hit.getLocation().y);
+        return List.of();
     }
 
-    /** Its elbow or knee gives, limp, more as it lands at {@code impact} (blocks per tick); what trails follows its motion. */
-    private void flop(float impact) {
-        previousDrift = drift;
-        drift = drift.lerp(getDeltaMovement(), LimbTuning.DRIFT_FOLLOW);
-        previousBend = bend;
-        if (!isLimp()) return;
-        RandomSource own = RandomSource.create(getId() * 31L);
-        float rest = Mth.lerp(own.nextFloat(), LimbTuning.MIN_LIMP, LimbTuning.MAX_LIMP) * (bodyKind() == BodyKind.BONE ? LimbTuning.BONE_LIMP : 1.0F);
-        bendSpeed = (bendSpeed + (rest - bend) * LimbTuning.LIMP_PULL + impact * LimbTuning.LIMP_IMPACT) * LimbTuning.LIMP_DAMPING;
-        bend = Mth.clamp(bend + bendSpeed, 0.0F, LimbTuning.LIMP_LIMIT);
+    /** {@code pusher}, no faster than a player can be; one moved from afar in a tick pushes nothing. */
+    private static Pusher believable(Pusher pusher) {
+        double speed = Math.sqrt(pusher.speedX() * pusher.speedX() + pusher.speedZ() * pusher.speedZ());
+        if (speed <= LimbTuning.MAX_PUSH_SPEED) return pusher;
+        double kept = speed > LimbTuning.MOVED_AFAR ? 0.0 : LimbTuning.MAX_PUSH_SPEED / speed;
+        return new Pusher(pusher.minX(), pusher.minY(), pusher.minZ(), pusher.maxX(), pusher.maxY(), pusher.maxZ(), pusher.speedX() * kept, pusher.speedY() * kept, pusher.speedZ() * kept);
     }
 
-    /** Whether it has an elbow or a knee that gives: not a head, nor a stick. */
-    private boolean isLimp() {
-        return !limb().isHead() && bodyKind() != BodyKind.WOOD;
+    private int syncTicks() {
+        return ticks - touchedAt <= LimbTuning.SYNC_TICKS ? LimbTuning.KICKED_SYNC_TICKS : LimbTuning.SYNC_TICKS;
+    }
+
+    // --- What the server says ---
+
+    /** Tells the clients that it is so now. */
+    private void say(LimbState state) {
+        long[] packed = state.pack();
+        for (int i = 0; i < packed.length; i++) entityData.set(DATA_STATE.get(i), packed[i]);
+        entityData.set(DATA_AGE, ticks);
+        entityData.set(DATA_KICKED, kickedAt);
+        saidAt = ticks;
+        saidAsleep = state.asleep();
+    }
+
+    @Nullable
+    private LimbState told() {
+        long[] packed = new long[LimbState.LONGS];
+        for (int i = 0; i < packed.length; i++) packed[i] = entityData.get(DATA_STATE.get(i));
+        return LimbState.unpack(packed);
     }
 
     private void landingSound(double speed) {
+        soundAt = ticks;
         SoundEvent sound = switch (bodyKind()) {
             case FLESH -> SoundEvents.SLIME_SQUISH_SMALL;
             case BONE -> SoundEvents.BONE_BLOCK_HIT;
             case WOOD -> SoundEvents.WOOD_HIT;
         };
         level().playLocalSound(getX(), getY(), getZ(), sound, SoundSource.NEUTRAL, (float) Math.min(1.0, speed * 2.5), 0.7F + random.nextFloat() * 0.3F, false);
-    }
-
-    /** Turned so to begin with, it spins the way it flies, a little askew. */
-    private void startTumbling(Quaternionfc turn) {
-        oriented = true;
-        RandomSource spinRandom = RandomSource.create(getId());
-        Vec3 motion = getDeltaMovement();
-        spin.set((float) motion.z, 0.0F, (float) -motion.x);
-        if (spin.lengthSquared() < 1.0E-6F) spin.set(1.0F, 0.0F, 0.0F);
-        spin.normalize().add(spinRandom.nextFloat() - 0.5F, spinRandom.nextFloat() - 0.5F, spinRandom.nextFloat() - 0.5F).normalize()
-                .mul(Mth.lerp(spinRandom.nextFloat(), LimbTuning.MIN_SPIN, LimbTuning.MAX_SPIN));
-        orientation.set(turn);
-        previousOrientation.set(turn);
-    }
-
-    /** The nearest way to lie: the limb's axis turned level, then rolled about it onto its nearest side. */
-    private Quaternionf lyingFlat() {
-        Vector3f axis = orientation.transform(new Vector3f(0.0F, 1.0F, 0.0F));
-        Vector3f level = new Vector3f(axis.x, 0.0F, axis.z);
-        if (level.lengthSquared() < 1.0E-4F) level.set((float) Math.cos(Math.toRadians(getYRot())), 0.0F, (float) Math.sin(Math.toRadians(getYRot())));
-        level.normalize();
-        Quaternionf flat = new Quaternionf().rotationTo(axis, level).mul(orientation);
-        Vector3f down = new Vector3f(0.0F, -1.0F, 0.0F);
-        Vector3f side = null;
-        float best = -2.0F;
-        // Bent, only its two flanks lie flat: the bend is in the plane of the ground.
-        List<Vector3f> sides = isLimp() ? List.of(new Vector3f(1, 0, 0), new Vector3f(-1, 0, 0))
-                : List.of(new Vector3f(1, 0, 0), new Vector3f(-1, 0, 0), new Vector3f(0, 0, 1), new Vector3f(0, 0, -1));
-        for (Vector3f candidate : sides) {
-            flat.transform(candidate);
-            float dot = candidate.dot(down);
-            if (dot > best) {
-                best = dot;
-                side = candidate;
-            }
-        }
-        return new Quaternionf().rotationTo(side, down).mul(flat);
     }
 
     // --- Nothing else: no damage, no attacks, never saved (see ModContent) ---
