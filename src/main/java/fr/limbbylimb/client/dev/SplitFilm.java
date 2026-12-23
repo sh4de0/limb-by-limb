@@ -28,7 +28,7 @@ import fr.limbbylimb.client.grab.mc1.LimbWheelScreen;
  * {@code LIMBBYLIMB_AUTOTEST_SPLIT_FILM}, a list of {@code body/view} (and
  * {@code LIMBBYLIMB_AUTOTEST_FROM=film}). Bodies: {@code zombie}, {@code maimed}, {@code armoured},
  * {@code skeleton}, {@code vindicator}, {@code piglin}, {@code enderman}, {@code mannequin} (26.x), with
- * {@code -bloodless} for gore off, or the ground they fall on: {@code -ledge} (nothing a block and a half to either side),
+ * {@code -bloodless} for gore off, or the ground they fall on: {@code -ledge} (nothing half a block to either side),
  * {@code -steps} (down half a block at a time), {@code -wall} (close on one side), {@code -walked} (flat; then the player walks
  * through a half). Views: {@code front}, {@code back}, {@code side}, {@code first} (the
  * grabber's own). Screenshots {@code film-<body>-<view>-<tick>}, then the halves on the ground from
@@ -182,7 +182,7 @@ final class SplitFilm {
         DevGame.command(mc, format("fill %d -61 %d %d -61 %d minecraft:grass_block", (int) X - 6, (int) Z - 4, (int) X + 6, (int) Z + 6));
         if (ground.equals("-wall")) strip(mc, 2, 2, -60, -58, "minecraft:smooth_stone");
         for (int side = -1; side <= 1; side += 2) {
-            if (ground.equals("-ledge")) strip(mc, 2 * side, 5 * side, -61, -61, "minecraft:air");
+            if (ground.equals("-ledge")) strip(mc, side, 5 * side, -61, -61, "minecraft:air");
             if (!ground.equals("-steps")) continue;
             strip(mc, side, side, -61, -61, "minecraft:smooth_stone_slab");
             strip(mc, 2 * side, 5 * side, -61, -61, "minecraft:air");
