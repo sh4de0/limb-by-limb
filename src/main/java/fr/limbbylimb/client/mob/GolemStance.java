@@ -42,7 +42,7 @@ public final class GolemStance {
     private static final float HAUL_STRIDE = 4.5F;
     /** How hard it goes at it, for how fast its limbs would swing. */
     private static final float LIMP_EFFORT = 2.5F;
-    private static final float HAUL_EFFORT = 9.0F;
+    private static final float HAUL_EFFORT = 6.0F;
     private static final float CRASH = 1.0F;
 
     /** How far down each golem without legs has come, at the last tick and this one (0 to 1), by entity id. */

@@ -50,7 +50,7 @@ public final class MobHandicaps {
     /** {@code mob} is now missing {@code missing}: its speed, its jump and what its hands may hold follow. */
     static void apply(LivingEntity mob, Set<Limb> missing) {
         Handicaps handicaps = Handicaps.of(limb -> !missing.contains(limb));
-        modify(mob.getAttribute(Attributes.MOVEMENT_SPEED), handicaps.mobSpeedFactor());
+        modify(mob.getAttribute(Attributes.MOVEMENT_SPEED), speedFactor(mob, handicaps, missing));
         //? if >=1.20.5 {
         modify(mob.getAttribute(Attributes.JUMP_STRENGTH), jumpFactor(handicaps));
         //?}
@@ -91,6 +91,15 @@ public final class MobHandicaps {
         return (float) jumpFactor(Handicaps.of(limb -> !EntityLimbs.isMissing(mob, limb)));
     }
     *///?}
+
+    /**
+     * What is left of {@code mob}'s speed attribute. The game has a mob go as the square of it: an iron golem's, whose arms haul its
+     * torso along, is set for it to really go at that share of its pace, or it would hardly move.
+     */
+    private static double speedFactor(LivingEntity mob, Handicaps handicaps, Set<Limb> missing) {
+        boolean legless = missing.contains(Limb.RIGHT_LEG) && missing.contains(Limb.LEFT_LEG);
+        return mob instanceof IronGolem && legless ? Math.sqrt(handicaps.mobSpeedFactor()) : handicaps.mobSpeedFactor();
+    }
 
     private static double jumpFactor(Handicaps handicaps) {
         return handicaps.canJump() ? handicaps.jumpFactor() : 0.0;
