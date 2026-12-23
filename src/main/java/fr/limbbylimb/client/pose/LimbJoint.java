@@ -39,6 +39,11 @@ public final class LimbJoint {
         drawPart(part, Fold.hinge(jointY, bend, lengthScale), poseStack, buffer, light, overlay, color);
     }
 
+    /** Draws {@code part} and its children, straight. */
+    public static void drawPart(ModelPart part, PoseStack poseStack, VertexConsumer buffer, int light, int overlay, int color) {
+        drawPart(part, null, poseStack, buffer, light, overlay, color);
+    }
+
     /** Draws {@code part} and its children, folded at {@code fold} (in the part's own space); null: straight. */
     static void drawPart(ModelPart part, @Nullable Fold fold, PoseStack poseStack, VertexConsumer buffer, int light, int overlay, int color) {
         if (!part.visible) return;

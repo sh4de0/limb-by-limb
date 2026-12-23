@@ -121,7 +121,7 @@ public final class DevAutoTest {
     }
 
     private static boolean goesOnWith(Screen screen) {
-        return GrabSteps.goesOnWith(screen) || SettingsScreenSteps.isRunning();
+        return GrabSteps.goesOnWith(screen) || SettingsScreenSteps.isRunning() || VillagerSteps.goesOnWith(screen);
     }
 
     /** The whole test, feature by feature, in the order it runs. The first step prepares the world. */
@@ -174,6 +174,7 @@ public final class DevAutoTest {
         if (FROM.equals(JointSteps.SHOW)) all.addAll(JointSteps.show(mc));
         if (FROM.startsWith("load")) all.addAll(LoadSteps.steps(mc));
         if (FROM.startsWith("golem")) all.addAll(GolemSteps.steps(mc));
+        if (FROM.startsWith("villager")) all.addAll(VillagerSteps.steps(mc));
         all.add(endStep(mc));
         return all.toArray(new Step[0]);
     }

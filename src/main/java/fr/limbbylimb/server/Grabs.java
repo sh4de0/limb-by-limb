@@ -163,6 +163,7 @@ public final class Grabs {
             climb(grabber, victim);
             return;
         }
+        VillagerRules.onGrabbed(victim);
         boolean mounted;
         mounting = true;
         try {
@@ -252,6 +253,7 @@ public final class Grabs {
                 boolean torn = EntityLimbs.pullOff(hold.held, hold.tearing, heldFrame(hold), carried(hold), hold.grabber);
                 hold.headInHand = head && torn;
                 if (torn && hold.ride != null) hold.ride.climb().torn(hold.tearing);
+                if (torn && !head) VillagerRules.maimed(hold.held, hold.grabber);
             }
             if (head && hold.tearTicks == hold.times.headThrow()) throwHead(hold);
             if (hold.tearTicks >= hold.times.total(hold.tearing)) {

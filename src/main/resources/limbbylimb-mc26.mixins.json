@@ -22,6 +22,7 @@
     "client.mc26.dev.CameraMixin",
     "client.mc26.gore.LivingEntityRendererMixin",
     "client.mc26.gore.ModelFeatureRendererMixin",
+    "client.mc26.mob.CrossedArmsItemLayerMixin",
     "client.mc26.mob.EntityRendererMixin",
     "client.mc26.mob.IronGolemRendererMixin",
     "client.mc26.mob.LivingEntityRenderStateMixin",
