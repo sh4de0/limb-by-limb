@@ -9,6 +9,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
+import org.joml.Quaternionfc;
 import org.joml.Vector3f;
 
 import java.util.function.Consumer;
@@ -56,6 +57,29 @@ public final class BodyPose {
         pose.turn.rotationY((float) Math.toRadians(180.0F - bodyYaw));
         pose.settled = 1.0F;
         return pose;
+    }
+
+    // --- For the automatic test, which lays bodies in poses of its own ({@link DrawnBody#setTestPose}) ---
+
+    /** Stands at {@code at} (world), facing {@code bodyYaw}, leaning {@code back} (radians, lying on its back at a quarter turn). */
+    public void stand(Vec3 at, float bodyYaw, float back) {
+        place = at;
+        feet.zero();
+        turn.rotationY((float) Math.toRadians(180.0F - bodyYaw)).rotateX(back);
+    }
+
+    public void turn(Limb limb, float xRot, float yRot, float zRot) {
+        turns[limb.ordinal()][0] = xRot;
+        turns[limb.ordinal()][1] = yRot;
+        turns[limb.ordinal()][2] = zRot;
+    }
+
+    public void bend(Limb limb, float angle) {
+        bend[limb.ordinal()] = angle;
+    }
+
+    public void fold(Quaternionfc upperTorso) {
+        waist.set(upperTorso);
     }
 
     BodyPose copy() {

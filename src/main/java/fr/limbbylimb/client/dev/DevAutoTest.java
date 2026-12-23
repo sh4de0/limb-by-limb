@@ -36,6 +36,8 @@ public final class DevAutoTest {
      * to test one feature without running everything. Empty: the whole test.
      */
     private static final String FROM = environment("FROM");
+    /** Not a test but something to walk around in ({@link JointSteps#show}): with sound, and the game stays open (unless {@link #UNTIL} is set). */
+    private static final boolean SHOW = FROM.equals(JointSteps.SHOW) && environment("UNTIL").isEmpty();
     /** Environment variable <MOD ID>_AUTOTEST_UNTIL: with {@link #FROM}, the last step to run before the report. Empty: up to the end. */
     private static final String UNTIL = environment("UNTIL");
     /**
@@ -74,7 +76,7 @@ public final class DevAutoTest {
     public static void tick() {
         if (!ENABLED) return;
         Minecraft mc = Minecraft.getInstance();
-        if (!muted) {
+        if (!muted && !SHOW) {
             // The test runs in the background: no sound. Only in memory (the options are never saved
             // here), so runClient, which shares options.txt, keeps its volume.
             mc.options.getSoundSourceOptionInstance(SoundSource.MASTER).set(0.0);
@@ -156,9 +158,11 @@ public final class DevAutoTest {
         all.addAll(TearSteps.headSteps(mc, FROM.startsWith("tear-head")));
         all.addAll(SplitSteps.steps(mc));
         all.addAll(CorpseSteps.steps(mc));
+        all.addAll(JointSteps.steps(mc));
         all.addAll(WoundSteps.steps(mc));
         all.addAll(SplitFilm.steps(mc));
         all.addAll(SettingsScreenSteps.steps(mc));
+        if (FROM.equals(JointSteps.SHOW)) all.addAll(JointSteps.show(mc));
         if (FROM.startsWith("load")) all.addAll(LoadSteps.steps(mc));
         all.add(endStep(mc));
         return all.toArray(new Step[0]);
@@ -167,7 +171,7 @@ public final class DevAutoTest {
     private static Step endStep(Minecraft mc) {
         return new Step("end", 0, () -> {
             log(failures == 0 ? "RESULT: OK" : "RESULT: FAILED (" + failures + " failed checks)");
-            mc.stop();
+            if (!SHOW) mc.stop();
         });
     }
 
