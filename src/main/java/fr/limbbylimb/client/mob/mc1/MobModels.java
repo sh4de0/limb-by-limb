@@ -98,7 +98,7 @@ public final class MobModels {
         ResourceLocation texture = renderer.getTextureLocation(frame.entity());
         if (frame.entity() instanceof Villager villager) texture = VillagerClothes.over(texture, villager.getVillagerData(), villager.isBaby(), renderer);
         BodyLooks.record(limbs.owner(), texture, shape);
-        NeckPlaces.record(limbs.owner(), neck, shape.head().minY());
+        NeckPlaces.record(limbs.owner(), neck, shape.head().minY(), shape.crown());
         Stumps.submitMob(frame, limbs, renderer.getModel(), parts, shape, texture, poseStack, buffers, light);
     }
 

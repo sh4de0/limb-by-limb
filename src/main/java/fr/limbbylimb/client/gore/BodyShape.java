@@ -184,6 +184,7 @@ public final class BodyShape {
     private final SkinMap hat;
     @Nullable
     private final List<TornMesh.Quad> headModel;
+    private float crown = Float.NaN;
     private final float torsoHalfWidth;
     private final float torsoHalfDepth;
     private final float torsoTop;
@@ -305,6 +306,15 @@ public final class BodyShape {
     @Nullable
     public List<TornMesh.Quad> headModel() {
         return headModel;
+    }
+
+    /** The top of the head and all it has on (hat, ears), from the neck. */
+    public float crown() {
+        if (Float.isNaN(crown)) {
+            crown = head.minY();
+            if (headModel != null) for (TornMesh.Quad quad : headModel) for (float[] c : quad.corners()) crown = Math.min(crown, c[1]);
+        }
+        return crown;
     }
 
     /** Where {@code limb}, its box from {@code top} down to {@code bottom}, bends: as far down as a player's elbow or knee, in proportion. */

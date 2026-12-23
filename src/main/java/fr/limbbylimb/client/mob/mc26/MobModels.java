@@ -116,7 +116,7 @@ public final class MobModels {
         if (state instanceof VillagerRenderState villager) texture = VillagerClothes.over(texture, villager.villagerData, villager.isBaby, renderer);
         BodyLooks.record(limbs.owner(), texture, shape);
         // A baby's pixels are as big as a grown body's: its neck's height, in a body's as small as it.
-        NeckPlaces.record(limbs.owner(), MODEL_ORIGIN - (MODEL_ORIGIN - neck) / scale, shape.head().minY());
+        NeckPlaces.record(limbs.owner(), MODEL_ORIGIN - (MODEL_ORIGIN - neck) / scale, shape.head().minY(), shape.crown());
         Stumps.submitMob(state, limbs, model, parts, shape, texture, scale, poseStack, collector);
     }
 

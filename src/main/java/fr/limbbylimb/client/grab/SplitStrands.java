@@ -66,7 +66,7 @@ public final class SplitStrands {
         }
     }
 
-    private record Key(int seed, float shift) {}
+    private record Key(int seed, float shift, float crown) {}
 
     private static final Map<Key, List<Strand>> CACHE = new LinkedHashMap<>() {
         @Override
@@ -77,14 +77,14 @@ public final class SplitStrands {
 
     private SplitStrands() {}
 
-    /** The strands of the body of {@code seed}, the top of its torso at {@code shift} (model pixels). */
-    static List<Strand> of(int seed, float shift) {
-        return CACHE.computeIfAbsent(new Key(seed, shift), key -> grow(seed, shift));
+    /** The strands of the body of {@code seed}, the top of its torso at {@code shift} and that of its head {@code crown} from there (model pixels). */
+    static List<Strand> of(int seed, float shift, float crown) {
+        return CACHE.computeIfAbsent(new Key(seed, shift, crown), key -> grow(seed, shift, crown));
     }
 
-    private static List<Strand> grow(int seed, float shift) {
+    private static List<Strand> grow(int seed, float shift, float crown) {
         List<SplitPose> motion = new ArrayList<>();
-        for (float t = GrabTuning.SPLIT_TEAR_TICK; t <= LAST_SNAP; t += SAMPLE) motion.add(SplitMotion.pose(t, seed, shift));
+        for (float t = GrabTuning.SPLIT_TEAR_TICK; t <= LAST_SNAP; t += SAMPLE) motion.add(SplitMotion.pose(t, seed, shift, crown));
         List<Strand> strands = new ArrayList<>();
         int pick = 0;
         for (Patch patch : PATCHES) {

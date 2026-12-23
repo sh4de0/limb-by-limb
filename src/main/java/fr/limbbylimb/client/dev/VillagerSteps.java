@@ -217,7 +217,7 @@ final class VillagerSteps {
             GrabClient.split();
             startedAt = mc.level.getGameTime();
         }));
-        for (int tick : new int[] {35, 50, 65, 100}) {
+        for (int tick : new int[] {1, 8, 14, 17, 20, 24, 28, 35, 50, 65, 100}) {
             steps.add(new Step(name + "-wait", 0, () -> DevAutoTest.waitUntil("tick " + tick, 200, () -> mc.level.getGameTime() - startedAt >= tick)));
             steps.add(new Step(name + "-shot", 0, () -> DevAutoTest.shot(mc, format("%s-%03d", name, tick))));
         }

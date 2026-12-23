@@ -630,7 +630,7 @@ public final class GrabScene {
         float squeeze = Mth.sin(Mth.HALF_PI * smooth((t - windupStart) / GrabTuning.SPLIT_WINDUP_TICKS))
                 * (1.0F - smooth(Math.max(0.0F, sinceTear) / GrabAnimationTuning.SPLIT_SQUEEZE_TICKS));
         float shift = held == null ? 0.0F : LimbBodies.torsoTop(held);
-        SplitPose split = SplitMotion.pose(t, hold.heldId, shift);
+        SplitPose split = SplitMotion.pose(t, hold.heldId, shift, Math.min(SplitPose.TOP, NeckPlaces.of(held).crown()));
 
         // From where it was drawn hanging, within the grabber's reach, to the ground under where it is held.
         float tiltPivot = HeldFrame.heightOf(GrabAnimationTuning.TORSO_GRIP_Y);

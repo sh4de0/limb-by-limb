@@ -17,10 +17,11 @@ public final class NeckPlaces {
     /**
      * @param y   the head's pivot (y down; a player's: 0)
      * @param top the top of the head, from there
+     * @param crown the top of all it has on, its hat too
      */
-    public record Neck(float y, float top) {}
+    public record Neck(float y, float top, float crown) {}
 
-    public static final Neck PLAYER = new Neck(0.0F, -8.0F);
+    public static final Neck PLAYER = new Neck(0.0F, -8.0F, -8.0F);
     private static final int MAX_KEPT = 128;
     private static final Map<UUID, Neck> MOBS = new LinkedHashMap<>(16, 0.75F, true) {
         @Override
@@ -31,10 +32,10 @@ public final class NeckPlaces {
 
     private NeckPlaces() {}
 
-    /** {@code owner}, a mob, was posed by vanilla with its neck at {@code y}, its head {@code top} high. */
-    public static void record(UUID owner, float y, float top) {
+    /** {@code owner}, a mob, was posed by vanilla with its neck at {@code y}, its head {@code top} high, {@code crown} with its hat. */
+    public static void record(UUID owner, float y, float top, float crown) {
         Neck neck = MOBS.get(owner);
-        if (neck == null || neck.y() != y || neck.top() != top) MOBS.put(owner, new Neck(y, top));
+        if (neck == null || neck.y() != y || neck.top() != top || neck.crown() != crown) MOBS.put(owner, new Neck(y, top, crown));
     }
 
     public static Neck of(@Nullable LivingEntity body) {

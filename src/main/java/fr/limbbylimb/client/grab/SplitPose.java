@@ -58,7 +58,11 @@ public final class SplitPose {
     private static final float CRACK_WIDTH = 0.22F;
     private static final float CRACK_OPENS = 3.0F;
 
+    /** Nothing is cracked yet, whatever sticks out above. */
+    private static final float WHOLE = -1.0E3F;
+
     private final float shift;
+    private final float crown;
     private final float hinge;
     private final float crack;
     private final float tip;
@@ -75,7 +79,8 @@ public final class SplitPose {
 
     /**
      * @param shift     where the top of this body's torso is (model pixels: 0, an enderman's is higher)
-     * @param hinge     where the halves still join ({@link #TOP} to {@link #CROTCH}, before the shift)
+     * @param crown     the top of all it has on its head, from there ({@link #TOP} for a player's)
+     * @param hinge     where the halves still join ({@code crown} to {@link #CROTCH}, before the shift)
      * @param crack     how far down the body is cracked (at least the hinge, before the shift)
      * @param tip       how far the top of each half has turned away from the other (radians)
      * @param fallLeft  how far the body's left half has fallen to its side, once apart (radians)
@@ -83,16 +88,17 @@ public final class SplitPose {
      * @param seed      picks the torn edge and the strands (the body's own)
      * @param time      ticks since the split began, for the strands
      */
-    SplitPose(float shift, float hinge, float crack, float tip, float fallLeft, float fallRight, int seed, float time) {
+    SplitPose(float shift, float crown, float hinge, float crack, float tip, float fallLeft, float fallRight, int seed, float time) {
         this.shift = shift;
+        this.crown = crown;
         this.hinge = hinge + shift;
-        this.crack = Math.max(hinge, crack) + shift;
+        this.crack = time < GrabTuning.SPLIT_TEAR_TICK ? WHOLE : Math.max(hinge, crack) + shift;
         this.tip = tip;
         this.fallLeft = fallLeft;
         this.fallRight = fallRight;
         this.seed = seed;
         this.time = time;
-        this.length = Math.max(0.0F, hinge - TOP);
+        this.length = Math.max(0.0F, hinge - crown);
         float step = length / SAMPLES;
         for (int i = 1; i <= SAMPLES; i++) {
             float a = angleAt((i - 0.5F) * step);
@@ -103,7 +109,12 @@ public final class SplitPose {
 
     /** The top of the head: where the slices of the torn edge are counted from. */
     public float top() {
-        return TOP + shift;
+        return crown + shift;
+    }
+
+    /** The same, from the top of the torso. */
+    float crown() {
+        return crown;
     }
 
     /** Where the halves still join (model pixels). */
@@ -128,7 +139,7 @@ public final class SplitPose {
 
     /** The same tear, its halves not bent nor fallen: what is cut so can be bent afterwards. */
     public SplitPose straight() {
-        return new SplitPose(shift, hinge - shift, crack - shift, 0.0F, 0.0F, 0.0F, seed, time);
+        return new SplitPose(shift, crown, hinge - shift, crack - shift, 0.0F, 0.0F, 0.0F, seed, time);
     }
 
     /** The top of the torso, where the neck is, and the crotch (model pixels). */
@@ -151,7 +162,7 @@ public final class SplitPose {
 
     /** The strands of tissue across this body's tear, always the same ones. */
     public List<SplitStrands.Strand> strands() {
-        return SplitStrands.of(seed, shift);
+        return SplitStrands.of(seed, shift, crown);
     }
 
     // --- The torn edge ---

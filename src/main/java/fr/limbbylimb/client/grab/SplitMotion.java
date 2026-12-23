@@ -16,8 +16,11 @@ final class SplitMotion {
 
     private SplitMotion() {}
 
-    /** How the body of {@code seed}, the top of its torso at {@code shift} (model pixels), is bent apart at {@code time}. */
-    static SplitPose pose(float time, int seed, float shift) {
+    /**
+     * How the body of {@code seed}, the top of its torso at {@code shift} and that of its head, hat and all, {@code crown} from there
+     * (model pixels), is bent apart at {@code time}. A taller head than a player's tears as long, from its own top.
+     */
+    static SplitPose pose(float time, int seed, float shift, float crown) {
         float sinceTear = time - GrabTuning.SPLIT_TEAR_TICK;
         SplitTear tear = SplitTear.at(sinceTear);
         float torn = tear.hinge() - SplitPose.TOP;
@@ -33,7 +36,12 @@ final class SplitMotion {
         if (falling > 0.0F) {
             tip = Mth.lerp(GrabScene.smooth(falling / GrabAnimationTuning.SPLIT_IMPACT_TICKS), tip, GrabAnimationTuning.SPLIT_REST_TIP);
         }
-        return new SplitPose(shift, tear.hinge(), tear.crack(), tip, fall(time, 1.0F, seed), fall(time, -1.0F, seed), seed, time);
+        return new SplitPose(shift, crown, onHead(tear.hinge(), crown), onHead(tear.crack(), crown), tip, fall(time, 1.0F, seed), fall(time, -1.0F, seed), seed, time);
+    }
+
+    /** The height {@code y} of a player's head on one {@code crown} high; below the neck, as it is. */
+    private static float onHead(float y, float crown) {
+        return y < 0.0F ? y * crown / SplitPose.TOP : y;
     }
 
     /** When the half of {@code side} hits the ground (ticks since the split began): one a little after the other. */
@@ -85,7 +93,7 @@ final class SplitMotion {
         }
         float shoulder = limb.pivot().y() + shift;
         float turn = pose.turn(side, shoulder);
-        float before = pose(time - GrabAnimationTuning.SPLIT_TRAIL_TICKS, seed, shift).turn(side, shoulder);
+        float before = pose(time - GrabAnimationTuning.SPLIT_TRAIL_TICKS, seed, shift, pose.crown()).turn(side, shoulder);
         float trail = Mth.clamp(GrabAnimationTuning.SPLIT_TRAIL * (before - turn), -0.7F, 0.7F) * limp * still;
         rotation.x = Mth.lerp(fallen, rotation.x, -Mth.DEG_TO_RAD * (forwards > 0.0F ? GrabAnimationTuning.SPLIT_ARM_REST : -0.5F * GrabAnimationTuning.SPLIT_ARM_REST));
         // Limp, it hangs straight down whatever the half's turn, until the half lies on it.
