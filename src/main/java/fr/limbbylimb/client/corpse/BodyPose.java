@@ -1,5 +1,6 @@
 package fr.limbbylimb.client.corpse;
 
+import fr.limbbylimb.client.gore.BodyShape;
 import fr.limbbylimb.client.gore.ModelShapes;
 import fr.limbbylimb.client.render.Poses;
 import fr.limbbylimb.limb.Limb;
@@ -7,8 +8,11 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
+import org.joml.Quaterniond;
 import org.joml.Quaternionf;
+import org.joml.Vector3d;
 import org.joml.Vector3f;
 
 import java.util.function.Consumer;
@@ -48,6 +52,9 @@ public final class BodyPose {
     final Quaternionf waist = new Quaternionf();
     /** When it was taken (the corpses' clock). */
     float time;
+    /** The boxes of the model it was taken from; null if none was. */
+    @Nullable
+    BodyMeasures measures;
 
     /** A body standing at {@code place}, facing {@code bodyYaw}, its limbs straight. */
     static BodyPose standing(Vec3 place, float bodyYaw) {
@@ -58,21 +65,32 @@ public final class BodyPose {
         return pose;
     }
 
-    BodyPose copy() {
-        BodyPose copy = new BodyPose();
-        copy.place = place;
-        copy.feet.set(feet);
-        copy.turn.set(turn);
+    /** As {@code other}, which is about to change. */
+    void set(BodyPose other) {
+        place = other.place;
+        feet.set(other.feet);
+        turn.set(other.turn);
         for (int i = 0; i < PARTS; i++) {
-            copy.turns[i] = turns[i].clone();
-            copy.pivots[i] = pivots[i].clone();
+            System.arraycopy(other.turns[i], 0, turns[i], 0, 3);
+            System.arraycopy(other.pivots[i], 0, pivots[i], 0, 3);
         }
-        System.arraycopy(depths, 0, copy.depths, 0, PARTS);
-        System.arraycopy(bend, 0, copy.bend, 0, bend.length);
-        copy.waist.set(waist);
-        copy.settled = settled;
-        copy.time = time;
-        return copy;
+        settled = other.settled;
+        time = other.time;
+    }
+
+    /** This pose, of a body made as {@code measures} says and drawn {@code scale} times its size, as a ragdoll takes it over. */
+    CorpseRagdoll.Stance stance(BodyMeasures measures, float scale) {
+        int limbs = Limb.LIMBS.size();
+        float[][] allTurns = new float[limbs + 1][];
+        float[][] allPivots = new float[limbs + 1][3];
+        for (int i = 0; i <= limbs; i++) {
+            int part = i == limbs ? TORSO : i;
+            float[] rest = i == limbs ? measures.torsoPivot() : measures.pivots()[i];
+            allTurns[i] = turns[part].clone();
+            for (int axis = 0; axis < 3; axis++) allPivots[i][axis] = Mth.lerp(settled, pivots[part][axis], rest[axis]);
+        }
+        return new CorpseRagdoll.Stance(new Vector3d(place.x + feet.x * scale, place.y + feet.y * scale, place.z + feet.z * scale),
+                new Quaterniond(turn), allTurns, allPivots);
     }
 
     /** The renderer has just turned the model: {@code before} it did, and {@code after}. */
@@ -99,6 +117,30 @@ public final class BodyPose {
             pivots[i][2] = part.z;
         }
         settled = 0.0F;
+        if (measures == null) measures = measure(parts, torso);
+    }
+
+    /** The boxes of the model whose parts these are; null if a part has none. */
+    @Nullable
+    private static BodyMeasures measure(Function<Limb, ModelPart> parts, ModelPart torso) {
+        ModelPart.Cube trunk = ModelShapes.firstCube(torso);
+        if (trunk == null) return null;
+        Vector3f at = ModelShapes.pivot(torso);
+        int count = Limb.LIMBS.size();
+        float[][] limbs = new float[count][];
+        float[][] pivots = new float[count][];
+        float[] joints = new float[count];
+        for (Limb limb : Limb.LIMBS) {
+            ModelPart part = parts.apply(limb);
+            ModelPart.Cube cube = ModelShapes.firstCube(part);
+            if (cube == null) return null;
+            Vector3f pivot = ModelShapes.pivot(part);
+            limbs[limb.ordinal()] = new float[] {cube.minX, cube.minY, cube.minZ, cube.maxX, cube.maxY, cube.maxZ};
+            pivots[limb.ordinal()] = new float[] {pivot.x, pivot.y, pivot.z};
+            joints[limb.ordinal()] = BodyShape.jointY(limb, cube.minY, cube.maxY);
+        }
+        return new BodyMeasures(new float[] {trunk.minX + at.x, trunk.minY + at.y, trunk.minZ + at.z, trunk.maxX + at.x, trunk.maxY + at.y, trunk.maxZ + at.z},
+                new float[] {at.x, at.y, at.z}, at.y + BodyShape.waistY(trunk.minY, trunk.maxY), limbs, pivots, joints);
     }
 
     /** Poses a model's parts, each handed to {@code remember} before it is changed (1.x models are shared, and not reset). */

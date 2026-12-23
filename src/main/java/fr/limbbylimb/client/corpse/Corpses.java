@@ -41,12 +41,14 @@ public final class Corpses {
     private static final List<Corpse> CORPSES = new ArrayList<>();
     /** How each body that could lose its head was last drawn: where a corpse starts from. */
     private static final Map<LivingEntity, LastDrawn> LAST_DRAWN = new IdentityHashMap<>();
-    /** A fall this fast lands with a thud (blocks per tick). */
-    private static final double THUD_SPEED = 0.2;
     private static long ticks;
 
     private static final class LastDrawn {
         final BodyPose pose = new BodyPose();
+        /** The same, a tick or two before: how fast it moves; and the one that will be next. */
+        BodyPose before = new BodyPose();
+        BodyPose next = new BodyPose();
+        int kept;
         final ItemStack[] armour = new ItemStack[Corpse.ARMOUR.length];
     }
 
@@ -126,12 +128,14 @@ public final class Corpses {
         ItemStack[] armour = new ItemStack[Corpse.ARMOUR.length];
         for (int i = 0; i < armour.length; i++) armour[i] = last != null && last.armour[i] != null ? last.armour[i] : entity.getItemBySlot(Corpse.ARMOUR[i]);
         float now = now(partialTick);
-        BodyPose start = last != null && now - last.pose.time < CorpseTuning.LAST_DRAWN_TICKS ? last.pose
+        boolean seen = last != null && now - last.pose.time < CorpseTuning.LAST_DRAWN_TICKS;
+        BodyPose before = seen && last.kept > 1 && last.pose.time - last.before.time <= CorpseTuning.LAST_DRAWN_TICKS ? last.before : null;
+        BodyPose start = seen ? last.pose
                 : BodyPose.standing(entity.position(), Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot));
         LivingEntity body = entity instanceof LocalPlayer player ? standIn(level, player) : entity;
         int earlier = 0;
         for (Corpse corpse : CORPSES) if (corpse.dead.getUUID().equals(entity.getUUID())) earlier++;
-        CORPSES.add(new Corpse(level, entity, body, LimbPresence.missing(entity), armour, start, GrabClient.asHeld(entity, partialTick) != null, earlier, now));
+        CORPSES.add(new Corpse(level, entity, body, LimbPresence.missing(entity), armour, start, before, GrabClient.asHeld(entity, partialTick) != null, earlier, now));
         int lying = 0;
         for (Corpse corpse : CORPSES) if (!corpse.isSinking()) lying++;
         for (Corpse corpse : CORPSES) {
@@ -180,7 +184,7 @@ public final class Corpses {
         CORPSES.removeIf(corpse -> corpse.body.level() != level || corpse.isGone());
         for (Corpse corpse : CORPSES) {
             double landed = corpse.tick(level);
-            if (landed > THUD_SPEED) thud(level, corpse);
+            if (landed > 0.0) thud(level, corpse);
             if (corpse.isKept()) keep(corpse);
         }
     }
@@ -217,7 +221,16 @@ public final class Corpses {
         if (kind == null || !kind.isAlive() || entity.isDeadOrDying()) return null;
         LastDrawn last = LAST_DRAWN.computeIfAbsent(entity, drawn -> new LastDrawn());
         for (int i = 0; i < Corpse.ARMOUR.length; i++) last.armour[i] = entity.getItemBySlot(Corpse.ARMOUR[i]);
-        last.pose.time = now(partialTick);
+        float now = now(partialTick);
+        // About to be drawn again: how it was is kept, now and then.
+        if (last.pose.measures != null && (last.kept == 0 || last.pose.time - last.next.time >= CorpseTuning.SPEED_TICKS)) {
+            BodyPose oldest = last.before;
+            last.before = last.next;
+            last.next = oldest;
+            oldest.set(last.pose);
+            last.kept++;
+        }
+        last.pose.time = now;
         return last.pose;
     }
 

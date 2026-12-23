@@ -54,9 +54,9 @@ public record LevelWorld(Level level) implements RagdollWorld {
         into.add(new Solid(x0, y0, z0, x1, y1, z1, friction));
     }
 
-    /** The game says how much of its speed something keeps on a block (0.6, ice 0.98): the more, the less it holds. */
+    /** The game says how much of its speed something keeps on a block (0.6, ice 0.98): the more, the less it holds. Limp bodies slide well: they unfold. */
     private static double friction(BlockState state) {
-        return Mth.clamp((1.0 - state.getBlock().getFriction()) * 1.6, 0.03, 0.8);
+        return Mth.clamp((1.0 - state.getBlock().getFriction()) * 0.9, 0.03, 0.6);
     }
 
     @Override

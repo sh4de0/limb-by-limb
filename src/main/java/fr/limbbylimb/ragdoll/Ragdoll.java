@@ -208,7 +208,8 @@ public final class Ragdoll {
             if (isInTheWay(pusher, box, wayX, wayZ)) touched += 1.0 / box.inverseMass;
         }
         if (touched == 0.0) return;
-        double wanted = speed * RagdollTuning.PUSH_SPEED / (1.0 + whole / RagdollTuning.PUSH_WEIGHT);
+        double lightness = 1.0 / (1.0 + whole / RagdollTuning.PUSH_WEIGHT);
+        double wanted = Math.min(RagdollTuning.PUSH_MOST, RagdollTuning.PUSH_KICK * speed * speed * speed) * lightness;
         double most = RagdollTuning.PUSH_STRENGTH / touched;
         for (RigidBox box : boxes) {
             if (!isInTheWay(pusher, box, wayX, wayZ)) continue;
@@ -225,7 +226,7 @@ public final class Ragdoll {
             // On the side of it they come from, low down: it rolls over their foot.
             double push = given / box.inverseMass;
             double reach = Math.min(box.hull.reach[0], box.hull.reach[2]);
-            box.kick(-toX * reach, -0.3 * box.hull.reach[1], -toZ * reach, toX * push, RagdollTuning.PUSH_UP * push * wanted / (speed * RagdollTuning.PUSH_SPEED), toZ * push);
+            box.kick(-toX * reach, -0.3 * box.hull.reach[1], -toZ * reach, toX * push, RagdollTuning.PUSH_UP * push * lightness, toZ * push);
         }
     }
 

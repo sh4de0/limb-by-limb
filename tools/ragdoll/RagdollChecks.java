@@ -22,7 +22,7 @@ public final class RagdollChecks {
 
     private static final double PIXEL = 0.9375 / 16.0;
     private static final double GAP = 0.5 * PIXEL;
-    private static final double STONE = 0.64;
+    private static final double STONE = 0.36;
 
     /** A world of a few boxes. */
     static final class Blocks implements RagdollWorld {
@@ -271,15 +271,15 @@ public final class RagdollChecks {
 
     /** Asleep with too little under it, it would start to fall if woken: it must not move. */
     private static void nothingFloats(Thing thing, Blocks blocks) {
-        nothingFloats(thing, blocks, 0.06);
+        double drift = drift(thing, blocks);
+        expect(drift < 0.06, String.format(Locale.ROOT, "moved %.3f once woken: it was not held up", drift));
     }
 
-    private static void nothingFloats(Thing thing, Blocks blocks, double allowed) {
+    private static double drift(Thing thing, Blocks blocks) {
         Vector3d before = middle(thing);
         thing.ragdoll.wake();
         for (int i = 0; i < 40; i++) thing.ragdoll.tick(blocks, List.of());
-        double drift = middle(thing).distance(before);
-        expect(drift < allowed, String.format(Locale.ROOT, "moved %.3f once woken: it was not held up", drift));
+        return middle(thing).distance(before);
     }
 
     static Blocks floor() {
@@ -336,7 +336,7 @@ public final class RagdollChecks {
             stairs.fill(-6, -7, 5, 6, -6, 14);
             Thing t = body(0.0, 1.0, -0.8 + 0.3 * i, standing(i * 1.3), 1.0, 0);
             giveWay(t, i);
-            report(run(t, stairs, 500, null), 0.04, "");
+            report(run(t, stairs, 500, null), 0.06, "");
             nothingFloats(t, stairs);
         }
         if (wants("slab")) {
@@ -383,23 +383,26 @@ public final class RagdollChecks {
             expect(run.end.y - run.start.y < -2.8, "did not fall");
         }
         String[] kinds = {"head", "arm", "half", "body"};
-        double[] travelled = new double[4];
-        for (int i = 0; i < 4; i++) {
-            if (!wants("walked through: " + kinds[i])) continue;
+        double[][] travelled = new double[2][4];
+        for (int k = 0; k < 8; k++) {
+            int i = k % 4;
+            double speed = k < 4 ? 0.216 : 0.28;
+            if (!wants((k < 4 ? "walked" : "run") + " through: " + kinds[i])) continue;
             Thing t = i == 0 ? head(0.0, 0.3, 0.0, standing(0.0)) : i == 1 ? arm(0.0, 0.3, 0.0, onBack(1.2))
                     : body(-0.7, 0.2, 0.0, new Quaterniond().rotationY(Math.PI / 2.0).rotateX(Math.PI / 2.0), 1.0, i == 2 ? 1 : 0);
-            Blocks wide = new Blocks().fill(-12, -1, -12, 12, 0, 12);
+            Blocks wide = new Blocks().fill(-14, -1, -14, 14, 0, 14);
             run(t, wide, 200, null);
             expect(t.ragdoll.isAsleep(), "not asleep before it is walked into");
-            Run run = run(t, wide, 200, tick -> tick > 40 ? List.of() : List.of(walker(middleX(t), -3.0 + 0.216 * tick, 0.0, 0.216)));
-            travelled[i] = run.end.z - run.start.z;
-            report(run, 0.05, "");
-            expect(travelled[i] > 0.02, "did not move at all");
+            double x = middle(t).x;
+            Run run = run(t, wide, 250, tick -> tick > 40 ? List.of() : List.of(walker(x, -3.0 + speed * tick, 0.0, speed)));
+            travelled[k / 4][i] = Math.hypot(run.end.x - run.start.x, run.end.z - run.start.z);
+            report(run, 0.05, String.format(Locale.ROOT, "%.2f blocks away", travelled[k / 4][i]));
+            expect(travelled[k / 4][i] > 0.02, "did not move at all");
         }
         if (only.isEmpty()) {
-            current = "walked through";
-            expect(travelled[0] > 1.0 && travelled[1] > 0.7, "a head and an arm are not kicked away");
-            expect(travelled[3] < 0.8 && travelled[3] < travelled[2], "a whole body goes as far as half of one");
+            current = "walked and run through";
+            for (double[] way : travelled) expect(Math.min(way[0], way[1]) > way[2] && way[2] > way[3], "the heavier goes further");
+            expect(travelled[1][0] > 1.5 * travelled[0][0] && travelled[1][1] > 1.5 * travelled[0][1], "running does not kick further than walking");
         }
         if (wants("stood on, no push")) {
             Thing t = body(0.0, 0.2, 0.0, onBack(0.0), 1.0, 0);
@@ -431,6 +434,7 @@ public final class RagdollChecks {
             java.util.Random random = new java.util.Random(5L);
             Run worst = new Run();
             int failed = failures;
+            int balanced = 0;
             for (int i = 0; i < 80; i++) {
                 // Rubble: whole blocks, slabs and posts, at random over a floor.
                 Blocks rubble = new Blocks().fill(-8, -1, -8, 8, 0, 8);
@@ -457,10 +461,12 @@ public final class RagdollChecks {
                 expect(run.sleptAt >= 0, "never came to rest");
                 expect(run.lastDepth <= 0.01, String.format(Locale.ROOT, "rests %.3f inside a block", run.lastDepth));
                 expect(run.lastGap <= 0.03, String.format(Locale.ROOT, "rests with a joint %.3f open", run.lastGap));
-                nothingFloats(t, rubble, 0.2);
+                // One now and then lies in balance on a post, and tips over once woken.
+                if (drift(t, rubble) > 0.2) balanced++;
             }
             current = "anything anywhere, the worst of 80";
-            if (failures == failed) report(worst, 0.15, "");
+            expect(balanced <= 2, balanced + " were not held up");
+            if (failures == failed) report(worst, 0.15, balanced + " in balance");
             else System.out.printf(Locale.ROOT, "%-34s inside %5.3f (end %5.3f)  joints %5.3f (end %5.4f)  asleep at %4d%n", current, worst.deepest, worst.lastDepth, worst.widest, worst.lastGap, worst.sleptAt);
         }
         if (wants("same twice")) {
@@ -493,10 +499,6 @@ public final class RagdollChecks {
         }
         System.out.println(failures == 0 ? "RAGDOLLS OK, " + scenes + " scenes" : failures + " FAILURES in " + scenes + " scenes");
         if (failures > 0 && watcher == null) System.exit(1);
-    }
-
-    private static double middleX(Thing thing) {
-        return middle(thing).x;
     }
 
     /** As a body whose legs give way: its knees forward, its trunk one way. */

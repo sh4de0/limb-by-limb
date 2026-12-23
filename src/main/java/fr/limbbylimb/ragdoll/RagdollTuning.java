@@ -38,7 +38,7 @@ public final class RagdollTuning {
     // --- Rest ---
 
     /** Moving less than this in a tick (its fastest point), it is calm; calm for so long, it settles over as many ticks, and sleeps. */
-    static final double CALM_SPEED = 0.02;
+    static final double CALM_SPEED = 0.014;
     static final int CALM_TICKS = 10;
     static final int SETTLE_TICKS = 12;
     /** Asleep, it looks this often whether the blocks around it are still the same. */
@@ -47,11 +47,15 @@ public final class RagdollTuning {
     // --- Players ---
 
     static final double PUSH_MIN_SPEED = 0.03;
-    /** What is walked into goes at this many times the walker's speed, weighing nothing; half of that at this weight (body masses). */
-    static final double PUSH_SPEED = 1.6;
+    /**
+     * How fast something weighing nothing leaves: this times the cube of the walker's speed, a knock at a walk (0.216:
+     * 0.2 blocks per tick), a kick at a run (0.28: 0.44), at most so fast; half of it at this weight (body masses).
+     */
+    static final double PUSH_KICK = 20.0;
+    static final double PUSH_MOST = 0.75;
     static final double PUSH_WEIGHT = 0.3;
     /** Some of it upwards, for something light; and how much to the side the thing already is on. */
-    static final double PUSH_UP = 0.35;
+    static final double PUSH_UP = 0.4;
     static final double PUSH_ASIDE = 0.6;
     /** The most a walker gives in a tick (body masses times blocks per tick): a heavy body starts slowly. */
     static final double PUSH_STRENGTH = 0.08;
@@ -84,6 +88,11 @@ public final class RagdollTuning {
     static final double WAIST_TWIST = 0.6;
     static final double NECK_CONE = 0.8;
     static final double NECK_TWIST = 1.0;
+    /** Limp flesh still unfolds, weakly (radians per tick, per tick; the weight of a limb turns it by about 0.13): knees and elbows to this bend. */
+    static final double REST_PULL = 0.12;
+    static final double REST_SHARE = 0.1;
+    static final double ELBOW_REST = 0.45;
+    static final double KNEE_REST = 0.3;
     static final double LIMB_DAMPING = 0.35;
     static final double TRUNK_DAMPING = 0.5;
     /** The same at a limit, but in one step: it stops there, without springing back. */

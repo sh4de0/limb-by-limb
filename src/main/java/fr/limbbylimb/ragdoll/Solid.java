@@ -1,6 +1,6 @@
 package fr.limbbylimb.ragdoll;
 
-/** A box of the world that nothing goes through, in blocks; {@code friction}: Coulomb's coefficient (0.6: stone, 0.03: ice). */
+/** A box of the world that nothing goes through, in blocks; {@code friction}: Coulomb's coefficient (0.36: stone, 0.03: ice). */
 public record Solid(double minX, double minY, double minZ, double maxX, double maxY, double maxZ, double friction) {
 
     boolean contains(double x, double y, double z, double inset) {

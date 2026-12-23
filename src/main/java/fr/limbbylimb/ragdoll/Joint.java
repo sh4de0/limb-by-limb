@@ -36,6 +36,12 @@ public final class Joint {
     private double moveY;
     private double moveZ;
     private int moving;
+    /** What it goes back to, weakly: a bend, or which way the child then points in the parent's space; and how hard (radians per tick, per tick). */
+    private double restBend;
+    private double restX;
+    private double restY;
+    private double restZ;
+    private double restPull;
     /** At one of its limits, in this step: the flesh is taut. */
     private boolean taut;
 
@@ -77,6 +83,23 @@ public final class Joint {
         this.twistMax = twist;
         this.damping = damping;
         slack = Math.max(0.0, Math.max(swing() - half, Math.abs(twisted()) - twist));
+        return this;
+    }
+
+    /** Limp, it still goes back to being bent by {@code angle}: a hinge's rest, felt where nothing much holds it. */
+    public Joint rest(double angle, double pull) {
+        this.restBend = angle;
+        this.restPull = pull;
+        return this;
+    }
+
+    /** As {@link #rest(double, double)} for a cone: the child goes back to pointing along {@code x, y, z} in the parent's space. */
+    public Joint rest(double x, double y, double z, double pull) {
+        double length = Math.sqrt(x * x + y * y + z * z);
+        this.restX = x / length;
+        this.restY = y / length;
+        this.restZ = z / length;
+        this.restPull = pull;
         return this;
     }
 
@@ -159,12 +182,23 @@ public final class Joint {
             turnChild(child.outY * parent.outZ - child.outZ * parent.outY, child.outZ * parent.outX - child.outX * parent.outZ,
                     child.outX * parent.outY - child.outY * parent.outX, 1.0, RagdollTuning.HINGE_FORCE * dt);
             double angle = bend();
+            if (restPull > 0.0) {
+                parent.rotate(1.0, 0.0, 0.0);
+                double back = restBend - angle;
+                turnChild(parent.outX * back, parent.outY * back, parent.outZ * back, RagdollTuning.REST_SHARE, restPull * dt * dt);
+            }
             double excess = angle > max + more ? angle - max - more : angle < min - more ? angle - min + more : 0.0;
             if (excess == 0.0) return;
             taut = true;
             parent.rotate(1.0, 0.0, 0.0);
             turnChild(-parent.outX * excess, -parent.outY * excess, -parent.outZ * excess, share, RagdollTuning.LIMIT_FORCE * dt);
             return;
+        }
+        if (restPull > 0.0) {
+            parent.rotate(restX, restY, restZ);
+            child.rotate(0.0, pointing, 0.0);
+            turnChild(child.outY * parent.outZ - child.outZ * parent.outY, child.outZ * parent.outX - child.outX * parent.outZ,
+                    child.outX * parent.outY - child.outY * parent.outX, RagdollTuning.REST_SHARE, restPull * dt * dt);
         }
         parent.rotate(coneX, coneY, coneZ);
         double ux = parent.outX;
