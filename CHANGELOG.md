@@ -13,6 +13,15 @@ The server and every player must have the same version.
   over an edge any more, and it falls on when the block under it goes.
 - Players move them by walking into them: a head, an arm or a leg is kicked away, further at a run, a whole body
   or half of one is shoved along. They never block nor slow anyone.
+- **Villagers, wandering traders and witches** can be grabbed and torn apart like anyone: their arms uncross when they are
+  held. Without arms they no longer trade, nor drink or throw potions. Villagers remember who did it.
+- **Iron golems**: the grab key has you climb on their back. They stagger, buck and throw you off after a few seconds, and are
+  after you then. Arms, legs and head come off in bent plates and sparks. A golem hits half as hard with one arm, not at
+  all without; without legs, it hauls itself along.
+- **Spiders and cave spiders**: the wheel picks two neighbouring legs, torn off one after the other. They sink, limp and stop
+  leaping as they lose legs. Their blood is green.
+- **Creepers**: held, their fuse burns much slower than usual. Only the head comes off; starting to tear it off defuses them.
+  Too late, and they explode in your hands.
 
 ## 0.3.0
 

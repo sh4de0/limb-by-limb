@@ -25,8 +25,11 @@ official page. This repository holds the source code, the issues and the
   into a head to kick it, into a body to shove it along. They lie there for a minute.
 - **Missing limbs matter**: hop on one leg, crawl without legs, no move at all without limbs; a mob
   without arms cannot hit, and drops its bow.
-- **Mobs** built like a player: zombies, skeletons (bone, no blood), piglins, illagers, endermen, and
-  armour stands (wood).
+- **Mobs** built like a player: zombies, skeletons (bone, no blood), piglins, illagers, endermen, villagers, wandering
+  traders, witches, and armour stands (wood).
+- **Iron golems**, too heavy to lift: climb on their back (G) and tear them apart from there, before they throw you off.
+- **Spiders**: their legs come off two by two, one after the other, and their blood is green.
+- **Creepers**: grabbed, one lights its fuse, which burns slowly in your hands. Tear its head off to defuse it, or else.
 - **Your own body** in first person (B), a **settings screen** (K), and a `/limb` command for operators.
 
 The mod works client and server side; its networking is optional, so a client with the mod can join a
