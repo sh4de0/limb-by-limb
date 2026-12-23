@@ -308,7 +308,7 @@ public final class GrabClient {
             } else if (heldBy(player) == null) {
                 LivingEntity target = target(mc, player);
                 if (target != null) ModNetwork.sendToServer(GrabActionPayload.grab(target.getId()));
-                else Hud.actionBar(player, Component.translatable("message.limbbylimb.grab.nobody"));
+                else Hud.actionBar(player, nobody(mc, player));
             }
         }
         Hold hold = holding(player);
@@ -771,6 +771,15 @@ public final class GrabClient {
             }
         }
         return best;
+    }
+
+    /** Why the grab key takes nobody: a body under the crosshair, close enough, may be one the mod cannot tear apart. */
+    private static Component nobody(Minecraft mc, LocalPlayer player) {
+        if (mc.crosshairPickEntity instanceof LivingEntity picked && !LimbBodies.canBeGrabbed(picked)
+                && distanceToBox(player.getEyePosition(), picked.getBoundingBox()) <= GrabTuning.REACH * player.getScale()) {
+            return Component.translatable("message.limbbylimb.grab.unsupported", picked.getDisplayName());
+        }
+        return Component.translatable("message.limbbylimb.grab.nobody");
     }
 
     private static double distanceToBox(Vec3 point, AABB box) {
