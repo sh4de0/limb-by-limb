@@ -7,7 +7,7 @@ a wheel and tear it off. The head comes last, spine and all.
 
 **Download** on [CurseForge](https://www.curseforge.com/minecraft/mc-mods/limb-by-limb), the only
 official page. This repository holds the source code, the issues and the
-[changelog](CHANGELOG.md). Status: in development (0.4.1).
+[changelog](CHANGELOG.md). Status: in development (0.4.2).
 
 ## Features
 

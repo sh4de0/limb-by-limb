@@ -5,6 +5,16 @@ Every release of Limb by Limb, newest first. Changes waiting for the next releas
 
 ## Unreleased
 
+## 0.4.2
+
+Works together with 0.4.0 and 0.4.1: the server and the players can be on any of them. The crash was on the players' side: each
+player needs the update.
+
+### Fixed
+- Splitting an armor stand in half crashed the game of everyone who saw it, unless the stand showed its arms. In a world open to
+  LAN, the host's crash disconnected all the others.
+- Splitting a body whose model a resource pack has emptied no longer risks crashing the game.
+
 ## 0.4.1
 
 Works together with 0.4.0: the server and the players can be on either.
