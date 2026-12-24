@@ -71,7 +71,8 @@ final class HalfRagdoll {
     /**
      * How big the half is, in the model straight and at rest (pixels, y down): its side (1: the body's left, -1: its right); out from
      * the middle, how wide the head and the torso are, and how deep; the heights of the top of the head, the neck, the waist and the
-     * crotch; the box of its arm then its leg, in the limb's own space (x0, y0, z0, x1, y1, z1), and how far down each bends.
+     * crotch; the box of its arm then its leg, in the limb's own space (x0, y0, z0, x1, y1, z1), and how far down each bends
+     * (null and not a number: it has none).
      */
     record Measures(float side, float headWidth, float headDepth, float torsoWidth, float torsoDepth, float top, float neck, float waist, float crotch,
                     float[][] limbs, float[] joints) {}

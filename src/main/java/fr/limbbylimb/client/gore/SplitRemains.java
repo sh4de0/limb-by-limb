@@ -30,6 +30,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -169,9 +170,13 @@ public final class SplitRemains {
         GrabScene before = GrabClient.asHeld(entity, -SPEED_OVER);
         if (level == null || now == null || before == null || now.split() == null || before.split() == null) return false;
         if (body.head().isEmpty() || body.torso().isEmpty()) return false;
+        float[] head = SplitMesh.extent(body.head().get(0));
+        float[] torso = SplitMesh.extent(body.torso().get(0));
+        if (head == null || torso == null) return false;
+        boolean sleeved = !entity.getItemBySlot(EquipmentSlot.CHEST).isEmpty();
         Body remains = new Body(entity, body, now.split(), now.heldFrame(), ticks);
         for (float side : new float[] {1.0F, -1.0F}) {
-            HalfRagdoll.Measures measures = measures(body, now.split(), side);
+            HalfRagdoll.Measures measures = measures(body, head, torso, sleeved, now.split(), side);
             HalfRagdoll ragdoll = new HalfRagdoll(measures, stance(body, now, measures), stance(body, before, measures), SPEED_OVER);
             HalfMesh mesh = new HalfMesh(SplitMesh.half(body, now.split(), side), body.limbs(), side, measures.joints());
             Half half = new Half(side, ragdoll, measures, mesh);
@@ -193,27 +198,25 @@ public final class SplitRemains {
         }
     }
 
-    private static HalfRagdoll.Measures measures(SplitRenderer.Body body, SplitPose split, float side) {
-        float[] head = extent(body.head().get(0));
-        float[] torso = extent(body.torso().get(0));
+    /**
+     * A limb its model hides (an armour stand's arms, unless it shows them) is not there, but for an arm in a sleeve ({@code sleeved}),
+     * which is drawn all the same.
+     */
+    private static HalfRagdoll.Measures measures(SplitRenderer.Body body, float[] head, float[] torso, boolean sleeved, SplitPose split, float side) {
         float[][] limbs = new float[2][];
-        float[] joints = new float[2];
+        float[] joints = {Float.NaN, Float.NaN};
         for (SplitRenderer.LimbPart part : body.limbs()) {
             Limb limb = part.limb();
             int i = limb.isArm() ? HalfRagdoll.ARM : HalfRagdoll.LEG;
             // The limb's own part comes before its outer layer's.
             if (limb.isRight() == side > 0.0F || limbs[i] != null) continue;
-            limbs[i] = extent(part.part());
-            joints[i] = BodyShape.jointY(limb, limbs[i][1], limbs[i][4]);
+            if (!part.part().visible && !(sleeved && limb.isArm())) continue;
+            limbs[i] = SplitMesh.extent(part.part());
+            if (limbs[i] != null) joints[i] = BodyShape.jointY(limb, limbs[i][1], limbs[i][4]);
         }
         float neck = split.neck();
         return new HalfRagdoll.Measures(side, (head[3] - head[0]) / 2.0F, head[5] - head[2], (torso[3] - torso[0]) / 2.0F, torso[5] - torso[2],
                 neck + head[1], neck, BodyShape.waistY(neck, split.crotch()), split.crotch(), limbs, joints);
-    }
-
-    /** The main box of {@code part}, in its own space. */
-    private static float[] extent(ModelPart part) {
-        return SplitMesh.limb(part).get(0).extent();
     }
 
     /** How the half of {@code measures} is in {@code scene}. */
@@ -236,7 +239,7 @@ public final class SplitRemains {
         for (SplitRenderer.LimbPart part : body.limbs()) {
             Limb limb = part.limb();
             int i = limb.isArm() ? HalfRagdoll.ARM : HalfRagdoll.LEG;
-            if (limb.isRight() == side > 0.0F || limbs[i] != null) continue;
+            if (limb.isRight() == side > 0.0F || limbs[i] != null || measures.limbs()[i] == null) continue;
             Vector3f rest = rest(part.part());
             Vector3fc rotation = scene.rotation(limb);
             if (rotation == null) rotation = new Vector3f();

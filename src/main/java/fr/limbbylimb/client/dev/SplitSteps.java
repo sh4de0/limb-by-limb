@@ -98,6 +98,9 @@ final class SplitSteps {
             DevGame.command(mc, "limb @e[tag=" + TAG + ",limit=1,sort=nearest] right_arm remove");
             DevGame.command(mc, "limb @e[tag=" + TAG + ",limit=1,sort=nearest] left_leg remove");
         }, "zombie", false);
+        // As placed by a player: its arms not shown, its model's hidden.
+        split(steps, mc, "split-stand", () -> DevGame.command(mc, format(
+                "summon minecraft:armor_stand %.2f %.2f %.2f {Rotation:[180f,0f],Tags:[\"%s\"]}", X, Y, Z + 1.15, TAG)), "armor_stand", false);
         //? if >=26.1 {
         /*split(steps, mc, "split-player", () -> TestMannequin.summon(mc, X, Y, Z + 1.15, TAG), "mannequin", false);
         *///?}

@@ -255,9 +255,20 @@ final class SplitMesh {
 
     /** The boxes of {@code limb} (and of its children), in its own space. */
     static List<LimbBox> limb(ModelPart limb) {
+        return limb.visible ? boxes(limb) : List.of();
+    }
+
+    /** The same, whether {@code part} is shown or not. */
+    private static List<LimbBox> boxes(ModelPart part) {
         List<LimbBox> boxes = new ArrayList<>();
-        if (limb.visible) boxes(limb, new Matrix4f().scale(limb.xScale, limb.yScale, limb.zScale), boxes);
+        boxes(part, new Matrix4f().scale(part.xScale, part.yScale, part.zScale), boxes);
         return boxes;
+    }
+
+    /** How far the main box of {@code part} extends in its own space, shown or not; null if it has none (a resource pack may empty a model). */
+    static float @Nullable [] extent(ModelPart part) {
+        List<LimbBox> boxes = boxes(part);
+        return boxes.isEmpty() ? null : boxes.get(0).extent();
     }
 
     private static void boxes(ModelPart part, Matrix4f matrix, List<LimbBox> into) {

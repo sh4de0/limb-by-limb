@@ -22,7 +22,7 @@ final class HalfMesh {
     /** As last posed: the straight mesh's quads, moved, then what is made anew each time. */
     final SplitMesh posed;
 
-    /** {@code joints}: how far down the arm and the leg bend. */
+    /** {@code joints}: how far down the arm and the leg bend; not a number for one the half does not have. */
     HalfMesh(SplitMesh straight, List<SplitRenderer.LimbPart> parts, float side, float[] joints) {
         this.straight = straight;
         this.posed = new SplitMesh(straight.gore);
@@ -36,6 +36,7 @@ final class HalfMesh {
         for (SplitRenderer.LimbPart part : parts) {
             if (part.limb().isRight() == side > 0.0F) continue;
             int limb = part.limb().isArm() ? HalfRagdoll.ARM : HalfRagdoll.LEG;
+            if (Float.isNaN(joints[limb])) continue;
             limbs.add(new Jointed(limb, joints[limb], SplitMesh.limb(part.part())));
         }
     }
