@@ -97,8 +97,9 @@ visible in game, also check it by hand with `runClient`, and say in the pull req
 at. It's very much appreciated.
 
 Only run one game at a time, and leave the keyboard alone while a test runs. Several steps are timed
-and fail if the window loses focus or a real key press gets mixed with the simulated ones. On 26.3 the
-game also drops to 30 fps after a minute without any real input, which is enough to break them.
+and fail if the window loses focus or a real key press gets mixed with the simulated ones.
+On 26.3 and 26.4 the game can drop to 30 fps after a minute without input. Set the inactivity FPS
+limit to "Minimized" in the test profile to keep the timed checks running at full speed.
 
 ## Versions and loaders
 

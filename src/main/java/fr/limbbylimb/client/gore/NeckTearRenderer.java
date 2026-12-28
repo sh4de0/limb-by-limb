@@ -397,7 +397,7 @@ public final class NeckTearRenderer {
         /** Half a texel in from the side's own edge: right on it, a pixel would pick either of two. */
         @Override
         public float[] uv(Direction direction, float x, float y, float z) {
-            float inside = half - 0.5F;
+            float inside = Math.max(0.0F, half - 0.5F);
             boolean alongX = direction.getAxis() == Direction.Axis.Z;
             return chin.uv(Direction.UP, alongX ? x : Mth.clamp(x, -inside, inside), chin.maxY(), alongX ? Mth.clamp(z, -inside, inside) : z);
         }

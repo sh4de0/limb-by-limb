@@ -268,10 +268,15 @@ public final class LimbTearRenderer {
         float square = out / Math.max(Math.abs(Mth.cos(angle)), Math.abs(Mth.sin(angle)));
         float x = (box.x0() + box.x1()) / 2.0F + halfX * square * Mth.cos(angle);
         float z = (box.z0() + box.z1()) / 2.0F + halfZ * square * Mth.sin(angle);
-        float acrossX = Mth.clamp(x + (random.nextFloat() - 0.5F) * 1.4F, box.x0() + width / 2.0F, box.x1() - width / 2.0F);
-        float acrossZ = Mth.clamp(z + (random.nextFloat() - 0.5F) * 1.4F, box.z0() + width / 2.0F, box.z1() - width / 2.0F);
+        float acrossX = strandEnd(x + (random.nextFloat() - 0.5F) * 1.4F, box.x0() + width / 2.0F, box.x1() - width / 2.0F);
+        float acrossZ = strandEnd(z + (random.nextFloat() - 0.5F) * 1.4F, box.z0() + width / 2.0F, box.z1() - width / 2.0F);
         return new Strand(new Vector3f(x, tearY - ROOT_DEPTH, z), new Vector3f(acrossX, tearY + ROOT_DEPTH, acrossZ), width, slack, snapsAt,
                 0.3F + 0.4F * random.nextFloat(), random.nextFloat(), material);
+    }
+
+    /** Centre the strand on very thin models where the two margins overlap. */
+    private static float strandEnd(float at, float min, float max) {
+        return min < max ? Mth.clamp(at, min, max) : (min + max) / 2.0F;
     }
 
     /** Without gore, and for bone and wood, the strands are in the limb's own colours at the tear, darker inside flesh. */
