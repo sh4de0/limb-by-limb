@@ -10,7 +10,7 @@ section. Otherwise you can skip to [Before you start](#before-you-start).
 ## Using an agent
 
 Pick a strong, recent model. You don't need the most expensive one, but something like Claude Opus, or
-the best model from OpenAI or Google, copes much better with this codebase: seven builds from a single
+the best model from OpenAI or Google, copes much better with this codebase: nine builds from a single
 source tree, two generations of Minecraft rendering, and mixins on three loaders. Use a cheaper model
 if that's what you have access to. I'm asking because I care about clean, readable code that's easy to
 maintain.
@@ -37,7 +37,7 @@ Things I'm happy to see:
 - translations (see [Translations](#translations)).
 
 I won't merge a change that adds a required dependency on another mod, or one that breaks any of the
-seven builds.
+nine builds.
 
 ### Pull request, add-on or fork?
 
@@ -83,13 +83,13 @@ has the captures. [AGENTS.md](AGENTS.md#automated-test) explains how to run only
 how to run the tests that need two clients.
 
 Test at least the node you changed. If your change touches rendering or mixins, also test a node from
-the other generation: one of the 1.x nodes if you worked on 26.3, or 26.3 if you worked on 1.x.
+the other generation: one of the 1.x nodes if you worked on 26.x, or 26.x if you worked on 1.x.
 
 ## Pull requests
 
 - Keep each pull request to one subject.
 - List the nodes you built and tested (the pull request template asks for them).
-- The **Build** check builds the seven nodes on GitHub for every pull request; it must pass before a
+- The **Build** check builds the nine nodes on GitHub for every pull request; it must pass before a
   merge. It doesn't run the visual test, which stays yours to run.
 - Add a line for your change under "Unreleased" in [CHANGELOG.md](CHANGELOG.md), with your name: that
   is where you are credited.
@@ -139,7 +139,7 @@ middle one; a version with a suffix (`0.2.0-beta.1`) is published as a pre-relea
    ```
 
 The **Release** workflow then checks that the tag matches `mod.version` and that the changelog has a
-section for it, builds the seven jars and publishes a GitHub release with that section as its notes and
+section for it, builds the nine jars and publishes a GitHub release with that section as its notes and
 a link to CurseForge. The jars are not attached to the release, so that every download goes through the
 official page: they are kept for 30 days as the workflow run's artifact (`limbbylimb-<version>-jars`),
 from which they are uploaded to CurseForge.

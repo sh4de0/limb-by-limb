@@ -31,6 +31,8 @@ stonecutter {
         fun node(mc: String, loader: String, script: String = loader) =
             version("$mc-$loader", mc).buildscript("build.$script.gradle.kts")
 
+        node("26.4", "neoforge")
+        node("26.4", "fabric")
         node("26.3", "neoforge")
         node("26.3", "fabric")
         node("1.21.1", "neoforge")

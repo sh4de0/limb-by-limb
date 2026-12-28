@@ -19,6 +19,23 @@ stonecutter parameters {
     // Pure renames of a version are applied to the whole source here rather than with a comment block
     // at every use. Anything that changes more than a name goes into a method or a version glue class.
     replacements {
+        val mc264 = current.parsed >= "26.4"
+        string(mc264) { replace("Mth.clamp(", "Math.clamp(") }
+        string(mc264) { replace("RenderPipelines.GUI_TEXTURED", "GuiPipeline.TEXTURED") }
+        // Block sounds moved into collections of optional holders. Only refer to populated slots.
+        for ((action, blocks) in mapOf(
+            "break" to "BONE_BLOCK CAVE_VINES CHAIN GRASS HONEY_BLOCK MUD NETHERITE_BLOCK ROOTS SAND SLIME_BLOCK WOOD WOOL",
+            "hit" to "BONE_BLOCK WOOD WOOL",
+            "step" to "BONE_BLOCK HONEY_BLOCK MOSS VINE WOOD WOOL",
+            "fall" to "MUD",
+            "place" to "ANVIL CHAIN"
+        )) {
+            for (block in blocks.split(' ')) {
+                string(mc264) {
+                    replace("SoundEvents.${block}_${action.uppercase()}", "SoundEvents.$block.${action}Sound().orElseThrow().value()")
+                }
+            }
+        }
         val mc26 = current.parsed >= "26.1"
         string(mc26) { replace("ResourceLocation", "Identifier") }
         string(mc26) { replace("net.minecraft.world.entity.vehicle.Boat;", "net.minecraft.world.entity.vehicle.boat.Boat;") }

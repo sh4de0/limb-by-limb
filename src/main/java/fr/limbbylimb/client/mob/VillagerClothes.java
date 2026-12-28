@@ -4,9 +4,15 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.logging.LogUtils;
 import fr.limbbylimb.LimbByLimb;
 import net.minecraft.client.Minecraft;
+//? if >=26.4 {
+/*import net.minecraft.client.renderer.texture.TextureContents;
+import net.minecraft.client.renderer.texture.TextureProvider2d;
+*///?} else {
 import net.minecraft.client.renderer.texture.DynamicTexture;
+//?}
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.entity.npc.VillagerData;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -86,19 +92,35 @@ public final class VillagerClothes {
         return DRESSED.computeIfAbsent(layers, VillagerClothes::dress);
     }
 
-    private static ResourceLocation dress(List<Layer> layers) {
+    @Nullable
+    private static NativeImage compose(List<Layer> layers, ResourceManager resources) {
         NativeImage dressed = null;
         for (Layer layer : layers) {
-            NativeImage image = read(layer.texture());
+            NativeImage image = read(resources, layer.texture());
             if (image == null) continue;
             dressed = dressed == null ? image : lay(image, layer.head(), dressed);
         }
+        return dressed;
+    }
+
+    private static ResourceLocation dress(List<Layer> layers) {
+        //? if <26.4 {
+        NativeImage dressed = compose(layers, Minecraft.getInstance().getResourceManager());
         if (dressed == null) return layers.get(0).texture();
+        //?}
         StringBuilder name = new StringBuilder("villager");
         for (Layer layer : layers) name.append('/').append(layer.texture().getNamespace()).append('_').append(layer.texture().getPath().replace(FOLDER, "").replace(".png", ""));
         if (!layers.get(1).head()) name.append("_no_hat");
         ResourceLocation id = LimbByLimb.id(name.toString());
-        //? if >=26.1 {
+        //? if >=26.4 {
+        /*Minecraft.getInstance().getTextureManager().registerProvider(id, new TextureProvider2d() {
+            @Override
+            public TextureContents prepareState(ResourceManager resources, ResourceLocation location) {
+                NativeImage image = compose(layers, resources);
+                return image == null ? missingState() : new TextureContents(image, null);
+            }
+        });
+        *///?} else if >=26.1 {
         /*Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(id::toString, dressed));
         *///?} else {
         Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(dressed));
@@ -146,8 +168,8 @@ public final class VillagerClothes {
     }
 
     @Nullable
-    private static NativeImage read(ResourceLocation texture) {
-        Optional<Resource> resource = Minecraft.getInstance().getResourceManager().getResource(texture);
+    private static NativeImage read(ResourceManager resources, ResourceLocation texture) {
+        Optional<Resource> resource = resources.getResource(texture);
         if (resource.isEmpty()) return null;
         try (InputStream in = resource.get().open()) {
             return NativeImage.read(in);

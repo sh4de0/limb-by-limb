@@ -1,6 +1,6 @@
 # Publishes a GitHub release when a version tag is pushed (v0.1.1, v0.2.0-beta.1...), with the
 # CHANGELOG.md section of that version as its notes and a link to the official download page. The jars
-# are not attached (downloads stay on the official page): the seven jars of the tag are kept as this
+# are not attached (downloads stay on the official page): the nine jars of the tag are kept as this
 # run's artifact, ready to upload there. See "Releasing a version" in CONTRIBUTING.md.
 name: Release
 

@@ -37,7 +37,9 @@ public final class LimbCommand {
         for (Limb limb : Limb.values()) targets.then(choice(limb.id(), EnumSet.of(limb), EnumSet.of(limb)));
         targets.then(choice("all", Limb.limbs(), EnumSet.allOf(Limb.class)));
         dispatcher.register(Commands.literal("limb")
-                //? if >=26.1 {
+                //? if >=26.4 {
+                /*.requires(Commands.hasPermission(net.minecraft.server.commands.GameModeCommand.PERMISSION_CHECK))
+                *///?} else if >=26.1 {
                 /*.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 *///?} else {
                 .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))

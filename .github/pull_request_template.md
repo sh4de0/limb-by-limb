@@ -4,8 +4,10 @@
 
 ## Nodes built and tested
 
-<!-- Tick what you ran. The Build check builds all seven nodes; the visual test is run by hand. -->
+<!-- Tick what you ran. The Build check builds all nine nodes; the visual test is run by hand. -->
 
+- [ ] `26.4-neoforge`
+- [ ] `26.4-fabric`
 - [ ] `26.3-neoforge`
 - [ ] `26.3-fabric`
 - [ ] `1.21.1-neoforge`
