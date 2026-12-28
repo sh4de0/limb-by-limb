@@ -15,7 +15,13 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+//? if >=26.4 {
+/*import fr.limbbylimb.LimbByLimb;
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
+import net.minecraft.core.Registry;
+*///?} else {
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
+//?}
 //? if >=26.1 {
 /*import fr.limbbylimb.client.gore.mc26.SeveredLimbRenderer;
 *///?} else {
@@ -43,7 +49,12 @@ public final class LimbByLimbFabricClient implements ClientModInitializer {
         *///?}
         for (KeyMapping key : KeyBindings.ALL) KeyBindingHelper.registerKeyBinding(key);
         ModNetwork.setClientTransport(new ClientTransport());
+        //? if >=26.4 {
+        /*Registry.register(BuiltInClientRegistries.ENTITY_RENDERER,
+                LimbByLimb.id(ModContent.SEVERED_LIMB), SeveredLimbRenderer.PROVIDER);
+        *///?} else {
         EntityRendererRegistry.register(ModContent.severedLimb(), SeveredLimbRenderer::new);
+        //?}
         //? if >=1.20.5 {
         receive(LimbStatePayload.TYPE);
         receive(GrabStatePayload.TYPE);

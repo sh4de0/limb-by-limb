@@ -18,6 +18,10 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class SeveredLimbRenderer extends EntityRenderer<SeveredLimb, SeveredLimbRenderState> {
 
+    //? if >=26.4 {
+    /*public static final EntityRendererProvider<SeveredLimb> PROVIDER = SeveredLimbRenderer::new;
+    *///?}
+
     public SeveredLimbRenderer(EntityRendererProvider.Context context) {
         super(context);
         shadowRadius = SeveredLimbDrawing.SHADOW_RADIUS;

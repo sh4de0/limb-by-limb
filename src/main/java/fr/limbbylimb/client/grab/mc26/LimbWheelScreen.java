@@ -6,7 +6,11 @@ import fr.limbbylimb.limb.Limb;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
+//? if >=26.4 {
+/*import net.minecraft.client.gui.GuiPipeline;
+*///?} else {
 import net.minecraft.client.renderer.RenderPipelines;
+//?}
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
@@ -50,12 +54,22 @@ public final class LimbWheelScreen extends Screen {
     }
 
     @Override
+    //? if >=26.4 {
+    /*public void extractBackground(GuiGraphics graphics) {
+    *///?} else {
     public void extractBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    //?}
         // The game stays in view: no blur, no darkening.
     }
 
     @Override
+    //? if >=26.4 {
+    /*public void extractRenderState(GuiGraphics graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+    *///?} else {
     public void extractRenderState(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    //?}
         int cx = width / 2;
         int cy = height / 2;
         Limb hovered = hoveredAt(mouseX, mouseY);

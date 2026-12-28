@@ -4,7 +4,7 @@ Instructions for working on Limb by Limb, meant for coding agents and for the pe
 contributions to this project will probably be made by people's AI agents, so this file and
 [CONTRIBUTING.md](CONTRIBUTING.md) are worth reading before you change anything.
 
-The one thing to keep in mind is that seven jars are built from a single source tree. A change can
+The one thing to keep in mind is that nine jars are built from a single source tree. A change can
 compile and run fine on one of them and break another, which is why most of the rules below exist.
 
 ## About the mod
@@ -32,6 +32,8 @@ The project uses Stonecutter, with one node per Minecraft version and loader:
 
 | Node | Loader | Build plugin | Java |
 |---|---|---|---|
+| `26.4-neoforge` | NeoForge 26.4.0.34-beta | ModDevGradle | 25 |
+| `26.4-fabric` | Fabric Loader 0.20.1 and Fabric API | Fabric Loom (no remapping) | 25 |
 | `26.3-neoforge` | NeoForge 26.3.0.118 | ModDevGradle | 25 |
 | `26.3-fabric` | Fabric Loader 0.20.1 and Fabric API | Fabric Loom (no remapping) | 25 |
 | `1.21.1-neoforge` | NeoForge 21.1.250 | ModDevGradle | 21 |
@@ -56,7 +58,7 @@ it), and each node compiles and launches the game with its own toolchain.
 On Linux and macOS use `./gradlew`. The run tasks only return once the game is closed, so start them in
 the background.
 
-On GitHub, `.github/workflows/build.yml` builds the seven nodes for every pull request and every push to
+On GitHub, `.github/workflows/build.yml` builds the nine nodes for every pull request and every push to
 `main`, and `release.yml` publishes a release when a `v<version>` tag is pushed (see "Releasing a
 version" in [CONTRIBUTING.md](CONTRIBUTING.md)). Releases carry no jars: downloads stay on CurseForge.
 Neither workflow runs the visual test. Each change that players
@@ -95,8 +97,9 @@ visible in game, also check it by hand with `runClient`, and say in the pull req
 at. It's very much appreciated.
 
 Only run one game at a time, and leave the keyboard alone while a test runs. Several steps are timed
-and fail if the window loses focus or a real key press gets mixed with the simulated ones. On 26.3 the
-game also drops to 30 fps after a minute without any real input, which is enough to break them.
+and fail if the window loses focus or a real key press gets mixed with the simulated ones.
+On 26.3 and 26.4 the game can drop to 30 fps after a minute without input. Set the inactivity FPS
+limit to "Minimized" in the test profile to keep the timed checks running at full speed.
 
 ## Versions and loaders
 
@@ -138,7 +141,7 @@ versions is listed there behind a condition, and its source file is wrapped enti
 block.
 
 Access transformers are in `src/loader-files/` and the Fabric access widener in
-`src/main/resources/limbbylimb.accesswidener` (26.3 has its own in `src/loader-files/`). An entry has
+`src/main/resources/limbbylimb.accesswidener` (each 26.x version has its own in `src/loader-files/`). An entry has
 to be added to every one of these files for the versions that need it. The 1.20.1 transformer uses SRG
 names.
 

@@ -5,6 +5,8 @@ Every release of Limb by Limb, newest first. Changes waiting for the next releas
 
 ## Unreleased
 
+- Add Minecraft 26.4 support for Fabric and NeoForge (LoganHCDE).
+
 ## 0.4.2
 
 Works together with 0.4.0 and 0.4.1: the server and the players can be on any of them. The crash was on the players' side: each

@@ -64,7 +64,17 @@ public final class Corpses {
     /** The corpse {@code entity} (the one that died, or what is drawn of it) is, or null. */
     @Nullable
     public static Corpse of(Entity entity) {
-        for (Corpse corpse : CORPSES) if (corpse.dead == entity || corpse.body == entity) return corpse;
+        for (Corpse corpse : CORPSES) {
+            if (corpse.dead == entity || corpse.body == entity) return corpse;
+            //? if >=26.4 {
+            /*// Respawning can replace a dying mob's client entity before the server removes it.
+            // Keep drawing the original body. Players can die again with the same id and UUID.
+            if (entity instanceof LivingEntity living && corpse.dead.getId() == living.getId()
+                    && corpse.dead.isRemoved() && !(living instanceof AbstractClientPlayer)
+                    && living.isDeadOrDying() && corpse.dead.level() == living.level()
+                    && corpse.dead.getUUID().equals(living.getUUID())) return corpse;
+            *///?}
+        }
         return null;
     }
 

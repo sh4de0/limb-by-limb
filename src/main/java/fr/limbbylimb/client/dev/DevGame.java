@@ -90,7 +90,9 @@ final class DevGame {
 
     /** Presses a button as Enter would with the button focused. */
     static void press(AbstractButton button) {
-        //? if >=26.1 {
+        //? if >=26.4 {
+        /*button.onPress(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_RETURN, 0, 0, false));
+        *///?} else if >=26.1 {
         /*button.onPress(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_RETURN, 0, 0));
         *///?} else {
         button.onPress();

@@ -69,3 +69,18 @@ deps.modmenu = "21.0.3"
 mod.mc_compat = "~26.3"
 # As old as Fabric API for 26.3 accepts, tested.
 mod.loader_compat = ">=0.19.3"
+
+["26.4"]
+mod.java = "25"
+
+[neoforge."26.4"]
+deps.neoforge = "26.4.0.34-beta"
+mod.mc_compat = "[26.4]"
+mod.loader_compat = "[26.4.0.34-beta,)"
+
+[fabric."26.4"]
+deps.fabric_loader = "0.20.1"
+deps.fabric_api = "0.169.4+26.4"
+deps.modmenu = "22.0.0-rc.3"
+mod.mc_compat = "=26.4"
+mod.loader_compat = ">=0.20.1"

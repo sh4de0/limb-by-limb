@@ -1,4 +1,4 @@
-# Builds the seven jars on every pull request and every push to main, and keeps them as a download.
+# Builds the nine jars on every pull request and every push to main, and keeps them as a download.
 # The visual test (runAutotest) needs a real GPU and window: it is run by hand, not here.
 name: Build
 

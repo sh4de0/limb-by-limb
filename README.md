@@ -43,6 +43,7 @@ One jar per Minecraft version and loader, each doing the same:
 
 | Minecraft | NeoForge | Forge | Fabric |
 |---|---|---|---|
+| 26.4 | 26.4.0.34-beta or newer | | Loader 0.20.1+, Fabric API |
 | 26.3 | 26.3 or newer | | Loader 0.19.3+, Fabric API |
 | 1.21.1 | 21.1 or newer | 52 or newer | Loader 0.16.10+, Fabric API |
 | 1.20.1 | 47 or newer | the NeoForge jar (Forge 47) | Loader 0.16.10+, Fabric API |
@@ -61,8 +62,8 @@ Reimagined on 26.3 and 1.21.1 NeoForge.
 | **B** | Show or hide your own body in first person. |
 | **K** | Open the settings screen. |
 
-Keys can be changed in Options > Controls, category Limb by Limb. On 26.3, vanilla also binds G (quick
-actions): rebind one of them.
+Change keys in Options > Controls under Limb by Limb. On 26.3 and 26.4, G also opens Quick Actions.
+Rebind either Grab or Quick Actions.
 
 ```
 /limb <targets> <right_arm|left_arm|right_leg|left_leg|head|all> <remove|restore>
@@ -101,8 +102,9 @@ Everything outside `fr.limbbylimb.api` may change without notice.
 ## Building
 
 Gradle needs a Java 25 runtime; the toolchains for Java 21 and 17 are downloaded by Gradle. One source
-tree builds every target with [Stonecutter](https://stonecutter.kikugie.dev/): `26.3-neoforge`,
-`26.3-fabric`, `1.21.1-neoforge`, `1.21.1-forge`, `1.21.1-fabric`, `1.20.1-neoforge`, `1.20.1-fabric`.
+tree builds every target with [Stonecutter](https://stonecutter.kikugie.dev/): `26.4-neoforge`,
+`26.4-fabric`, `26.3-neoforge`, `26.3-fabric`, `1.21.1-neoforge`, `1.21.1-forge`, `1.21.1-fabric`,
+`1.20.1-neoforge`, `1.20.1-fabric`.
 
 ```
 gradlew build                       # every jar, in versions/<target>/build/libs/
